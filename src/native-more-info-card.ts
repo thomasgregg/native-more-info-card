@@ -1,5 +1,7 @@
+import { previewRequiresPlaceholder, minimumColumns } from "./native-exceptions.ts";
 import { cardSize, gridOptions, measuredRows, fixedGridRows } from "./card-layout.ts";
 import { readPreviewRows, publishPreviewRows, releasePreviewRows, previewGridOptions, previewCardSize } from "./layout-preview-bridge.ts";
+import { publishVisibility, clearVisibility } from "./visibility-preview-bridge.ts";
 import { NativeVisibility } from "./native-visibility.ts";
 import "./native-card-editor.ts";
 import { cardName } from "./card-name.ts";
@@ -8,12 +10,10 @@ import { registryEntry } from "./entity-registry.ts";
 import { localize, type Message } from "./localize.ts";
 import { createNativeInfo, updateNativeInfo } from "./native-info-adapter.ts";
 import { NativeInfoLoader } from "./native-info-loader.ts";
-import type { CardConfig, CardHelpers, Hass, NativeInfo } from "./types.ts";
+import type { CardConfig, Hass, NativeInfo } from "./types.ts";
 
 const TAG = "native-more-info-card";
-const loader = new NativeInfoLoader(customElements, () =>
-  (window as Window & { loadCardHelpers?: () => Promise<CardHelpers> }).loadCardHelpers?.() ?? Promise.resolve(undefined),
-);
+const loader = new NativeInfoLoader(customElements);
 
 class NativeMoreInfoCard extends HTMLElement {
   private config?: CardConfig;
@@ -32,8 +32,8 @@ class NativeMoreInfoCard extends HTMLElement {
 
   static getConfigElement() { return document.createElement("native-more-info-card-editor"); }
   static getStubConfig(hass?: Hass) {
-    const entity = Object.keys(hass?.states ?? {}).find(id=>id.startsWith("cover."));
-    return { entity: entity ?? "cover.example" };
+    const entity = Object.keys(hass?.states ?? {})[0];
+    return { entity: entity ?? "sensor.example" };
   }
   private generation = 0;
   private registryGeneration = 0;
@@ -93,7 +93,8 @@ class NativeMoreInfoCard extends HTMLElement {
 
   public getGridOptions() {
     const rows = readPreviewRows(this);
-    return rows===undefined ? gridOptions(this.minRows) : previewGridOptions(rows);
+    const minColumns=minimumColumns(this.config?.entity);
+    return rows===undefined ? gridOptions(this.minRows,minColumns) : previewGridOptions(rows,minColumns);
   }
   public getCardSize() {
     const rows = readPreviewRows(this);
@@ -124,6 +125,7 @@ class NativeMoreInfoCard extends HTMLElement {
   }
 
   private reset() {
+    clearVisibility(this);
     releasePreviewRows(this,this.inputConfig);
     this.generation++;
     this.registryGeneration++;
@@ -159,11 +161,19 @@ class NativeMoreInfoCard extends HTMLElement {
     // Inert prevents all pointer/keyboard interaction in the native preview.
     // Capture command events as a second boundary before native ancestors
     // receive them (including when synthetic events are dispatched).
-    for(const event of ["cover-command","cover-drag-changed","toggle-edit-mode","click","pointerdown","keydown"]) {
+    for(const event of ["cover-command","cover-drag-changed","toggle-edit-mode","click","pointerdown","keydown","change","input","show-dialog","hass-more-info"]) {
       this.body.addEventListener(event,e=>{
         if(this.isPreview){e.stopImmediatePropagation();e.preventDefault();}
       },true);
     }
+    // Native child views need the dialog's navigation and header context.
+    // Open the entity's actual More Info dialog rather than replicate its
+    // private child stack. Normal show-dialog events are passed through.
+    this.body.addEventListener("show-child-view",event=>{
+      event.stopPropagation();
+      if(this.isPreview || this.offline() || !this.native || !this.config) return;
+      this.openMoreInfo();
+    });
     this.append(this.shell);
   }
 
@@ -196,14 +206,16 @@ class NativeMoreInfoCard extends HTMLElement {
       retry.addEventListener("click", () => { this.failed = false; this.render(); });
       const more = this.ownerDocument.createElement("ha-button");
       more.textContent = openLabel;
-      more.addEventListener("click", () => {
-        if (!this.isConnected || this.isPreview || !this.config || this.offline()) return;
-        this.dispatchEvent(new CustomEvent("hass-more-info", {
-          detail: { entityId: this.config.entity }, bubbles: true, composed: true,
-        }));
-      });
+      more.addEventListener("click", () => this.openMoreInfo());
       status.append(retry, more);
     }
+  }
+
+  private openMoreInfo() {
+    if(!this.isConnected || this.isPreview || !this.config || this.offline())return;
+    this.dispatchEvent(new CustomEvent("hass-more-info",{
+      detail:{entityId:this.config.entity},bubbles:true,composed:true,
+    }));
   }
 
   private offline() {
@@ -243,6 +255,14 @@ class NativeMoreInfoCard extends HTMLElement {
       this.showStatus("missing");
       return;
     }
+    // Inert only blocks input, not connectedCallback side effects. Do not
+    // instantiate camera/Assist components in any editor preview.
+    if(this.isPreview && previewRequiresPlaceholder(id)) {
+      if(this.native || this.loading || this.failed) this.reset();
+      this.body!.inert=true;
+      this.showStatus("preview");
+      return;
+    }
     if (this.native) {
       updateNativeInfo(this.native, hass);
       this.visibility?.update(this.config, entity);
@@ -269,7 +289,9 @@ class NativeMoreInfoCard extends HTMLElement {
       this.resizeObserver?.disconnect();
       this.resizeObserver = undefined;
       this.observeSize();
-      this.visibility = new NativeVisibility(native);
+      this.visibility = new NativeVisibility(native, roles=>{
+        if(this.isPreview && this.config?.entity===id)publishVisibility(this,id,roles);
+      });
       this.visibility.update(this.config!, this.currentHass.states[id]);
       this.clearStatus();
       this.fetchEntry(native, id);
@@ -304,6 +326,6 @@ const catalog = window as Window & { customCards?: Array<{ type: string; name: s
 catalog.customCards ??= [];
 if (!catalog.customCards.some(card => card.type === TAG)) catalog.customCards.push({
   type: TAG, name: "Native More Info Card",
-  description: "Home Assistant’s native cover controls, directly on your dashboard.",
+  description: "Home Assistant’s native entity controls, directly on your dashboard.",
   preview: false,
 });

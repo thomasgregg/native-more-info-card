@@ -8,7 +8,7 @@ Source baseline: [HA Core 2026.12.2 frontend manifest](https://github.com/home-a
 
 ## Boundaries
 
-- `native-info-loader`: bounded, deduplicated readiness using HA's startup registration and the documented card helper for lazy domain controls. No opening dialogs for bootstrap.
+- `native-info-loader`: bounded, deduplicated readiness for HA's native information view. HA's internal router loads its own domain controls. No opening dialogs for bootstrap.
 - `native-info-adapter`: internal native element and properties only; original HA context ancestry and hass references remain intact.
 - `entity-registry`: deduplicates in-flight requests by connection and entity; no permanent cache of failed or stale registry information.
 - `native-more-info-card`: stable per-entity mounted native instance, generation guards for stale work, disconnect/reconnect, safe previews, native shell, and automatic-height grid.
@@ -22,7 +22,7 @@ Source baseline: [HA Core 2026.12.2 frontend manifest](https://github.com/home-a
 4. Responsive sizing with no horizontal clipping in Sections and Masonry.
 5. Multiple instances, with same and different entities, coexist with the original dialog.
 
-The adapter intentionally gates this initial beta to cover entities. Vacuum nested views, security-sensitive controls, history, media streams, group/favorite refresh, and other domain-specific dependencies require dedicated testing before enabling them.
+The adapter accepts all valid entity IDs and delegates routing to HA. Recognized roles are discovered from the mounted preview, and unknown or nested components remain intact. Explicit exceptions are limited to native minimum-width metadata for Assist/media player, inert placeholder previews for camera/Assist, and native child-view navigation routed through the original More Info dialog. No custom controls or private dialog-stack manipulation.
 
 ## Test layers
 
@@ -45,7 +45,7 @@ hass -c .ha-test
 npm run test:ha
 ```
 
-The CI workflow runs both suites. Neither passing mocks nor merely rendering a component establishes actual native parity; the real HA suite must pass before any beta is published.
+The CI workflow runs unit, fixture, native cover, multi-domain rendering and native interaction suites, using a fresh lab per onboarding scenario. The extended lab includes real image, in-memory timer-list and configurator fixtures. See [domain audit](domain-audit.md). Neither passing mocks nor merely rendering a component establishes actual native parity; the real HA suite must pass before any beta is published.
 
 ## Historical feasibility checkpoint (2026-12-19)
 

@@ -89,7 +89,7 @@ export function releasePreviewRows(card: Card, input: object | undefined) {
 }
 // The native graphic only supports eight rows. Scope its limit to detached
 // editor metadata, never cap the actual mounted grid card.
-export function previewGridOptions(rows: number) {
-  return {...gridOptions(Math.min(rows,PICKER_MAX_ROWS)),...(rows>=PICKER_MAX_ROWS?{max_rows:PICKER_MAX_ROWS}:{})};
+export function previewGridOptions(rows: number,minColumns=6) {
+  return {...gridOptions(Math.min(rows,PICKER_MAX_ROWS),minColumns),...(rows>=PICKER_MAX_ROWS?{max_rows:PICKER_MAX_ROWS}:{})};
 }
 export function previewCardSize(rows: number) { return pickerCardSize(Math.min(rows,PICKER_MAX_ROWS)); }

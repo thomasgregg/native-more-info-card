@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cardName } from "../src/card-name.ts";
 import { validateConfig } from "../src/config.ts";
-import { NativeInfoLoader, INFO_TAG, COVER_TAG } from "../src/native-info-loader.ts";
+import { NativeInfoLoader, INFO_TAG } from "../src/native-info-loader.ts";
 import { registryEntry } from "../src/entity-registry.ts";
 import { localize, translations, dictionaryMessage, languageOf } from "../src/localize.ts";
 import { discoverOptions } from "../src/visibility-registry.ts";
@@ -32,11 +32,12 @@ function registry() {
   };
 }
 
-test("config is cover-only, validates syntax and preserves HA layout fields", () => {
+test("config accepts any valid HA entity ID and preserves layout fields", () => {
   const input = {entity:"cover.gate", grid_options:{rows:"auto"}};
   assert.deepEqual(validateConfig(input), input);
   assert.notEqual(validateConfig(input), input);
-  for (const invalid of [null, {}, {entity:42}, {entity:"light.a"}, {entity:"cover."}, {entity:"cover.<html>"}]) {
+  for(const domain of ["light","sensor","weather","custom_domain","alarm_control_panel"]) assert.equal(validateConfig({entity:domain+".a"}).entity,domain+".a");
+  for (const invalid of [null, {}, {entity:42}, {entity:"cover."}, {entity:"cover.<html>"}]) {
     assert.throws(() => validateConfig(invalid));
   }
 });
@@ -49,27 +50,19 @@ test("show_name is optional and accepts only boolean values", () => {
     assert.throws(() => validateConfig({entity:"cover.gate", show_name}), /show_name must be a boolean/);
   }
 });
-test("loader shares in-flight request and waits for both definitions", async () => {
-  const reg = registry(); let calls = 0;
-  const loader = new NativeInfoLoader(reg, async () => ({importMoreInfoControl: () => {calls++; reg.define(COVER_TAG);}}), 200);
+test("loader shares in-flight request and waits only for native information", async () => {
+  const reg = registry();
+  const loader = new NativeInfoLoader(reg, 200);
   const first = loader.load(), second = loader.load();
   assert.equal(first, second);
-  await Promise.resolve();
-  assert.equal(calls, 1);
   reg.define(INFO_TAG); await first;
-  await loader.load(); assert.equal(calls, 1);
+  await loader.load();
 });
 test("loader times out, then recovers on a subsequent request", async () => {
   const reg = registry();
-  const loader = new NativeInfoLoader(reg, async () => undefined, 15);
+  const loader = new NativeInfoLoader(reg, 15);
   await assert.rejects(loader.load(), /timed out/);
-  reg.define(INFO_TAG); reg.define(COVER_TAG); await loader.load();
-});
-test("loader recovers after rejected helper import", async () => {
-  const reg = registry(); let calls = 0;
-  const loader = new NativeInfoLoader(reg, async () => {if (++calls === 1) throw Error("load failed"); reg.define(COVER_TAG); return undefined;}, 100);
-  reg.define(INFO_TAG);
-  await assert.rejects(loader.load(), /load failed/); await loader.load();
+  reg.define(INFO_TAG); await loader.load();
 });
 test("registry deduplicates same entity but not different entities or connections", async () => {
   const a = deferred<unknown>(); const requests: string[] = [];

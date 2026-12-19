@@ -1,3 +1,5 @@
+import { readVisibility, watchVisibility } from "./visibility-preview-bridge.ts";
+import { isEntityId } from "./config.ts";
 import type { CardConfig, Hass } from "./types.ts";
 import { entityName } from "./card-name.ts";
 import { registryEntry } from "./entity-registry.ts";
@@ -34,8 +36,9 @@ class NativeCardEditor extends HTMLElement {
   private epoch = 0;
   set hass(value:Hass) { this.currentHass=value;this.sync(); }
   setConfig(config:CardConfig) { this.config={...config};this.sync(); }
-  connectedCallback(){ this.sync(); }
-  disconnectedCallback(){this.epoch++;this.lookupKey=undefined;}
+  private unwatch?: ()=>void;
+  connectedCallback(){ this.unwatch=watchVisibility(this,()=>this.sync()); this.sync(); }
+  disconnectedCallback(){this.unwatch?.();this.epoch++;this.lookupKey=undefined;}
   private sync(){
     if(!this.isConnected || !this.config || !this.currentHass) return;
     const hass=this.currentHass, config=this.config;
@@ -57,17 +60,17 @@ class NativeCardEditor extends HTMLElement {
         void registryEntry(hass,config.entity).then(value=>{if(epoch===this.epoch && this.isConnected){this.registry=value;this.sync();}});
     }
     const entity=hass.states[config.entity];
-    this.available=discoverOptions(entity,this.registry);
+    this.available=readVisibility(this,config.entity)??discoverOptions(entity,this.registry);
     const showName=optionEnabled(config,"show_name");
     const names=["entity",...this.available.flatMap(key=>key==="show_name" && showName ? [key,"name"] : [key])];
-    const labels = Object.fromEntries(names.map(name=>[name,localize(hass,name==="entity"?"entity":name==="name"?"name":optionLabels[name as VisibilityOption])]));
+    const labels = Object.fromEntries(names.map(name=>[name,localize(hass,name==="entity"?"entity":name==="name"?"name":config.entity.startsWith("cover.") && name==="show_control"?"show_cover_control":config.entity.startsWith("cover.") && name==="show_favorites"?"show_cover_favorites":optionLabels[name as VisibilityOption])]));
     const placeholder=showName?entityName(hass,config.entity):undefined;
     const schemaKey=JSON.stringify([languageOf(hass),names,labels,placeholder]);
     this.form.hass=hass;
     if(this.schemaKey!==schemaKey){
       this.schemaKey=schemaKey;
       this.form.computeLabel=field=>labels[field.name];
-      this.form.schema=names.map(name=>name==="entity"?{name,selector:{entity:{filter:[{domain:"cover"}]}}}:name==="name"?{name,default:placeholder,selector:{text:{}}}:{name,selector:{boolean:{}}});
+      this.form.schema=names.map(name=>name==="entity"?{name,selector:{entity:{}}}:name==="name"?{name,default:placeholder,selector:{text:{}}}:{name,selector:{boolean:{}}});
     }
     const data={entity:config.entity,...Object.fromEntries(this.available.map(key=>[key,optionEnabled(config,key)])),...(showName?{name:config.name??""}:{})};
     const dataKey=JSON.stringify(data);
@@ -80,7 +83,7 @@ class NativeCardEditor extends HTMLElement {
   private changed=(event:Event)=>{
     event.stopPropagation();
     const value=(event as CustomEvent<{value?:Record<string,unknown>}>).detail?.value;
-    if(!value || !this.config || typeof value.entity!=="string" || !/^cover\.[a-z0-9_]+$/.test(value.entity)) return;
+    if(!value || !this.config || !isEntityId(value.entity)) return;
     const updated={...this.config,entity:value.entity};
     // An entity switch must not copy the other entity's computed defaults.
     if(value.entity===this.config.entity){
