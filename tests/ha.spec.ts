@@ -105,15 +105,22 @@ test('real HA: cold start, native controls, correct state and interaction',async
   await expect(gateCard.locator("ha-state-control-cover")).toBeVisible();
   await expect(gateCard.locator("ha-more-info-cover-favorite-positions")).toBeVisible();
   expect(await gateCard.locator("ha-state-control-cover").evaluate((el,old)=>el===old,oldGate)).toBeTruthy();
-  // Safety: the simulated shutter supports Stop, so the button row is retained.
+  // Stop-capable shutters honor the explicit opt-out. The native slider remains operable.
   await first.evaluate((el:any)=>el.setConfig({entity:"cover.lab_shutter",show_buttons:false}));
-  await expect(first.locator("ha-more-info-cover-buttons")).toBeVisible();
-  expect(commands).toHaveLength(2);
+  await expect(first.locator("ha-more-info-cover-buttons")).toBeHidden();
+  await expect(slider).toBeVisible();
+  await slider.focus();
+  await slider.press('End');
+  await expect.poll(async()=>{const r=await request.get(origin+'/api/states/cover.lab_shutter',{headers});return (await r.json()).attributes.current_position;},{timeout:10000}).toBe(100);
+  expect(commands).toHaveLength(3);
+  await first.evaluate((el:any)=>el.setConfig({entity:"cover.lab_shutter"}));
+  await expect(first.getByRole("button",{name:"Stop cover",exact:true})).toBeVisible();
+  expect(await controls.first().evaluate((el,old)=>el===old,firstControl)).toBeTruthy();
   // Actual HA editor, not just the mocked form. The lab dashboard is YAML,
   // so create an independent storage-mode test dashboard using HA's own API.
   await first.evaluate(async (el:any)=>{
     await el.hass.callWS({type:"lovelace/dashboards/create",title:"Editor Lab",url_path:"editor-lab",mode:"storage",show_in_sidebar:false,require_admin:true});
-    await el.hass.callWS({type:"lovelace/config/save",url_path:"editor-lab",config:{views:[{title:"Editor",type:"masonry",cards:[{type:"custom:native-more-info-card",entity:"cover.lab_gate"}]}]}});
+    await el.hass.callWS({type:"lovelace/config/save",url_path:"editor-lab",config:{views:[{title:"Editor",type:"masonry",cards:[{type:"custom:native-more-info-card",entity:"cover.lab_shutter"}]}]}});
   });
   await page.goto(origin+"/editor-lab/0?edit=1");
   await expect(page.locator("native-more-info-card")).toHaveCount(1,{timeout:15000});
@@ -124,11 +131,18 @@ test('real HA: cold start, native controls, correct state and interaction',async
   await expect(editor.getByText("Show action buttons",{exact:true})).toBeVisible();
   await expect(editor.getByText("Show favorite positions",{exact:true})).toBeVisible();
   const buttonSwitch=editor.locator("ha-selector-boolean").filter({hasText:"Show action buttons"});
+  const warning=editor.getByText("Hiding action buttons removes the Stop button from this card. Stop remains available in More Info.");
+  await expect(warning).toBeHidden();
   await buttonSwitch.locator("ha-switch").click();
+  await expect(warning).toBeVisible();
+  await buttonSwitch.locator("ha-switch").click();
+  await expect(warning).toBeHidden();
+  await buttonSwitch.locator("ha-switch").click();
+  await expect(warning).toBeVisible();
   await page.getByRole("button",{name:"Save",exact:true}).click();
   await page.getByRole("button",{name:"Done",exact:true}).click();
   await expect(page.locator("native-more-info-card ha-more-info-cover-buttons")).toBeHidden();
   await expect(page.locator("native-more-info-card ha-state-control-cover")).toBeVisible();
-  expect(commands).toHaveLength(2);
+  expect(commands).toHaveLength(3);
   expect({errors,rejections,failedCommands}).toEqual({errors:[],rejections:[],failedCommands:[]});
 });

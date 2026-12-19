@@ -5,7 +5,7 @@ import { NativeInfoLoader, INFO_TAG, COVER_TAG } from "../src/native-info-loader
 import { registryEntry } from "../src/entity-registry.ts";
 import { localize } from "../src/localize.ts";
 import { discoverOptions } from "../src/visibility-registry.ts";
-import { effectiveVisibility, coverHasBothModes } from "../src/cover-visibility.ts";
+import { effectiveVisibility, coverHasBothModes, coverProfile } from "../src/cover-visibility.ts";
 import type { Hass } from "../src/types.ts";
 
 function deferred<T>() {
@@ -100,19 +100,27 @@ test("discover editor roles from capabilities, not device class", () => {
   assert.deepEqual(discoverOptions(state(7,"shutter")),discoverOptions(state(7,"gate")));
   assert.deepEqual(discoverOptions(state(3)),["show_name","show_state","show_control","show_buttons"]);
   assert.deepEqual(discoverOptions(state(7),null),["show_name","show_state","show_control","show_buttons"]);
-  assert.deepEqual(discoverOptions(state(15)),["show_name","show_state","show_control","show_favorites"]);
+  assert.deepEqual(discoverOptions(state(15)),["show_name","show_state","show_control","show_buttons","show_favorites"]);
   assert.deepEqual(discoverOptions(state(128)),["show_name","show_state","show_control","show_favorites"]);
   assert.deepEqual(discoverOptions(undefined),["show_name"]);
   assert.deepEqual(discoverOptions({...state(7),attributes:{custom_ui_more_info:"other"}}),["show_name"]);
 });
-test("stop protection and missing capabilities fail open",()=>{
+test("explicit button opt-out includes Stop; missing capabilities fail open",()=>{
   const config={entity:"cover.a",show_buttons:false};
   const state=(supported_features:number)=>({entity_id:"cover.a",state:"open",attributes:{supported_features}});
   assert.equal(effectiveVisibility(config,state(7)).buttons,false);
   assert.equal(coverHasBothModes(state(4|128)),true);
-  assert.equal(effectiveVisibility(config,state(15)).buttons,true);
-  assert.equal(effectiveVisibility(config,state(64|128)).buttons,true);
+  assert.equal(effectiveVisibility(config,state(15)).buttons,false);
+  assert.equal(effectiveVisibility(config,state(64|128)).buttons,false);
   assert.equal(effectiveVisibility(config,undefined).buttons,true);
+  for(const flags of [8,64,15,255]){
+    assert.ok(discoverOptions(state(flags)).includes("show_buttons"));
+    assert.equal(effectiveVisibility({entity:"cover.a"},state(flags)).buttons,true);
+    assert.equal(coverProfile.notice?.(state(flags),config),"stop_hidden");
+    assert.equal(coverProfile.notice?.(state(flags),{entity:"cover.a"}),undefined);
+  }
+  assert.equal(coverProfile.notice?.(state(7),config),undefined);
+  assert.equal(coverProfile.notice?.(state(NaN),config),undefined);
   assert.equal(effectiveVisibility({entity:"cover.a"},state(7)).control,true);
   for(const key of ["show_state","show_control","show_buttons","show_favorites"]) assert.throws(()=>validateConfig({entity:"cover.a",[key]:"false"}));
 });

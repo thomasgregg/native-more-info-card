@@ -109,9 +109,17 @@ test("adaptive editor preserves hidden config and never mounts native controls",
     const w=window as any;const f=w.editor.querySelector("ha-form");
     f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,entity:"cover.b"}},bubbles:true}));
   });
-  await expect.poll(()=>form.evaluate((e:any)=>e.schema.map((s:any)=>s.name))).toEqual(["entity","show_name","show_state","show_control"]);
-  await expect(page.getByText("Action buttons remain visible because this cover supports Stop.")).toBeVisible();
+  await expect.poll(()=>form.evaluate((e:any)=>e.schema.map((s:any)=>s.name))).toEqual(["entity","show_name","show_state","show_control","show_buttons"]);
+  const warning=page.getByText("Hiding action buttons removes the Stop button from this card. Stop remains available in More Info.");
+  await expect(warning).toBeVisible();
+  await expect(page.locator("ha-alert")).toHaveAttribute("alert-type","warning");
   expect(await page.evaluate(()=> (window as any).changes[1])).toEqual({entity:"cover.b",show_favorites:false,grid_options:{columns:6},show_buttons:false});
+  await page.evaluate(()=>{
+    const w=window as any;const f=w.editor.querySelector("ha-form");
+    f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,show_buttons:true}},bubbles:true}));
+  });
+  await expect(warning).toBeHidden();
+  expect(await page.evaluate(()=> (window as any).changes[2])).toEqual({entity:"cover.b",show_favorites:false,grid_options:{columns:6}});
   await expect(page.locator("ha-more-info-info")).toHaveCount(0);
   expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual([]);
 });

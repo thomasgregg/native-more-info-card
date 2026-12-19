@@ -43,7 +43,7 @@ class NativeCardEditor extends HTMLElement {
       this.form.computeLabel=field=>field.name==="entity"?localize(this.currentHass,"entity"):localize(this.currentHass,optionLabels[field.name as VisibilityOption]);
       this.form.addEventListener("value-changed",this.changed);
       this.note=this.ownerDocument.createElement("ha-alert");
-      this.note.setAttribute("alert-type","info");
+      this.note.setAttribute("alert-type","warning");
       this.note.style.marginTop="var(--ha-space-3)";
       this.append(this.form,this.note);
     }
@@ -68,7 +68,7 @@ class NativeCardEditor extends HTMLElement {
     const data={entity:config.entity,...Object.fromEntries(this.available.map(key=>[key,optionEnabled(config,key)]))};
     const dataKey=JSON.stringify(data);
     if(dataKey!==this.dataKey){this.dataKey=dataKey;this.form.data=data;}
-    const notice=entity && visibilityProfile(entity)?.notice?.(entity);
+    const notice=entity && visibilityProfile(entity)?.notice?.(entity,config);
     this.note!.hidden=!notice;
     this.note!.style.display=notice?"":"none";
     this.note!.textContent=notice?localize(hass,notice):"";

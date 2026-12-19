@@ -29,7 +29,7 @@ function discoverCoverOptions(entity, registry) {
   result.push("show_state", "show_control");
   const f = coverFeatures(entity);
   if (f === void 0) return result;
-  if (has(f, buttonMask) && !has(f, stopMask)) result.push("show_buttons");
+  if (has(f, buttonMask)) result.push("show_buttons");
   if (has(f, COVER.position | COVER.tilt) && registry !== null) result.push("show_favorites");
   return result;
 }
@@ -42,7 +42,7 @@ function coverHasBothModes(entity) {
   return f !== void 0 && has(f, positionMask) && has(f, tiltMask);
 }
 function effectiveVisibility(config, entity) {
-  const showButtons = optionEnabled(config, "show_buttons") || coverHasStop(entity);
+  const showButtons = optionEnabled(config, "show_buttons") || coverFeatures(entity) === void 0;
   return {
     state: optionEnabled(config, "show_state"),
     control: optionEnabled(config, "show_control"),
@@ -73,7 +73,7 @@ function coverParts(root) {
 }
 var coverProfile = {
   options: discoverCoverOptions,
-  notice: (entity) => coverFeatures(entity) !== void 0 && coverHasStop(entity) ? "stop_visible" : void 0,
+  notice: (entity, config) => !optionEnabled(config, "show_buttons") && coverFeatures(entity) !== void 0 && coverHasStop(entity) ? "stop_hidden" : void 0,
   inspect(view, config, entity) {
     const root = view.shadowRoot;
     if (!root) return { roots: [], hide: /* @__PURE__ */ new Set() };
@@ -226,7 +226,7 @@ var translations = {
     show_secondary_controls: "Show additional controls",
     show_history: "Show history",
     show_logbook: "Show activity",
-    stop_visible: "Action buttons remain visible because this cover supports Stop.",
+    stop_hidden: "Hiding action buttons removes the Stop button from this card. Stop remains available in More Info.",
     loading: "Loading native controls\u2026",
     missing: "Entity not available.",
     offline: "Home Assistant is disconnected.",
@@ -245,7 +245,7 @@ var translations = {
     show_secondary_controls: "Weitere Steuerungen anzeigen",
     show_history: "Verlauf anzeigen",
     show_logbook: "Aktivit\xE4t anzeigen",
-    stop_visible: "Aktionsschaltfl\xE4chen bleiben sichtbar, da diese Abdeckung Stopp unterst\xFCtzt.",
+    stop_hidden: "Beim Ausblenden der Aktionsschaltfl\xE4chen entf\xE4llt die Stopp-Schaltfl\xE4che auf dieser Karte. In Mehr Informationen bleibt Stopp verf\xFCgbar.",
     loading: "Native Steuerung wird geladen\u2026",
     missing: "Entit\xE4t nicht verf\xFCgbar.",
     offline: "Verbindung zu Home Assistant unterbrochen.",
@@ -307,7 +307,7 @@ var NativeCardEditor = class extends HTMLElement {
       this.form.computeLabel = (field) => field.name === "entity" ? localize(this.currentHass, "entity") : localize(this.currentHass, optionLabels[field.name]);
       this.form.addEventListener("value-changed", this.changed);
       this.note = this.ownerDocument.createElement("ha-alert");
-      this.note.setAttribute("alert-type", "info");
+      this.note.setAttribute("alert-type", "warning");
       this.note.style.marginTop = "var(--ha-space-3)";
       this.append(this.form, this.note);
     }
@@ -341,7 +341,7 @@ var NativeCardEditor = class extends HTMLElement {
       this.dataKey = dataKey;
       this.form.data = data;
     }
-    const notice = entity && visibilityProfile(entity)?.notice?.(entity);
+    const notice = entity && visibilityProfile(entity)?.notice?.(entity, config);
     this.note.hidden = !notice;
     this.note.style.display = notice ? "" : "none";
     this.note.textContent = notice ? localize(hass, notice) : "";

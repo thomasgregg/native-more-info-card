@@ -28,7 +28,7 @@ The name is off by default; all native content is on by default.
 | `show_name` | `false` | All covers |
 | `show_state` | `true` | Native state and last changed |
 | `show_control` | `true` | Graphical control |
-| `show_buttons` | `true` | When action buttons exist and the cover does not support Stop |
+| `show_buttons` | `true` | When action buttons exist (including Stop) |
 | `show_favorites` | `true` | Position or tilt support and entity registry entry |
 
 Example: a graphical gate without the action buttons or favorites.
@@ -40,7 +40,7 @@ show_buttons: false
 show_favorites: false
 ```
 
-For covers with Stop (including tilt Stop), the entire action button row remains visible, even if YAML requests hiding it. Unavailable/unknown states remain visible. If an unknown native layout is encountered, visibility filtering fails open. Visibility is implemented with scoped display changes on existing component hosts/wrappers, not custom rendering, global CSS, or modification of supported features or service calls.
+For covers with Stop (including tilt Stop), disabling action buttons hides the entire row, and the editor warns that Stop is no longer available on the card. Stop remains available in the native More Info dialog. Missing feature metadata leaves the action buttons visible. Unavailable/unknown states remain visible. If an unknown native layout is encountered, visibility filtering fails open. Visibility is implemented with scoped display changes on existing component hosts/wrappers, not custom rendering, global CSS, or modification of supported features or service calls.
 
 The editor reads the selected entity's capabilities and registry information to predict the available logical options safely. The dashboard inspects the actual native component tree, so conditional components are filtered only when present. The editor preserves existing options when they are temporarily unavailable, and never opens hidden dialogs or starts device actions.
 

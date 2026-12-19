@@ -21,7 +21,7 @@ function discoverCoverOptions(entity: EntityState, registry?: unknown): Visibili
   result.push("show_state", "show_control");
   const f = coverFeatures(entity);
   if (f === undefined) return result;
-  if (has(f, buttonMask) && !has(f, stopMask)) result.push("show_buttons");
+  if (has(f, buttonMask)) result.push("show_buttons");
   if (has(f, COVER.position | COVER.tilt) && registry !== null) result.push("show_favorites");
   return result;
 }
@@ -35,7 +35,7 @@ export function coverHasBothModes(entity?: EntityState): boolean {
   return f !== undefined && has(f, positionMask) && has(f, tiltMask);
 }
 export function effectiveVisibility(config: CardConfig, entity?: EntityState) {
-  const showButtons = optionEnabled(config, "show_buttons") || coverHasStop(entity);
+  const showButtons = optionEnabled(config, "show_buttons") || coverFeatures(entity) === undefined;
   return {
     state: optionEnabled(config, "show_state"),
     control: optionEnabled(config, "show_control"),
@@ -71,7 +71,7 @@ function coverParts(root: ShadowRoot) {
 
 export const coverProfile: VisibilityProfile = {
   options: discoverCoverOptions,
-  notice: entity=>coverFeatures(entity)!==undefined && coverHasStop(entity)?"stop_visible":undefined,
+  notice: (entity,config)=>!optionEnabled(config,"show_buttons") && coverFeatures(entity)!==undefined && coverHasStop(entity)?"stop_hidden":undefined,
   inspect(view,config,entity){
     const root = view.shadowRoot;
     if (!root) return {roots:[],hide:new Set()};
