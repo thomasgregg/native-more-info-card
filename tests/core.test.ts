@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { validateConfig } from "../src/config.ts";
 import { NativeInfoLoader, INFO_TAG, COVER_TAG } from "../src/native-info-loader.ts";
 import { registryEntry } from "../src/entity-registry.ts";
-import { localize } from "../src/localize.ts";
+import { localize, translations, dictionaryMessage, languageOf } from "../src/localize.ts";
 import { discoverOptions } from "../src/visibility-registry.ts";
 import { effectiveVisibility, coverHasBothModes, coverProfile } from "../src/cover-visibility.ts";
 import type { Hass } from "../src/types.ts";
@@ -90,9 +90,33 @@ test("registry distinguishes unregistered entity from transient error and allows
   assert.equal(await registryEntry(hass,"cover.a"),undefined);
   assert.deepEqual(await registryEntry(hass,"cover.a"),{id:3});
 });
-test("German and English fallback", () => {
-  assert.equal(localize({states:{},language:"de-DE"},"retry"),"Erneut versuchen");
-  assert.equal(localize({states:{},language:"fr"},"retry"),"Retry");
+test("locale priority, regional variants and unsupported language fallback", () => {
+  for(const locale of ["de-DE","de-AT","DE_ch"]) assert.equal(localize({states:{},language:locale},"retry"),"Erneut versuchen");
+  for(const locale of ["fr","fr-CH","fr-CA","FR_fr"]) assert.equal(localize({states:{},language:locale},"retry"),"Réessayer");
+  assert.equal(localize({states:{},language:"en",locale:{language:"fr"}},"retry"),"Réessayer");
+  for(const locale of ["ja","ar","constructor","__proto__",""]) assert.equal(localize({states:{},language:locale},"retry"),"Retry");
+  assert.equal(localize(undefined,"retry"),"Retry");
+  assert.equal(languageOf({states:{},locale:{language:""},language:"fr"}),"fr");
+});
+test("translation dictionaries contain exactly the English keys with nonempty strings",()=>{
+  const keys=Object.keys(translations.en).sort();
+  for(const dictionary of Object.values(translations)){
+    assert.deepEqual(Object.keys(dictionary).sort(),keys);
+    for(const text of Object.values(dictionary))assert.ok(text.trim().length);
+  }
+  assert.equal(dictionaryMessage({},"retry"),"Retry");
+  assert.equal(dictionaryMessage({retry:"  "},"retry"),"Retry");
+});
+test("native HA translations preferred when available, otherwise per-key fallback",()=>{
+  const hass:Hass={states:{},language:"fr",localize:key=>({
+    "ui.panel.lovelace.editor.card.generic.show_name":"Nom (HA)",
+    "ui.common.retry":"Retry"
+  } as Record<string,string>)[key]};
+  assert.equal(localize(hass,"show_name"),"Nom (HA)");
+  assert.equal(localize(hass,"retry"),"Réessayer");
+  assert.equal(localize(hass,"show_state"),"Afficher l’état");
+  assert.equal(localize({...hass,localize:key=>key},"entity"),"Entité");
+  assert.equal(localize({...hass,language:"ja",localize:()=>"再試行"},"retry"),"再試行");
 });
 
 test("discover editor roles from capabilities, not device class", () => {

@@ -9,7 +9,10 @@ export interface Hass {
   entities?: Record<string, unknown>;
   connection?: object & { connected?: boolean };
   connected?: boolean;
+  themes?: object;
+  selectedTheme?: object | null;
   language?: string;
+  localize?: (key: string) => string | undefined;
   locale?: { language?: string };
   formatEntityName?: (state: EntityState) => string;
   callWS?: (message: { type: string; entity_id: string }) => Promise<unknown>;

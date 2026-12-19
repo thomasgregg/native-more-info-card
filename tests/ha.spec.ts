@@ -285,3 +285,72 @@ test('real HA: cold start, native controls, correct state and interaction',async
   expect(commands).toHaveLength(3);
   expect({errors,rejections,failedCommands}).toEqual({errors:[],rejections:[],failedCommands:[]});
 });
+
+test('real HA: system theme, custom theme and live locale inheritance',async({page})=>{
+  test.setTimeout(90000);
+  await page.emulateMedia({colorScheme:"light"});
+  await openDashboard(page);
+  const first=page.locator("native-more-info-card").first();
+  const native=first.locator("ha-more-info-info");
+  const old=await native.elementHandle();
+  const shell=first.locator("ha-card");
+  const tile=page.locator("hui-tile-card ha-card").first();
+  const theme=(theme:string,dark?:boolean)=>first.evaluate((el,{theme,dark})=>el.dispatchEvent(new CustomEvent("settheme",{detail:{theme,dark},bubbles:true,composed:true})),{theme,dark});
+  const background=(card:any)=>card.evaluate((el:Element)=>getComputedStyle(el).backgroundColor);
+  const color=(card:any)=>card.evaluate((el:Element)=>getComputedStyle(el).color);
+  await theme("default");
+  await expect.poll(()=>first.evaluate((el:any)=>el.hass.themes.darkMode)).toBe(false);
+  const light=await background(shell);
+  expect(light).toBe(await background(tile));
+  await page.emulateMedia({colorScheme:"dark"});
+  await expect.poll(()=>first.evaluate((el:any)=>el.hass.themes.darkMode)).toBe(true);
+  await expect.poll(()=>background(shell)).not.toBe(light);
+  await expect.poll(async()=>await background(shell)===await background(tile)).toBeTruthy();
+  await theme("default",false);
+  await expect.poll(()=>background(shell)).toBe(light);
+  await theme("Lab contrast",true);
+  await expect.poll(()=>background(shell)).toBe("rgb(38, 55, 70)");
+  await expect.poll(async()=>await background(shell)===await background(tile)).toBeTruthy();
+  await expect.poll(async()=>await color(shell)===await color(tile)).toBeTruthy();
+  await expect(shell).toHaveCSS("border-top-left-radius","22px");
+  await theme("Lab contrast",false);
+  await expect.poll(()=>background(shell)).toBe("rgb(234, 242, 250)");
+  await theme("default",false);
+  await expect.poll(()=>background(shell)).toBe(light);
+  const oldRows=await first.evaluate((el:any)=>el.getGridOptions().min_rows);
+  const oldHeight=await shell.evaluate(el=>el.getBoundingClientRect().height);
+  await theme("Lab compact",false);
+  await expect.poll(()=>first.evaluate(el=>getComputedStyle(el).getPropertyValue("--row-height").trim())).toBe("40px");
+  await expect.poll(()=>first.evaluate((el:any)=>el.getGridOptions().min_rows)).toBeGreaterThan(oldRows);
+  expect(Math.abs(await shell.evaluate(el=>el.getBoundingClientRect().height)-oldHeight)).toBeLessThan(1);
+  // Locale event is the same one native profile language picker dispatches.
+  // Leave the actual card mounted to detect accidental reinitialization.
+  const language=(value:string)=>first.evaluate((el,value)=>el.dispatchEvent(new CustomEvent("hass-language-select",{detail:value,bubbles:true,composed:true})),value);
+  const control=first.locator("ha-more-info-cover-buttons");
+  for(const [locale,open] of [["fr","Ouvrir"],["de","Öffnen"],["ar",null],["en","Open"]] as const){
+    await language(locale);
+    await expect.poll(()=>first.evaluate((el:any)=>el.hass.locale.language)).toBe(locale);
+    if(open)await expect(control.getByText(open,{exact:true})).toBeVisible();
+    if(locale==="ar")await expect.poll(()=>first.evaluate(el=>getComputedStyle(el).direction)).toBe("rtl");
+    await expect.poll(()=>first.evaluate(el=>{
+      const r=el.querySelector("ha-card")!.getBoundingClientRect();
+      return Array.from(el.querySelector("ha-more-info-info")!.shadowRoot!.querySelector("more-info-content")!.shadowRoot!.querySelector("more-info-cover")!.shadowRoot!.querySelector(".controls")!.children).filter(child=>getComputedStyle(child).display!=="none").every(child=>{const c=child.getBoundingClientRect();return c.left>=r.left-1&&c.right<=r.right+1&&c.bottom<=r.bottom+1;});
+    })).toBeTruthy();
+    expect(await native.evaluate((el,node)=>el===node,old)).toBeTruthy();
+  }
+  // Real HA form, narrow container, French text and warning. No device action.
+  await language("fr");
+  await first.evaluate((el:any)=>{
+    const editor:any=document.createElement("native-more-info-card-editor");
+    editor.setConfig({entity:"cover.lab_shutter",show_buttons:false});
+    editor.hass=el.hass;
+    editor.style.display="block";editor.style.width="230px";
+    el.append(editor);
+  });
+  const editor=first.locator("native-more-info-card-editor");
+  await expect(editor.getByText("Afficher les boutons d’action",{exact:true})).toBeVisible();
+  await expect(editor.locator("ha-alert")).toContainText("Il reste disponible");
+  await expect.poll(()=>editor.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+  await theme("default");
+  await language("en");
+});

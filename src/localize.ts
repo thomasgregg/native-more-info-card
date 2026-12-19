@@ -1,47 +1,43 @@
 import type { Hass } from "./types.ts";
+import en from "./translations/en.ts";
+import de from "./translations/de.ts";
+import fr from "./translations/fr.ts";
 
-const translations = {
-  en: {
-    entity: "Entity",
-    show_name: "Show name",
-    show_state: "Show state",
-    show_control: "Show graphical control",
-    show_buttons: "Show action buttons",
-    show_favorites: "Show favorite positions",
-    show_secondary_controls: "Show additional controls",
-    show_history: "Show history",
-    show_logbook: "Show activity",
-    stop_hidden: "Hiding action buttons removes the Stop button from this card. Stop remains available in More Info.",
-    loading: "Loading native controls…",
-    missing: "Entity not available.",
-    offline: "Home Assistant is disconnected.",
-    incompatible: "Native controls could not be loaded. Open More Info or retry.",
-    retry: "Retry",
-    open: "Open More Info",
-    preview: "Native cover controls are available on the dashboard.",
-  },
-  de: {
-    entity: "Entität",
-    show_name: "Name anzeigen",
-    show_state: "Zustand anzeigen",
-    show_control: "Grafische Steuerung anzeigen",
-    show_buttons: "Aktionsschaltflächen anzeigen",
-    show_favorites: "Favoritenpositionen anzeigen",
-    show_secondary_controls: "Weitere Steuerungen anzeigen",
-    show_history: "Verlauf anzeigen",
-    show_logbook: "Aktivität anzeigen",
-    stop_hidden: "Beim Ausblenden der Aktionsschaltflächen entfällt die Stopp-Schaltfläche auf dieser Karte. In Mehr Informationen bleibt Stopp verfügbar.",
-    loading: "Native Steuerung wird geladen…",
-    missing: "Entität nicht verfügbar.",
-    offline: "Verbindung zu Home Assistant unterbrochen.",
-    incompatible: "Native Steuerung konnte nicht geladen werden. Öffne Mehr Informationen oder versuche es erneut.",
-    retry: "Erneut versuchen",
-    open: "Mehr Informationen öffnen",
-    preview: "Die native Rollladensteuerung ist auf dem Dashboard verfügbar.",
-  },
+export type Message = keyof typeof en;
+export type Dictionary = Partial<Record<Message, string>>;
+export const translations = { en, de, fr } satisfies Record<string, Record<Message, string>>;
+
+// Only reuse native keys with the same semantics, verified against the
+// supported HA frontend. If a lazy translation bundle is absent or a key
+// changes, the card's own translations remain usable.
+const nativeKeys: Partial<Record<Message, string>> = {
+  entity: "ui.panel.lovelace.editor.card.generic.entity",
+  show_name: "ui.panel.lovelace.editor.card.generic.show_name",
+  show_state: "ui.panel.lovelace.editor.card.generic.show_state",
+  open: "ui.panel.lovelace.cards.show_more_info",
+  retry: "ui.common.retry",
 };
-export type Message = keyof typeof translations.en;
+
+export function languageOf(hass?: Hass): string {
+  return (hass?.locale?.language || hass?.language || "en").trim().toLowerCase().replace(/_/g,"-") || "en";
+}
+
+export function dictionaryMessage(dictionary: Dictionary | undefined, key: Message): string {
+  return dictionary?.[key]?.trim() || en[key];
+}
+
 export function localize(hass: Hass | undefined, key: Message): string {
-  const language = (hass?.locale?.language ?? hass?.language ?? "en").toLowerCase();
-  return translations[language.split("-")[0] === "de" ? "de" : "en"][key];
+  const language=languageOf(hass).split("-")[0];
+  const dictionary=Object.hasOwn(translations,language) ? translations[language as keyof typeof translations] : undefined;
+  const fallback=dictionaryMessage(dictionary,key);
+  const nativeKey=nativeKeys[key];
+  if(nativeKey && hass?.localize) {
+    const native=hass.localize(nativeKey);
+    // HA may return an untranslated English string, the key itself, or
+    // undefined while translations load. Prefer a known local translation
+    // to the English native fallback (e.g. French Retry in 20261125.5).
+    if(typeof native==="string" && native.trim() && native!==nativeKey &&
+        !(language!=="en" && dictionary && native===en[key] && fallback!==en[key])) return native;
+  }
+  return fallback;
 }

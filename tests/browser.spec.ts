@@ -205,3 +205,55 @@ test("layout measurement bridge isolates exact configs and updates a detached pr
   const result=await page.evaluate(()=>{const w=window as any;return {eventsA:w.eventsA,eventsB:w.eventsB,commands:w.fixture.commands};});
   expect(result.eventsA).toBeGreaterThan(0);expect(result.eventsB).toBeGreaterThan(0);expect(result.commands).toEqual([]);
 });
+
+test("live locale changes update editor labels and status without replacing native content",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;w.defineNative();w.card=w.cardFor();
+    w.editor=document.createElement("native-more-info-card-editor");
+    w.editor.setConfig({entity:"cover.a",show_buttons:false});
+    document.body.append(w.editor);
+    w.useLanguage=(language:string,native?:string)=>{
+      const hass=w.hassFor();hass.locale={language};hass.states["cover.a"].attributes.supported_features=15;
+      if(native)hass.localize=(key:string)=>key.endsWith("show_name")?native:undefined;
+      w.card.hass=hass;w.editor.hass=hass;
+    };
+    w.useLanguage("en");
+  });
+  const control=page.locator("ha-more-info-info");
+  await expect(control).toHaveCount(1);
+  const old=await control.elementHandle();
+  const labels=()=>page.locator("ha-form").evaluate((el:any)=>el.schema.map((field:any)=>el.computeLabel(field)));
+  await expect.poll(labels).toContain("Show action buttons");
+  await page.evaluate(()=> (window as any).useLanguage("fr-CH"));
+  await expect.poll(labels).toContain("Afficher les boutons d’action");
+  await expect(page.locator("native-more-info-card-editor ha-alert")).toContainText("Il reste disponible");
+  await page.evaluate(()=> (window as any).useLanguage("fr-CH","Nom natif"));
+  await expect.poll(labels).toContain("Nom natif");
+  await page.evaluate(()=> (window as any).useLanguage("de-AT"));
+  await expect.poll(labels).toContain("Aktionsschaltflächen anzeigen");
+  await page.evaluate(()=> (window as any).useLanguage("ar"));
+  await expect.poll(labels).toContain("Show action buttons");
+  expect(await control.evaluate((el,node)=>el===node,old)).toBeTruthy();
+  await page.evaluate(()=>{const w=window as any;w.card.hass={...w.hassFor(),language:"fr",connected:false};});
+  await expect(page.locator("native-more-info-card ha-alert")).toHaveText("Home Assistant est déconnecté.");
+  await page.evaluate(()=>{const w=window as any;w.card.hass={...w.hassFor(),language:"de",connected:false};});
+  await expect(page.locator("native-more-info-card ha-alert")).toHaveText("Verbindung zu Home Assistant unterbrochen.");
+  expect(await control.evaluate((el,node)=>el===node,old)).toBeTruthy();
+  expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual([]);
+});
+
+test("theme metadata update remeasures row metrics without a native resize",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;w.defineNative();w.card=w.cardFor();
+    w.card.layout="grid";w.card.setConfig({entity:"cover.a",grid_options:{rows:1}});
+    w.card.hass={...w.hassFor(),themes:{}};
+  });
+  const native=page.locator("ha-more-info-info");
+  await native.evaluate((el:HTMLElement)=>el.style.height="180px");
+  const rows=()=>page.evaluate(()=> (window as any).card.getGridOptions().min_rows);
+  await expect.poll(rows).toBe(3);
+  const height=await page.locator("ha-card").evaluate(el=>el.getBoundingClientRect().height);
+  await page.evaluate(()=>{const w=window as any;w.card.style.setProperty("--row-height","40px");w.card.style.setProperty("--row-gap","5px");w.card.hass={...w.hassFor(),themes:{}};});
+  await expect.poll(rows).toBe(5);
+  expect(await page.locator("ha-card").evaluate(el=>el.getBoundingClientRect().height)).toBe(height);
+});

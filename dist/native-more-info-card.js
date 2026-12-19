@@ -341,50 +341,94 @@ function registryEntry(hass, entityId) {
   return request;
 }
 
-// src/localize.ts
-var translations = {
-  en: {
-    entity: "Entity",
-    show_name: "Show name",
-    show_state: "Show state",
-    show_control: "Show graphical control",
-    show_buttons: "Show action buttons",
-    show_favorites: "Show favorite positions",
-    show_secondary_controls: "Show additional controls",
-    show_history: "Show history",
-    show_logbook: "Show activity",
-    stop_hidden: "Hiding action buttons removes the Stop button from this card. Stop remains available in More Info.",
-    loading: "Loading native controls\u2026",
-    missing: "Entity not available.",
-    offline: "Home Assistant is disconnected.",
-    incompatible: "Native controls could not be loaded. Open More Info or retry.",
-    retry: "Retry",
-    open: "Open More Info",
-    preview: "Native cover controls are available on the dashboard."
-  },
-  de: {
-    entity: "Entit\xE4t",
-    show_name: "Name anzeigen",
-    show_state: "Zustand anzeigen",
-    show_control: "Grafische Steuerung anzeigen",
-    show_buttons: "Aktionsschaltfl\xE4chen anzeigen",
-    show_favorites: "Favoritenpositionen anzeigen",
-    show_secondary_controls: "Weitere Steuerungen anzeigen",
-    show_history: "Verlauf anzeigen",
-    show_logbook: "Aktivit\xE4t anzeigen",
-    stop_hidden: "Beim Ausblenden der Aktionsschaltfl\xE4chen entf\xE4llt die Stopp-Schaltfl\xE4che auf dieser Karte. In Mehr Informationen bleibt Stopp verf\xFCgbar.",
-    loading: "Native Steuerung wird geladen\u2026",
-    missing: "Entit\xE4t nicht verf\xFCgbar.",
-    offline: "Verbindung zu Home Assistant unterbrochen.",
-    incompatible: "Native Steuerung konnte nicht geladen werden. \xD6ffne Mehr Informationen oder versuche es erneut.",
-    retry: "Erneut versuchen",
-    open: "Mehr Informationen \xF6ffnen",
-    preview: "Die native Rollladensteuerung ist auf dem Dashboard verf\xFCgbar."
-  }
+// src/translations/en.ts
+var en_default = {
+  entity: "Entity",
+  show_name: "Show name",
+  show_state: "Show state",
+  show_control: "Show graphical control",
+  show_buttons: "Show action buttons",
+  show_favorites: "Show favorite positions",
+  show_secondary_controls: "Show additional controls",
+  show_history: "Show history",
+  show_logbook: "Show activity",
+  stop_hidden: "Hiding action buttons removes the Stop button from this card. Stop remains available in More Info.",
+  loading: "Loading native controls\u2026",
+  missing: "Entity not available.",
+  offline: "Home Assistant is disconnected.",
+  incompatible: "Native controls could not be loaded. Open More Info or retry.",
+  retry: "Retry",
+  open: "Show more information",
+  preview: "Native cover controls are available on the dashboard."
 };
+
+// src/translations/de.ts
+var de_default = {
+  entity: "Entit\xE4t",
+  show_name: "Name anzeigen",
+  show_state: "Zustand anzeigen",
+  show_control: "Grafische Steuerung anzeigen",
+  show_buttons: "Aktionsschaltfl\xE4chen anzeigen",
+  show_favorites: "Bevorzugte Positionen anzeigen",
+  show_secondary_controls: "Weitere Steuerungen anzeigen",
+  show_history: "Verlauf anzeigen",
+  show_logbook: "Aktivit\xE4t anzeigen",
+  stop_hidden: "Beim Ausblenden der Aktionsschaltfl\xE4chen entf\xE4llt die Stopp-Schaltfl\xE4che auf dieser Karte. In Detailansicht bleibt Stopp verf\xFCgbar.",
+  loading: "Native Steuerung wird geladen\u2026",
+  missing: "Entit\xE4t nicht verf\xFCgbar.",
+  offline: "Verbindung zu Home Assistant unterbrochen.",
+  incompatible: "Native Steuerung konnte nicht geladen werden. \xD6ffne Detailansicht oder versuche es erneut.",
+  retry: "Erneut versuchen",
+  open: "Weitere Informationen anzeigen",
+  preview: "Die native Rollladensteuerung ist auf dem Dashboard verf\xFCgbar."
+};
+
+// src/translations/fr.ts
+var fr_default = {
+  entity: "Entit\xE9",
+  show_name: "Afficher le nom",
+  show_state: "Afficher l\u2019\xE9tat",
+  show_control: "Afficher la commande graphique",
+  show_buttons: "Afficher les boutons d\u2019action",
+  show_favorites: "Afficher les positions favorites",
+  show_secondary_controls: "Afficher les commandes suppl\xE9mentaires",
+  show_history: "Afficher l\u2019historique",
+  show_logbook: "Afficher l\u2019activit\xE9",
+  stop_hidden: "Masquer les boutons d\u2019action supprime le bouton Arr\xEAter de cette carte. Il reste disponible dans la fen\xEAtre Plus d\u2019informations.",
+  loading: "Chargement des commandes natives\u2026",
+  missing: "Entit\xE9 indisponible.",
+  offline: "Home Assistant est d\xE9connect\xE9.",
+  incompatible: "Impossible de charger les commandes natives. Ouvrez la fen\xEAtre Plus d\u2019informations ou r\xE9essayez.",
+  retry: "R\xE9essayer",
+  open: "Afficher plus d\u2019informations",
+  preview: "Les commandes natives de l\u2019ouvrant sont disponibles sur le tableau de bord."
+};
+
+// src/localize.ts
+var translations = { en: en_default, de: de_default, fr: fr_default };
+var nativeKeys = {
+  entity: "ui.panel.lovelace.editor.card.generic.entity",
+  show_name: "ui.panel.lovelace.editor.card.generic.show_name",
+  show_state: "ui.panel.lovelace.editor.card.generic.show_state",
+  open: "ui.panel.lovelace.cards.show_more_info",
+  retry: "ui.common.retry"
+};
+function languageOf(hass) {
+  return (hass?.locale?.language || hass?.language || "en").trim().toLowerCase().replace(/_/g, "-") || "en";
+}
+function dictionaryMessage(dictionary, key) {
+  return dictionary?.[key]?.trim() || en_default[key];
+}
 function localize(hass, key) {
-  const language = (hass?.locale?.language ?? hass?.language ?? "en").toLowerCase();
-  return translations[language.split("-")[0] === "de" ? "de" : "en"][key];
+  const language = languageOf(hass).split("-")[0];
+  const dictionary = Object.hasOwn(translations, language) ? translations[language] : void 0;
+  const fallback = dictionaryMessage(dictionary, key);
+  const nativeKey = nativeKeys[key];
+  if (nativeKey && hass?.localize) {
+    const native = hass.localize(nativeKey);
+    if (typeof native === "string" && native.trim() && native !== nativeKey && !(language !== "en" && dictionary && native === en_default[key] && fallback !== en_default[key])) return native;
+  }
+  return fallback;
 }
 
 // src/native-card-editor.ts
@@ -431,7 +475,6 @@ var NativeCardEditor = class extends HTMLElement {
     const hass = this.currentHass, config = this.config;
     if (!this.form) {
       this.form = this.ownerDocument.createElement("ha-form");
-      this.form.computeLabel = (field) => field.name === "entity" ? localize(this.currentHass, "entity") : localize(this.currentHass, optionLabels[field.name]);
       this.form.addEventListener("value-changed", this.changed);
       this.note = this.ownerDocument.createElement("ha-alert");
       this.note.setAttribute("alert-type", "warning");
@@ -455,11 +498,12 @@ var NativeCardEditor = class extends HTMLElement {
     }
     const entity = hass.states[config.entity];
     this.available = discoverOptions(entity, this.registry);
-    const language = hass.locale?.language ?? hass.language ?? "en";
-    const schemaKey = language + ":" + this.available.join(",");
+    const labels = Object.fromEntries(["entity", ...this.available].map((name) => [name, localize(hass, name === "entity" ? "entity" : optionLabels[name])]));
+    const schemaKey = JSON.stringify([languageOf(hass), this.available, labels]);
     this.form.hass = hass;
     if (this.schemaKey !== schemaKey) {
       this.schemaKey = schemaKey;
+      this.form.computeLabel = (field) => labels[field.name];
       this.form.schema = [{ name: "entity", selector: { entity: { filter: [{ domain: "cover" }] } } }, ...this.available.map((name) => ({ name, selector: { boolean: {} } }))];
     }
     const data = { entity: config.entity, ...Object.fromEntries(this.available.map((key) => [key, optionEnabled(config, key)])) };
@@ -566,6 +610,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
   native;
   visibility;
   resizeObserver;
+  measurementFrame;
   minRows;
   layout;
   static getConfigElement() {
@@ -583,7 +628,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
   connection;
   wasOffline = false;
   statusKey;
-  statusLanguage;
+  statusTextKey;
   setConfig(input) {
     const config = validateConfig(input);
     if (this.config?.entity !== config.entity) {
@@ -600,8 +645,15 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.render();
   }
   set hass(hass) {
+    const themeChanged = this.currentHass?.themes !== hass.themes || this.currentHass?.selectedTheme !== hass.selectedTheme;
     this.currentHass = hass;
     this.render();
+    if (themeChanged && this.isConnected && this.native && this.measurementFrame === void 0) {
+      this.measurementFrame = requestAnimationFrame(() => {
+        this.measurementFrame = void 0;
+        this.measureSize();
+      });
+    }
   }
   get hass() {
     return this.currentHass;
@@ -622,6 +674,8 @@ var NativeMoreInfoCard = class extends HTMLElement {
   disconnectedCallback() {
     this.resizeObserver?.disconnect();
     this.resizeObserver = void 0;
+    if (this.measurementFrame !== void 0) cancelAnimationFrame(this.measurementFrame);
+    this.measurementFrame = void 0;
     this.reset();
   }
   getGridOptions() {
@@ -634,19 +688,20 @@ var NativeMoreInfoCard = class extends HTMLElement {
   }
   observeSize() {
     if (this.resizeObserver || !this.shell) return;
-    this.resizeObserver = new ResizeObserver(() => {
-      if (!this.native || !this.isConnected || !this.shell || !this.status?.hidden) return;
-      const height = this.shell.getBoundingClientRect().height;
-      if (height <= 0) return;
-      const rows = measuredRows(this, height);
-      publishPreviewRows(this, this.inputConfig, rows);
-      if (rows === this.minRows) return;
-      this.minRows = rows;
-      if (this.layout === "grid" && this.config && fixedGridRows(this.config)) {
-        this.dispatchEvent(new CustomEvent("card-updated", { bubbles: true, composed: true }));
-      }
-    });
+    this.resizeObserver = new ResizeObserver(() => this.measureSize());
     this.resizeObserver.observe(this.shell);
+  }
+  measureSize() {
+    if (!this.native || !this.isConnected || !this.shell || !this.status?.hidden) return;
+    const height = this.shell.getBoundingClientRect().height;
+    if (height <= 0) return;
+    const rows = measuredRows(this, height);
+    publishPreviewRows(this, this.inputConfig, rows);
+    if (rows === this.minRows) return;
+    this.minRows = rows;
+    if (this.layout === "grid" && this.config && fixedGridRows(this.config)) {
+      this.dispatchEvent(new CustomEvent("card-updated", { bubbles: true, composed: true }));
+    }
   }
   reset() {
     releasePreviewRows(this, this.inputConfig);
@@ -691,25 +746,28 @@ var NativeMoreInfoCard = class extends HTMLElement {
   }
   showStatus(key) {
     const status = this.status;
-    const language = this.currentHass?.locale?.language ?? this.currentHass?.language;
-    if (this.statusKey === key && this.statusLanguage === language) return;
+    const message = localize(this.currentHass, key);
+    const retryLabel = key === "incompatible" ? localize(this.currentHass, "retry") : "";
+    const openLabel = key === "incompatible" ? localize(this.currentHass, "open") : "";
+    const textKey = JSON.stringify([message, retryLabel, openLabel]);
+    if (this.statusKey === key && this.statusTextKey === textKey) return;
     this.statusKey = key;
-    this.statusLanguage = language;
+    this.statusTextKey = textKey;
     status.hidden = false;
     status.replaceChildren();
     const alert = this.ownerDocument.createElement("ha-alert");
     alert.setAttribute("alert-type", key === "loading" || key === "preview" ? "info" : "warning");
-    alert.textContent = localize(this.currentHass, key);
+    alert.textContent = message;
     status.append(alert);
     if (key === "incompatible") {
       const retry = this.ownerDocument.createElement("ha-button");
-      retry.textContent = localize(this.currentHass, "retry");
+      retry.textContent = retryLabel;
       retry.addEventListener("click", () => {
         this.failed = false;
         this.render();
       });
       const more = this.ownerDocument.createElement("ha-button");
-      more.textContent = localize(this.currentHass, "open");
+      more.textContent = openLabel;
       more.addEventListener("click", () => {
         if (!this.isConnected || this.isPreview || !this.config || this.offline()) return;
         this.dispatchEvent(new CustomEvent("hass-more-info", {

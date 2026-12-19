@@ -63,6 +63,14 @@ For covers with Stop (including tilt Stop), disabling action buttons hides the e
 
 The editor reads the selected entity's capabilities and registry information to predict the available logical options safely. The dashboard inspects the actual native component tree, so conditional components are filtered only when present. The editor preserves existing options when they are temporarily unavailable, and never opens hidden dialogs or starts device actions.
 
+## Themes and languages
+
+The card, native controls, configuration form and alerts inherit Home Assistant’s active theme (including light, dark, automatic system mode and custom themes). There is no separate card-level theme or language selector and no custom color palette. The card measures its intrinsic content size rather than relying on a language- or theme-specific height.
+
+Home Assistant translates its own controls, states, timestamps and editor chrome. Card-specific labels and messages are available in **English, German and French**. The language follows the HA user profile, including regional variants such as French (Canada) and German (Austria). Where equivalent native translation keys exist, the card uses them; otherwise, it uses its bundled translations, falling back to English for each missing message. Switching languages does not require remounting the controls. Other HA languages continue to use native translations wherever available; unsupported card-specific messages appear in English. Right-to-left direction is inherited from HA.
+
+To add a language, add a dictionary in `src/translations/`, register it in `src/localize.ts`, and run the unit and real-frontend tests. Dictionaries are checked for missing, extra or empty keys.
+
 ## Development
 
 Requires Node.js 24.

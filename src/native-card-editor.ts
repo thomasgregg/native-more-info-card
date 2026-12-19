@@ -2,7 +2,7 @@ import type { CardConfig, Hass } from "./types.ts";
 import { registryEntry } from "./entity-registry.ts";
 import { optionEnabled, type VisibilityOption } from "./visibility.ts";
 import { discoverOptions, visibilityProfile } from "./visibility-registry.ts";
-import { localize, type Message } from "./localize.ts";
+import { localize, languageOf, type Message } from "./localize.ts";
 
 type Field = { name:string; selector?:object; type?:string };
 type NativeForm = HTMLElement & {
@@ -40,7 +40,6 @@ class NativeCardEditor extends HTMLElement {
     const hass=this.currentHass, config=this.config;
     if(!this.form){
       this.form=this.ownerDocument.createElement("ha-form") as NativeForm;
-      this.form.computeLabel=field=>field.name==="entity"?localize(this.currentHass,"entity"):localize(this.currentHass,optionLabels[field.name as VisibilityOption]);
       this.form.addEventListener("value-changed",this.changed);
       this.note=this.ownerDocument.createElement("ha-alert");
       this.note.setAttribute("alert-type","warning");
@@ -58,11 +57,12 @@ class NativeCardEditor extends HTMLElement {
     }
     const entity=hass.states[config.entity];
     this.available=discoverOptions(entity,this.registry);
-    const language=hass.locale?.language??hass.language??"en";
-    const schemaKey=language+":"+this.available.join(",");
+    const labels = Object.fromEntries(["entity", ...this.available].map(name=>[name,localize(hass,name==="entity"?"entity":optionLabels[name as VisibilityOption])]));
+    const schemaKey=JSON.stringify([languageOf(hass),this.available,labels]);
     this.form.hass=hass;
     if(this.schemaKey!==schemaKey){
       this.schemaKey=schemaKey;
+      this.form.computeLabel=field=>labels[field.name];
       this.form.schema=[{name:"entity",selector:{entity:{filter:[{domain:"cover"}]}}},...this.available.map(name=>({name,selector:{boolean:{}}}))];
     }
     const data={entity:config.entity,...Object.fromEntries(this.available.map(key=>[key,optionEnabled(config,key)]))};

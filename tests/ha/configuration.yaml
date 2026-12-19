@@ -11,6 +11,20 @@ http:
   server_host: 127.0.0.1
   server_port: 8127
 frontend:
+  themes:
+    Lab contrast:
+      modes:
+        light:
+          ha-card-background: "#eaf2fa"
+          primary-text-color: "#14283c"
+        dark:
+          ha-card-background: "#263746"
+          primary-text-color: "#edf4fa"
+      ha-card-border-radius: "22px"
+      ha-card-border-width: "3px"
+    Lab compact:
+      ha-section-grid-row-height: "40px"
+      ha-section-grid-row-gap: "5px"
 recorder:
 config:
 api:

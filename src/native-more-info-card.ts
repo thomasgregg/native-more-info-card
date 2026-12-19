@@ -24,6 +24,7 @@ class NativeMoreInfoCard extends HTMLElement {
   private native?: NativeInfo;
   private visibility?: NativeVisibility;
   private resizeObserver?: ResizeObserver;
+  private measurementFrame?: number;
   private minRows?: number;
   public layout?: string;
 
@@ -40,7 +41,7 @@ class NativeMoreInfoCard extends HTMLElement {
   private connection?: object;
   private wasOffline = false;
   private statusKey?: Message;
-  private statusLanguage?: string;
+  private statusTextKey?: string;
 
   public setConfig(input: unknown): void {
     const config = validateConfig(input);
@@ -56,8 +57,17 @@ class NativeMoreInfoCard extends HTMLElement {
   }
 
   public set hass(hass: Hass) {
+    const themeChanged=this.currentHass?.themes!==hass.themes || this.currentHass?.selectedTheme!==hass.selectedTheme;
     this.currentHass = hass;
     this.render();
+    // A native theme may change Sections row metrics without resizing the
+    // shell. Re-measure once after HA commits the inherited CSS properties.
+    if(themeChanged && this.isConnected && this.native && this.measurementFrame===undefined) {
+      this.measurementFrame=requestAnimationFrame(()=>{
+        this.measurementFrame=undefined;
+        this.measureSize();
+      });
+    }
   }
   public get hass(): Hass | undefined { return this.currentHass; }
 
@@ -74,6 +84,8 @@ class NativeMoreInfoCard extends HTMLElement {
   public disconnectedCallback(): void {
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
+    if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);
+    this.measurementFrame=undefined;
     this.reset();
   }
 
@@ -88,23 +100,25 @@ class NativeMoreInfoCard extends HTMLElement {
 
   private observeSize() {
     if (this.resizeObserver || !this.shell) return;
-    this.resizeObserver = new ResizeObserver(() => {
-      // Keep native content in its intrinsic flow. Only tell HA how many
-      // rows it needs; never set a fixed height, clip or add a scrollbar.
-      if (!this.native || !this.isConnected || !this.shell || !this.status?.hidden) return;
-      const height = this.shell.getBoundingClientRect().height;
-      if (height <= 0) return;
-      const rows = measuredRows(this, height);
-      publishPreviewRows(this,this.inputConfig,rows);
-      if (rows === this.minRows) return;
-      this.minRows = rows;
-      // Auto rows already grow naturally. Masonry rebuilds its edit
-      // cards on card-updated, so do not notify it or detached previews.
-      if (this.layout==="grid" && this.config && fixedGridRows(this.config)) {
-        this.dispatchEvent(new CustomEvent("card-updated",{bubbles:true,composed:true}));
-      }
-    });
+    this.resizeObserver = new ResizeObserver(() => this.measureSize());
     this.resizeObserver.observe(this.shell);
+  }
+
+  private measureSize() {
+    // Keep native content in its intrinsic flow. Only tell HA how many
+    // rows it needs; never set a fixed height, clip or add a scrollbar.
+    if (!this.native || !this.isConnected || !this.shell || !this.status?.hidden) return;
+    const height = this.shell.getBoundingClientRect().height;
+    if (height <= 0) return;
+    const rows = measuredRows(this, height);
+    publishPreviewRows(this,this.inputConfig,rows);
+    if (rows === this.minRows) return;
+    this.minRows = rows;
+    // Auto rows already grow naturally. Masonry rebuilds its edit
+    // cards on card-updated, so do not notify it or detached previews.
+    if (this.layout==="grid" && this.config && fixedGridRows(this.config)) {
+      this.dispatchEvent(new CustomEvent("card-updated",{bubbles:true,composed:true}));
+    }
   }
 
   private reset() {
@@ -154,22 +168,25 @@ class NativeMoreInfoCard extends HTMLElement {
 
   private showStatus(key: Message) {
     const status = this.status!;
-    const language = this.currentHass?.locale?.language ?? this.currentHass?.language;
-    if (this.statusKey === key && this.statusLanguage === language) return;
+    const message = localize(this.currentHass, key);
+    const retryLabel = key === "incompatible" ? localize(this.currentHass, "retry") : "";
+    const openLabel = key === "incompatible" ? localize(this.currentHass, "open") : "";
+    const textKey = JSON.stringify([message,retryLabel,openLabel]);
+    if (this.statusKey === key && this.statusTextKey === textKey) return;
     this.statusKey = key;
-    this.statusLanguage = language;
+    this.statusTextKey = textKey;
     status.hidden = false;
     status.replaceChildren();
     const alert = this.ownerDocument.createElement("ha-alert");
     alert.setAttribute("alert-type", key === "loading" || key === "preview" ? "info" : "warning");
-    alert.textContent = localize(this.currentHass, key);
+    alert.textContent = message;
     status.append(alert);
     if (key === "incompatible") {
       const retry = this.ownerDocument.createElement("ha-button");
-      retry.textContent = localize(this.currentHass, "retry");
+      retry.textContent = retryLabel;
       retry.addEventListener("click", () => { this.failed = false; this.render(); });
       const more = this.ownerDocument.createElement("ha-button");
-      more.textContent = localize(this.currentHass, "open");
+      more.textContent = openLabel;
       more.addEventListener("click", () => {
         if (!this.isConnected || this.isPreview || !this.config || this.offline()) return;
         this.dispatchEvent(new CustomEvent("hass-more-info", {
