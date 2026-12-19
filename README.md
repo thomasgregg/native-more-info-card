@@ -17,7 +17,26 @@ type: custom:native-more-info-card
 entity: cover.example
 ```
 
-The card uses a native card shell. The optional card header is **hidden by default**; set `show_name: true` to display the entity name using the standard HA card header. `show_name: false` (or omitting the option) leaves the native More Info content without an extra title. Sections default to a full-width card with automatic height. The native control wrapper is constrained to the card width. The native-style card editor automatically offers relevant controls for the selected cover; the preview shows the same native content with all device interaction blocked. Keep **Fit height to content** enabled for natural sizing. The wrapper never fixes the native content height or adds scrollbars. When a numeric row count is selected, the measured natural height supplies HA’s minimum row recommendation; Sections expands the allocation if needed. Fit content remains recommended. The native Layout picker receives the actual preview measurement and dynamically updates its minimum row count when width or visible content changes. HA’s graphical picker displays at most eight rows; taller cards use their full intrinsic height on the dashboard and are best configured with Fit height to content. Explicit YAML limits can override HA’s minimum. HACS packaging and additional entity domains are future work.
+The card uses a native card shell. The optional card header is **hidden by default**; set `show_name: true` to display the entity name using the standard HA card header. `show_name: false` (or omitting the option) leaves the native More Info content without an extra title. The native-style card editor automatically offers relevant controls for the selected cover; the preview shows the same native content with all device interaction blocked. HACS packaging and additional entity domains are future work.
+
+## Layout and sizing
+
+Sections default to a full-width card with automatic height. **Fit height to content** is recommended: the card follows its native content's natural height without clipping or internal scrollbars. The wrapper constrains the controls to the available card width without fixing their height.
+
+When a numeric row count is selected, the native Layout editor uses the measured preview height to determine its minimum row count. This minimum updates automatically when the card width or visible controls change. Sections expands the allocation if needed.
+
+### Home Assistant's eight-row editor limit
+
+The graphical row picker in Home Assistant's Layout tab (tested with HA 2026.12.2) can represent at most eight rows. This is a limitation of the native editor, not a maximum height imposed by Native More Info Card.
+
+| Natural content height | Minimum shown in the graphical picker |
+| --- | --- |
+| 3 rows | 3 rows |
+| 5 rows | 5 rows |
+| 8 rows | 8 rows |
+| More than 8 rows | 8 rows (the picker cannot represent the full height) |
+
+Cards requiring more than eight rows can still grow to their full intrinsic height on the dashboard; no scrollbar or clipping is introduced to fit the picker. With **Fit height to content** enabled, the eight-row limit does not affect the card's natural height. No custom layout picker is needed. Explicit YAML grid limits can override HA's minimum recommendation.
 
 ## Visibility
 
