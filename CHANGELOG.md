@@ -2,11 +2,15 @@
 
 ## 0.1.0-beta.3
 
+<!-- release-title: Camera spacing and native child navigation -->
+
 - Preserve native card header spacing for edge-to-edge content, including cameras, while removing duplicate padding from padded native views.
 - Forward native child-view events into Home Assistant’s own More Info dialog, opening vacuum area selection directly and preserving native Back navigation.
 - Add regression coverage for native header geometry, child navigation and preview safety.
 
 ## 0.1.0-beta.2
+
+<!-- release-title: Universal native entity support -->
 
 - Enable native More Info routing for every selectable Home Assistant entity domain.
 - Discover supported visibility options from the rendered native components; leave unknown controls untouched.
@@ -18,6 +22,8 @@
 See the [domain audit](docs/domain-audit.md) for the validated scope and native limitations.
 
 ## 0.1.0-beta.1
+
+<!-- release-title: Initial native cover controls -->
 
 Initial public beta, focused on Home Assistant cover entities.
 

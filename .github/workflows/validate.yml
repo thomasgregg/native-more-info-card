@@ -79,9 +79,13 @@ jobs:
           cache: npm
       - run: npm ci && npm run build
       - run: git diff --exit-code -- dist/
+      - name: Generate validated release metadata
+        id: release_metadata
+        run: node scripts/release-notes.mjs
       - name: Publish beta
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TITLE: ${{ steps.release_metadata.outputs.title }}
         run: |
           set -euo pipefail
           version=$(node -p "require('./package.json').version")
@@ -93,5 +97,4 @@ jobs:
             exit 1
           fi
           sha256sum dist/native-more-info-card.js > SHA256SUMS
-          awk -v heading="## $version" '$0==heading{found=1;next} found&&/^## /{exit} found{print}' CHANGELOG.md > release-notes.md
-          gh release create "$tag" dist/native-more-info-card.js SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "Native More Info Card $tag" --notes-file release-notes.md
+          gh release create "$tag" dist/native-more-info-card.js SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "$RELEASE_TITLE" --notes-file release-notes.md
