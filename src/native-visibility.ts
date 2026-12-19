@@ -8,6 +8,7 @@ export class NativeVisibility {
   private watched = new Set<ShadowRoot>();
   private hidden = new Map<HTMLElement, {value:string;priority:string}>();
   private constrained = new Map<HTMLElement, {value:string;priority:string}>();
+  private trimmed = new Map<HTMLElement, {value:string;priority:string}>();
   private active = true;
   private queued = false;
   constructor(private view: NativeInfo) {
@@ -41,6 +42,7 @@ export class NativeVisibility {
   private restoreAll() {
     this.reconcile(this.hidden,new Set(),"display","none");
     this.reconcile(this.constrained,new Set(),"max-width","100%");
+    this.reconcile(this.trimmed,new Set(),"margin-bottom","0");
   }
   private schedule() {
     if (!this.active || this.queued) return;
@@ -64,11 +66,22 @@ export class NativeVisibility {
     if(!profile){
       this.watch([]);this.restoreAll();return;
     }
-    const {roots,hide,constrain}=profile.inspect(this.view,config,entity);
+    const {roots,hide,constrain,trimStacks}=profile.inspect(this.view,config,entity);
     this.watch(roots);
     // Scoped, reversible overrides. Native state, bindings and control
     // geometry remain owned by HA. Layout is applied even with default config.
     this.reconcile(this.hidden,hide,"display","none");
     this.reconcile(this.constrained,constrain??new Set(),"max-width","100%");
+    // HA uses :not(:last-child) margins. display:none does not change
+    // sibling selectors. Neutralize ONLY the former inter-control margin
+    // of a visible item followed exclusively by explicitly hidden items.
+    const trim = new Set<HTMLElement>();
+    for(const stack of trimStacks??[]) {
+      const children = Array.from(stack.children) as HTMLElement[];
+      let lastVisible = children.length-1;
+      while(lastVisible>=0 && hide.has(children[lastVisible]))lastVisible--;
+      if(lastVisible>=0 && lastVisible<children.length-1)trim.add(children[lastVisible]);
+    }
+    this.reconcile(this.trimmed,trim,"margin-bottom","0");
   }
 }

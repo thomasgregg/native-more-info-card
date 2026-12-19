@@ -131,3 +131,27 @@ test("adaptive editor preserves hidden config and never mounts native controls",
   await expect(page.locator("ha-more-info-info")).toHaveCount(0);
   expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual([]);
 });
+
+test("intrinsic size updates notify only a fixed Sections grid, never Masonry or auto",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;w.defineNative();w.card=w.cardFor();
+    w.card.layout="masonry";w.notifications=0;
+    w.card.addEventListener("card-updated",()=>w.notifications++);
+  });
+  const native=page.locator("ha-more-info-info");
+  await expect(native).toHaveCount(1);
+  await native.evaluate((el:HTMLElement)=>el.style.height="180px");
+  await expect.poll(()=>page.evaluate(()=> (window as any).card.getGridOptions().min_rows)).toBe(3);
+  expect(await page.evaluate(()=> (window as any).notifications)).toBe(0);
+  await page.evaluate(()=>{
+    const w=window as any;w.card.layout="grid";w.card.setConfig({entity:"cover.a",grid_options:{columns:6,rows:1}});
+  });
+  await native.evaluate((el:HTMLElement)=>el.style.height="350px");
+  await expect.poll(()=>page.evaluate(()=> (window as any).card.getGridOptions().min_rows)).toBe(6);
+  expect(await page.evaluate(()=> (window as any).notifications)).toBe(1);
+  await expect(page.locator("ha-card")).toHaveCSS("overflow-y","visible");
+  await page.evaluate(()=> (window as any).card.setConfig({entity:"cover.a",grid_options:{rows:"auto"}}));
+  await native.evaluate((el:HTMLElement)=>el.style.height="450px");
+  await expect.poll(()=>page.evaluate(()=> (window as any).card.getGridOptions().min_rows)).toBe(8);
+  expect(await page.evaluate(()=> (window as any).notifications)).toBe(1);
+});

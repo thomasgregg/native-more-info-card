@@ -1,3 +1,28 @@
+// src/card-layout.ts
+var CARD_SIZE_UNIT = 50;
+var UNMEASURED_CARD_SIZE = 6;
+function cardSize(height) {
+  return height && height > 0 ? Math.max(1, Math.ceil(height / CARD_SIZE_UNIT)) : UNMEASURED_CARD_SIZE;
+}
+function contentRows(height, rowHeight = 56, rowGap = 8) {
+  return Math.max(1, Math.ceil((height + rowGap) / (rowHeight + rowGap)));
+}
+function gridOptions(minRows) {
+  return { columns: 12, min_columns: 6, rows: "auto", ...minRows === void 0 ? {} : { min_rows: minRows } };
+}
+function pixels(value, fallback) {
+  const match = value.trim().match(/^(\d+(?:\.\d+)?)px$/);
+  return match ? Number(match[1]) : fallback;
+}
+function measuredRows(element, height) {
+  const style = getComputedStyle(element);
+  return contentRows(height, pixels(style.getPropertyValue("--row-height"), 56) || 56, pixels(style.getPropertyValue("--row-gap"), 8));
+}
+function fixedGridRows(config) {
+  const rows = config.grid_options?.rows ?? config.layout_options?.grid_rows;
+  return typeof rows === "number" && Number.isFinite(rows) && rows > 0;
+}
+
 // src/visibility.ts
 var VISIBILITY_OPTIONS = [
   "show_name",
@@ -11,30 +36,6 @@ var VISIBILITY_OPTIONS = [
 ];
 function optionEnabled(config, option) {
   return config[option] ?? option !== "show_name";
-}
-
-// src/card-layout.ts
-function estimatedHeight(config, controlSize = 300) {
-  if (!config) return 480;
-  let height = 48;
-  const sections = [
-    optionEnabled(config, "show_state") ? 78 : 0,
-    optionEnabled(config, "show_control") ? controlSize : 0,
-    optionEnabled(config, "show_buttons") ? 64 : 0
-    // Favorites are conditional. Auto height accommodates extra favorites.
-  ].filter(Boolean);
-  height += sections.reduce((sum, value) => sum + value, 0) + Math.max(0, sections.length - 1) * 24;
-  if (optionEnabled(config, "show_name")) height += 48;
-  return height;
-}
-function gridOptions(config) {
-  return { columns: 12, min_columns: 6, rows: "auto", min_rows: Math.min(8, Math.max(1, Math.ceil((estimatedHeight(config, 170) + 8) / 64))) };
-}
-function usesFixedRows(config) {
-  const grid = config.grid_options;
-  const legacy = config.layout_options;
-  const rows = grid?.rows ?? legacy?.grid_rows;
-  return typeof rows === "number" && Number.isFinite(rows) && rows > 0;
 }
 
 // src/cover-visibility.ts
@@ -90,6 +91,7 @@ function coverParts(root) {
   return {
     state: child(root, COVER_ROLES.state),
     main,
+    controls,
     control: main && child(main, COVER_ROLES.control),
     buttons: controls && child(controls, COVER_ROLES.buttons),
     favorites: controls && child(controls, COVER_ROLES.favorites)
@@ -108,7 +110,7 @@ var coverProfile = {
     const roots = [root, contentRoot, coverRoot];
     if (!coverRoot) return { roots, hide: /* @__PURE__ */ new Set() };
     const parts = coverParts(coverRoot);
-    if (!parts.state || !parts.control || !parts.main || !parts.buttons) {
+    if (!parts.state || !parts.control || !parts.main || !parts.buttons || !parts.controls) {
       return { roots, hide: /* @__PURE__ */ new Set() };
     }
     const v = effectiveVisibility(config, entity);
@@ -120,7 +122,7 @@ var coverProfile = {
     }
     if (!v.buttons) hide.add(parts.buttons);
     if (!v.favorites && parts.favorites) hide.add(parts.favorites);
-    return { roots, hide, constrain: /* @__PURE__ */ new Set([parts.main]) };
+    return { roots, hide, constrain: /* @__PURE__ */ new Set([parts.main]), trimStacks: /* @__PURE__ */ new Set([parts.controls]) };
   }
 };
 
@@ -146,6 +148,7 @@ var NativeVisibility = class {
   watched = /* @__PURE__ */ new Set();
   hidden = /* @__PURE__ */ new Map();
   constrained = /* @__PURE__ */ new Map();
+  trimmed = /* @__PURE__ */ new Map();
   active = true;
   queued = false;
   update(config, entity) {
@@ -173,6 +176,7 @@ var NativeVisibility = class {
   restoreAll() {
     this.reconcile(this.hidden, /* @__PURE__ */ new Set(), "display", "none");
     this.reconcile(this.constrained, /* @__PURE__ */ new Set(), "max-width", "100%");
+    this.reconcile(this.trimmed, /* @__PURE__ */ new Set(), "margin-bottom", "0");
   }
   schedule() {
     if (!this.active || this.queued) return;
@@ -199,10 +203,18 @@ var NativeVisibility = class {
       this.restoreAll();
       return;
     }
-    const { roots, hide, constrain } = profile.inspect(this.view, config, entity);
+    const { roots, hide, constrain, trimStacks } = profile.inspect(this.view, config, entity);
     this.watch(roots);
     this.reconcile(this.hidden, hide, "display", "none");
     this.reconcile(this.constrained, constrain ?? /* @__PURE__ */ new Set(), "max-width", "100%");
+    const trim = /* @__PURE__ */ new Set();
+    for (const stack of trimStacks ?? []) {
+      const children = Array.from(stack.children);
+      let lastVisible = children.length - 1;
+      while (lastVisible >= 0 && hide.has(children[lastVisible])) lastVisible--;
+      if (lastVisible >= 0 && lastVisible < children.length - 1) trim.add(children[lastVisible]);
+    }
+    this.reconcile(this.trimmed, trim, "margin-bottom", "0");
   }
 };
 
@@ -464,6 +476,9 @@ var NativeMoreInfoCard = class extends HTMLElement {
   body;
   native;
   visibility;
+  resizeObserver;
+  minRows;
+  layout;
   static getConfigElement() {
     return document.createElement("native-more-info-card-editor");
   }
@@ -482,7 +497,10 @@ var NativeMoreInfoCard = class extends HTMLElement {
   statusLanguage;
   setConfig(input) {
     const config = validateConfig(input);
-    if (this.config?.entity !== config.entity) this.reset();
+    if (this.config?.entity !== config.entity) {
+      this.reset();
+      this.minRows = void 0;
+    }
     this.config = config;
     this.render();
   }
@@ -507,14 +525,30 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.render();
   }
   disconnectedCallback() {
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = void 0;
     this.reset();
   }
   getGridOptions() {
-    return gridOptions(this.config);
+    return gridOptions(this.minRows);
   }
   getCardSize() {
-    const measured = this.native && this.shell?.offsetHeight ? Math.max(this.shell.offsetHeight, this.body.scrollHeight + this.shell.offsetHeight - this.body.offsetHeight) : 0;
-    return Math.max(1, Math.ceil((measured || estimatedHeight(this.config)) / 50));
+    return cardSize(this.native ? this.shell?.offsetHeight : void 0);
+  }
+  observeSize() {
+    if (this.resizeObserver || !this.shell) return;
+    this.resizeObserver = new ResizeObserver(() => {
+      if (!this.native || !this.isConnected || !this.shell) return;
+      const height = this.shell.getBoundingClientRect().height;
+      if (height <= 0) return;
+      const rows = measuredRows(this, height);
+      if (rows === this.minRows) return;
+      this.minRows = rows;
+      if (this.layout === "grid" && this.config && fixedGridRows(this.config)) {
+        this.dispatchEvent(new CustomEvent("card-updated", { bubbles: true, composed: true }));
+      }
+    });
+    this.resizeObserver.observe(this.shell);
   }
   reset() {
     this.generation++;
@@ -594,11 +628,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
   render() {
     if (!this.isConnected || !this.config || !this.currentHass) return;
     this.ensureShell();
-    const fixed = usesFixedRows(this.config);
-    this.style.height = fixed ? "100%" : "";
-    Object.assign(this.shell.style, { height: fixed ? "100%" : "", boxSizing: "border-box", display: fixed ? "flex" : "", flexDirection: fixed ? "column" : "", overflow: fixed ? "hidden" : "" });
-    Object.assign(this.body.style, { minHeight: fixed ? "0" : "", flex: fixed ? "1 1 auto" : "", overflow: fixed ? "auto" : "" });
-    Object.assign(this.status.style, { minHeight: fixed ? "0" : "", overflow: fixed ? "auto" : "" });
+    this.observeSize();
     const hass = this.currentHass;
     const id = this.config.entity;
     const entity = hass.states?.[id];
@@ -651,6 +681,9 @@ var NativeMoreInfoCard = class extends HTMLElement {
       this.native = native;
       native.inert = this.isPreview;
       this.body.append(native);
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = void 0;
+      this.observeSize();
       this.visibility = new NativeVisibility(native);
       this.visibility.update(this.config, this.currentHass.states[id]);
       this.clearStatus();

@@ -105,6 +105,49 @@ test('real HA: cold start, native controls, correct state and interaction',async
   }
   await first.evaluate((el:HTMLElement)=>el.style.removeProperty("width"));
   expect(await controls.first().evaluate((el,old)=>el===old,firstControl)).toBeTruthy();
+  // Check real native spacing in intrinsic flow. Hiding a trailing
+  // component must not leave the original inter-component margin behind.
+  const geometry=async(card: ReturnType<Page["locator"]>)=>card.evaluate(el=>{
+    const shell=el.querySelector("ha-card")!;
+    const content=el.querySelector("ha-more-info-info")!.shadowRoot!.querySelector(".content")!;
+    const cover=content.querySelector("more-info-content")!.shadowRoot!.querySelector("more-info-cover")!;
+    const stack=cover.shadowRoot!.querySelector(".controls")!;
+    const children=Array.from(stack.children);
+    const visible=children.filter(child=>getComputedStyle(child).display!=="none");
+    const top=visible[0]?.getBoundingClientRect().top;
+    const bottom=visible.at(-1)?.getBoundingClientRect().bottom;
+    const rect=shell.getBoundingClientRect(),nativeStyle=getComputedStyle(content);
+    return {
+      top:top===undefined?null:Math.round(top-rect.top),
+      bottom:bottom===undefined?null:Math.round(rect.bottom-bottom),
+      paddingTop:parseFloat(nativeStyle.paddingTop),paddingBottom:parseFloat(nativeStyle.paddingBottom),
+      borderTop:parseFloat(getComputedStyle(shell).borderTopWidth),
+      borderBottom:parseFloat(getComputedStyle(shell).borderBottomWidth),
+      lastMargin:visible.length?getComputedStyle(visible.at(-1)!).marginBottom:null,
+      inlinePadding:(shell as HTMLElement).style.padding,
+      scroll:[shell,...Array.from(shell.children)].some(el=>["auto","scroll"].includes(getComputedStyle(el).overflowY)),
+    };
+  });
+  const spacingCard=cards.nth(1);
+  for(const width of [246,480]){
+    await spacingCard.evaluate((el:HTMLElement,width)=>{el.style.width=width+"px";},width);
+    for(const flags of [
+      {show_control:true,show_buttons:true,show_favorites:false},
+      {show_control:true,show_buttons:false,show_favorites:false},
+      {show_control:false,show_buttons:true,show_favorites:false},
+      {show_control:true,show_buttons:true,show_favorites:true},
+    ]){
+      await spacingCard.evaluate((el:any,flags)=>el.setConfig({entity:"cover.lab_gate",show_state:false,...flags}),flags);
+      await expect.poll(async()=>{const g=await geometry(spacingCard);return {
+        top:g.top===g.paddingTop+g.borderTop,bottom:g.bottom===g.paddingBottom+g.borderBottom,
+        margin:g.lastMargin,padding:g.inlinePadding,scroll:g.scroll,
+      };}).toEqual({top:true,bottom:true,margin:"0px",padding:"",scroll:false});
+      if(flags.show_favorites) {
+        await expect.poll(()=>spacingCard.locator("ha-more-info-cover-buttons").evaluate(el=>({inline:(el as HTMLElement).style.marginBottom,computed:getComputedStyle(el).marginBottom}))).toEqual({inline:"",computed:"24px"});
+      }
+    }
+  }
+  await spacingCard.evaluate((el:any)=>{el.style.removeProperty("width");el.setConfig({entity:"cover.lab_gate",show_name:true});});
   // Toggle visibility on actual native components, without recreating them.
   const gateCard=cards.nth(1);
   const oldGate=await gateCard.locator("ha-state-control-cover").elementHandle();
@@ -174,16 +217,32 @@ test('real HA: cold start, native controls, correct state and interaction',async
   await expect(sectionCards.locator("ha-state-control-cover")).toHaveCount(2);
   const checkContainment=()=>sectionCards.evaluateAll(cards=>cards.map(card=>{
     const shell=card.querySelector("ha-card")!.getBoundingClientRect();
-    const host=card.getBoundingClientRect();
-    // The nearest HA grid item is the enclosing hui-card.
+    // Check the actual outer grid cell, not hui-card (which can itself
+    // overflow a too-short cell). Edit mode inserts an extra wrapper.
     let element:Element|null=card;
-    while(element && element.localName!=="hui-card") {
+    while(element && !(element.classList.contains("card") && element.parentElement?.classList.contains("container"))) {
       element=element.parentElement || ((element.getRootNode() as ShadowRoot).host??null);
     }
-    const grid=element?.getBoundingClientRect()??host;
-    return {fits:shell.bottom<=grid.bottom+2&&shell.top>=grid.top-2&&shell.width<=grid.width+2, height:Math.round(shell.height)};
+    if(!element)throw Error("HA grid cell not found");
+    const grid=element.getBoundingClientRect();
+    const shellEl=card.querySelector("ha-card")!;
+    // Card and every visible native control must fit; no scrolling or
+    // clipping at any wrapper. Actual min_rows is derived from content.
+    const native=card.querySelector("ha-more-info-info")!;
+    const cover=native.shadowRoot!.querySelector("more-info-content")!.shadowRoot!.querySelector("more-info-cover")!;
+    const children=Array.from(cover.shadowRoot!.querySelector(".controls")!.children).filter(el=>getComputedStyle(el).display!=="none");
+    const fitsChildren=children.every(el=>el.getBoundingClientRect().bottom<=shell.bottom+1);
+    const overflow=[card,shellEl,...Array.from(shellEl.children)].some(el=>["auto","scroll","hidden"].includes(getComputedStyle(el).overflowY) && getComputedStyle(el).display!=="none");
+    return {fits:shell.bottom<=grid.bottom+2&&shell.top>=grid.top-2&&shell.width<=grid.width+2&&fitsChildren&&!overflow, height:Math.round(shell.height)};
   }));
   await expect.poll(async()=> (await checkContainment()).map(x=>x.fits)).toEqual([true,true]);
+  await expect.poll(async()=>sectionCards.first().evaluate((el:any)=>el.getGridOptions().min_rows)).toBeGreaterThan(1);
+  await expect.poll(async()=>{const [fixed,auto]=await checkContainment();return Math.abs(fixed.height-auto.height);}).toBeLessThanOrEqual(1);
+  for(const viewport of [{width:375,height:812},{width:1440,height:900}]){
+    await page.setViewportSize(viewport);
+    await expect.poll(async()=> (await checkContainment()).map(x=>x.fits)).toEqual([true,true]);
+    await expect.poll(async()=>{const [fixed,auto]=await checkContainment();return Math.abs(fixed.height-auto.height);}).toBeLessThanOrEqual(1);
+  }
   await page.goto(origin+"/editor-lab/0?edit=1");
   await expect(sectionCards.locator("ha-state-control-cover")).toHaveCount(2,{timeout:15000});
   // Preview should use the same native graphical controls but be inert.

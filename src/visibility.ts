@@ -17,6 +17,8 @@ export interface VisibilityScan {
   hide: Set<HTMLElement>;
   /** Native wrappers that must not exceed the card content width. */
   constrain?: Set<HTMLElement>;
+  /** Native sibling-margin stacks where a hidden tail must not leave a gap. */
+  trimStacks?: Set<HTMLElement>;
 }
 export interface VisibilityProfile {
   options(entity:EntityState, registry?:unknown): VisibilityOption[];

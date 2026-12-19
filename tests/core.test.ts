@@ -1,4 +1,4 @@
-import { estimatedHeight, gridOptions, usesFixedRows } from "../src/card-layout.ts";
+import { cardSize, contentRows, gridOptions } from "../src/card-layout.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validateConfig } from "../src/config.ts";
@@ -126,14 +126,13 @@ test("explicit button opt-out includes Stop; missing capabilities fail open",()=
   for(const key of ["show_state","show_control","show_buttons","show_favorites"]) assert.throws(()=>validateConfig({entity:"cover.a",[key]:"false"}));
 });
 
-test("layout estimates native content before mount and preserves fit-content default",()=>{
-  const config={entity:"cover.a"};
-  assert.equal(gridOptions(config).rows,"auto");
-  assert.ok(gridOptions(config).min_rows>1);
-  assert.ok(gridOptions({...config,show_state:false,show_buttons:false}).min_rows<gridOptions(config).min_rows);
-  assert.ok(estimatedHeight(config)>estimatedHeight({...config,show_control:false}));
-  assert.equal(usesFixedRows(config),false);
-  assert.equal(usesFixedRows({...config,grid_options:{columns:6,rows:"auto"}}),false);
-  assert.equal(usesFixedRows({...config,grid_options:{columns:6,rows:1}}),true);
-  assert.equal(usesFixedRows({...config,layout_options:{grid_rows:2}}),true);
+test("layout uses measured content and native grid metrics, never estimates a minimum",()=>{
+  assert.deepEqual(gridOptions(),{columns:12,min_columns:6,rows:"auto"});
+  assert.deepEqual(gridOptions(6),{columns:12,min_columns:6,rows:"auto",min_rows:6});
+  assert.equal(cardSize(),6);
+  assert.equal(cardSize(334),7);
+  assert.equal(contentRows(312),5);
+  assert.equal(contentRows(313),6);
+  assert.equal(contentRows(334,72,12),5);
+  assert.equal(contentRows(1),1);
 });

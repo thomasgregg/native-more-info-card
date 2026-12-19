@@ -63,6 +63,7 @@ function coverParts(root: ShadowRoot) {
   return {
     state: child(root, COVER_ROLES.state),
     main,
+    controls,
     control: main && child(main, COVER_ROLES.control),
     buttons: controls && child(controls, COVER_ROLES.buttons),
     favorites: controls && child(controls, COVER_ROLES.favorites),
@@ -83,7 +84,7 @@ export const coverProfile: VisibilityProfile = {
     if (!coverRoot) return {roots,hide:new Set()};
     const parts = coverParts(coverRoot);
     // Don't guess new layouts. A missing primary component disables filtering.
-    if (!parts.state || !parts.control || !parts.main || !parts.buttons) {
+    if (!parts.state || !parts.control || !parts.main || !parts.buttons || !parts.controls) {
       return {roots,hide:new Set()};
     }
     const v = effectiveVisibility(config,entity);
@@ -100,6 +101,6 @@ export const coverProfile: VisibilityProfile = {
     // The native dialog centers an intrinsically sized main wrapper. In a
     // narrow dashboard card its child can overflow despite max-width:100%.
     // Constrain the wrapper, preserving native SVG geometry and interaction.
-    return {roots,hide,constrain:new Set([parts.main])};
+    return {roots,hide,constrain:new Set([parts.main]),trimStacks:new Set([parts.controls])};
   },
 };

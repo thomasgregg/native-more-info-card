@@ -1,4 +1,4 @@
-import { estimatedHeight, gridOptions, usesFixedRows } from "./card-layout.ts";
+import { cardSize, gridOptions, measuredRows, fixedGridRows } from "./card-layout.ts";
 import { NativeVisibility } from "./native-visibility.ts";
 import "./native-card-editor.ts";
 import { validateConfig } from "./config.ts";
@@ -21,6 +21,9 @@ class NativeMoreInfoCard extends HTMLElement {
   private body?: HTMLElement;
   private native?: NativeInfo;
   private visibility?: NativeVisibility;
+  private resizeObserver?: ResizeObserver;
+  private minRows?: number;
+  public layout?: string;
 
   static getConfigElement() { return document.createElement("native-more-info-card-editor"); }
   static getStubConfig(hass?: Hass) {
@@ -39,7 +42,7 @@ class NativeMoreInfoCard extends HTMLElement {
 
   public setConfig(input: unknown): void {
     const config = validateConfig(input);
-    if (this.config?.entity !== config.entity) this.reset();
+    if (this.config?.entity !== config.entity) { this.reset(); this.minRows = undefined; }
     this.config = config;
     this.render();
   }
@@ -60,15 +63,35 @@ class NativeMoreInfoCard extends HTMLElement {
   public get preview(): boolean { return this.isPreview; }
 
   public connectedCallback(): void { this.render(); }
-  public disconnectedCallback(): void { this.reset(); }
+  public disconnectedCallback(): void {
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
+    this.reset();
+  }
 
-  public getGridOptions() { return gridOptions(this.config); }
+  public getGridOptions() { return gridOptions(this.minRows); }
   public getCardSize() {
-    // Do not measure temporary loading/error content or an unconnected preview.
-    const measured=this.native && this.shell?.offsetHeight
-      ? Math.max(this.shell.offsetHeight, this.body!.scrollHeight + this.shell.offsetHeight - this.body!.offsetHeight)
-      : 0;
-    return Math.max(1, Math.ceil((measured || estimatedHeight(this.config))/50));
+    return cardSize(this.native ? this.shell?.offsetHeight : undefined);
+  }
+
+  private observeSize() {
+    if (this.resizeObserver || !this.shell) return;
+    this.resizeObserver = new ResizeObserver(() => {
+      // Keep native content in its intrinsic flow. Only tell HA how many
+      // rows it needs; never set a fixed height, clip or add a scrollbar.
+      if (!this.native || !this.isConnected || !this.shell) return;
+      const height = this.shell.getBoundingClientRect().height;
+      if (height <= 0) return;
+      const rows = measuredRows(this, height);
+      if (rows === this.minRows) return;
+      this.minRows = rows;
+      // Auto rows already grow naturally. Masonry rebuilds its edit
+      // cards on card-updated, so do not notify it or detached previews.
+      if (this.layout==="grid" && this.config && fixedGridRows(this.config)) {
+        this.dispatchEvent(new CustomEvent("card-updated",{bubbles:true,composed:true}));
+      }
+    });
+    this.resizeObserver.observe(this.shell);
   }
 
   private reset() {
@@ -150,11 +173,7 @@ class NativeMoreInfoCard extends HTMLElement {
   private render(): void {
     if (!this.isConnected || !this.config || !this.currentHass) return;
     this.ensureShell();
-    const fixed=usesFixedRows(this.config);
-    this.style.height=fixed?"100%":"";
-    Object.assign(this.shell!.style,{height:fixed?"100%":"",boxSizing:"border-box",display:fixed?"flex":"",flexDirection:fixed?"column":"",overflow:fixed?"hidden":""});
-    Object.assign(this.body!.style,{minHeight:fixed?"0":"",flex:fixed?"1 1 auto":"",overflow:fixed?"auto":""});
-    Object.assign(this.status!.style,{minHeight:fixed?"0":"",overflow:fixed?"auto":""});
+    this.observeSize();
     const hass = this.currentHass;
     const id = this.config.entity;
     const entity = hass.states?.[id];
@@ -204,6 +223,9 @@ class NativeMoreInfoCard extends HTMLElement {
       this.native = native;
       native.inert=this.isPreview;
       this.body!.append(native);
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = undefined;
+      this.observeSize();
       this.visibility = new NativeVisibility(native);
       this.visibility.update(this.config!, this.currentHass.states[id]);
       this.clearStatus();
