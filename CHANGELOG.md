@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta.4
 
 <!-- release-title: Dashboard-aware native Back navigation -->
 
