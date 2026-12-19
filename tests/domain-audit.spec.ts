@@ -1,0 +1,115 @@
+import { test, expect } from "@playwright/test";
+import { writeFileSync } from "node:fs";
+
+const origin="http://127.0.0.1:8127";
+const clientId=origin+"/";
+test("isolated native domain matrix",async({page,request})=>{
+  test.setTimeout(240000);
+  const user=await request.post(origin+"/api/onboarding/users",{data:{name:"Domain Audit Lab",username:"native_info_lab",password:"isolated-test-only-password",client_id:clientId,language:"en"}});
+  expect(user.ok()).toBeTruthy();
+  const token=await request.post(origin+"/auth/token",{form:{grant_type:"authorization_code",code:(await user.json()).auth_code,client_id:clientId}});
+  expect(token.ok()).toBeTruthy();
+  const data=await token.json();
+  const auth={...data,hassUrl:origin,clientId,expires:Date.now()+data.expires_in*1000};
+  const headers={Authorization:"Bearer "+data.access_token};
+  await page.addInitScript(tokens=>localStorage.setItem("hassTokens",JSON.stringify(tokens)),auth);
+  let errors:string[]=[];let calls:any[]=[];let failures:any[]=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  page.on("websocket",ws=>{
+    const messages=new Map<number,any>();
+    ws.on("framesent",f=>{try{const m=JSON.parse(String(f.payload));messages.set(m.id,m.type);if(m.type==="call_service")calls.push(m.domain+"."+m.service);}catch{}});
+    ws.on("framereceived",f=>{try{for(const m of [JSON.parse(String(f.payload))].flat())if(m.type==="result"&&m.success===false)failures.push({type:messages.get(m.id),error:m.error?.code});}catch{}});
+  });
+  await page.goto(origin+"/native-info-lab/lab");
+  const card=page.locator("native-more-info-card").first();
+  await expect(card.locator("ha-state-control-cover")).toBeVisible({timeout:25000});
+  const pendingHttp=page.getByRole("dialog",{name:"Confirm new HTTP server configuration"});
+  if(await pendingHttp.waitFor({state:"visible",timeout:3000}).then(()=>true,()=>false))await page.getByRole("button",{name:"Confirm",exact:true}).click();
+  // Demo setup is asynchronous. Let the official simulated integrations register.
+  await expect.poll(async()=>{const r=await request.get(origin+"/api/states",{headers});return new Set((await r.json()).map((x:any)=>x.entity_id.split(".")[0])).size;},{timeout:20000}).toBeGreaterThan(20).catch(()=>{});
+  const all:any[]=await (await request.get(origin+"/api/states",{headers})).json();
+  const byDomain=new Map<string,any[]>();
+  for(const s of all){
+    const domain=s.entity_id.split(".")[0];
+    byDomain.set(domain,[...(byDomain.get(domain)??[]),s]);
+  }
+  console.log("LAB DOMAINS", [...byDomain.keys()].sort().join(", "));
+  const results:any[]=[];
+  const selected=[...byDomain.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([domain,states])=>[domain,states.find(s=>!["unknown","unavailable"].includes(s.state))??states[0]] as const);
+  // A single real card is reconfigured between each domain. Comparing the
+  // actual selected native view is independent of its routing/tag names.
+  for(const [domain,state] of selected){
+    errors=[];calls=[];failures=[];
+    const row:any={domain,entity:state.entity_id,state:state.state};
+    try{
+      await card.evaluate((el:any,id)=>{el.style.width="420px";el.setConfig({entity:id,show_name:true});},state.entity_id);
+      await expect(card.locator("ha-more-info-info")).toBeVisible({timeout:5000});
+      await expect.poll(()=>card.evaluate(el=>{
+        const info=el.querySelector("ha-more-info-info")?.shadowRoot;
+        const content=info?.querySelector("more-info-content");
+        if(!content?.shadowRoot)return false;
+        const choices=Array.from(content.shadowRoot.children).filter(e=>e.localName.startsWith("more-info-"));
+        return choices.every(e=>customElements.get(e.localName)||e.localName==="more-info-scene");
+      }),{timeout:5000}).toBeTruthy();
+      await page.waitForTimeout(200);
+      const geometry=()=>card.evaluate(el=>{
+        const shell=el.querySelector("ha-card")!;
+        const r=shell.getBoundingClientRect();
+        const info=el.querySelector("ha-more-info-info")!.shadowRoot!;
+        const content=info.querySelector(".content")!;
+        const roots=Array.from(content.children);
+        const domainRoot=info.querySelector("more-info-content")?.shadowRoot;
+        const domainElements=Array.from(domainRoot?.children??[]);
+        const tags=domainElements.map(e=>e.localName);
+        const over:string[]=[];
+        // Only report visible box overflow; ignore native leaf overflow
+        // inside controls (e.g. clipped text, shadows, modal overlays).
+        const candidates=[...roots,...domainElements,...domainElements.flatMap(e=>Array.from(e.shadowRoot?.children??[]))].filter(e=>e.localName!=="style");
+        for(const candidate of candidates){
+          const b=candidate.getBoundingClientRect();
+          if(b.width>2&&b.height>2&&(b.left<r.left-2||b.right>r.right+2||b.bottom>r.bottom+2))over.push(candidate.localName+"."+candidate.className);
+        }
+        return {tags,summary:roots.map(e=>e.localName),overflow:over,height:Math.round(r.height),stateText:info.textContent?.trim().slice(0,80)};
+      });
+      row.wide=await geometry();
+      await card.evaluate((el:any)=>el.style.width="246px");
+      await page.waitForTimeout(200);
+      row.narrow=await geometry();
+      // Real More Info dialog is the comparison for the selected entity.
+      await card.evaluate((el,id)=>el.dispatchEvent(new CustomEvent("hass-more-info",{detail:{entityId:id},bubbles:true,composed:true})),state.entity_id);
+      const dialog=page.locator("ha-more-info-dialog");
+      await expect(dialog.locator("ha-more-info-info")).toBeVisible({timeout:5000});
+      await expect(dialog.locator("ha-more-info-info")).toHaveJSProperty("entityId",state.entity_id,{timeout:5000});
+      await expect.poll(()=>dialog.locator("ha-more-info-info").evaluate(el=>{
+        const routed=el.shadowRoot?.querySelector("more-info-content")?.shadowRoot;
+        return Array.from(routed?.children??[]).map(el=>el.localName);
+      }),{timeout:5000}).toEqual(row.wide.tags);
+      await page.waitForTimeout(150);
+      row.dialog=await dialog.locator("ha-more-info-info").evaluate(el=>{
+        const root=el.shadowRoot!;
+        const info=root.querySelector(".content")!;
+        return {summary:Array.from(info.children).map(e=>e.localName),tags:Array.from(root.querySelector("more-info-content")?.shadowRoot?.children??[]).map(e=>e.localName)};
+      });
+      await dialog.evaluate((el:any)=>el.closeDialog());
+      await expect(dialog).toBeHidden({timeout:5000});
+    }catch(error){row.failure=String(error).slice(0,400);await page.locator("ha-more-info-dialog").evaluateAll((els:any[])=>els.forEach(el=>el.closeDialog?.())).catch(()=>{});}
+    row.errors=errors;row.serviceCalls=calls;row.wsFailures=failures;
+    results.push(row);console.log(domain, row.failure??"ok", JSON.stringify(row.narrow?.overflow??[]));
+  }
+  writeFileSync("test-results/domain-audit.json",JSON.stringify(results,null,2));
+  expect(results.length).toBeGreaterThanOrEqual(50);
+  for(const entry of results){
+    expect(entry.failure,entry.domain).toBeUndefined();
+    expect(entry.errors,entry.domain).toEqual([]);
+    expect(entry.serviceCalls,entry.domain).toEqual([]);
+    expect(entry.wide.tags,entry.domain).toEqual(entry.dialog.tags);
+    expect(entry.wide.summary,entry.domain).toEqual(entry.dialog.summary);
+    expect(entry.wide.overflow,entry.domain).toEqual([]);
+    // Registry lookups for unregistered demo entities legitimately return
+    // not_found from both the card and the actual dialog.
+    expect(entry.wsFailures.filter((f:any)=>f.type!=="config/entity_registry/get"||f.error!=="not_found"),entry.domain).toEqual([]);
+    // Known native minimum-width outliers are explicitly recorded, not
+    // silently clipped or overwritten by domain-specific CSS.
+    if(!["conversation","media_player"].includes(entry.domain))expect(entry.narrow.overflow,entry.domain).toEqual([]);
+  }
+});

@@ -1,0 +1,51 @@
+# Additional isolated simulation: HA's built-in demo integration implements
+# real service and feature contracts without physical devices.
+demo:
+history:
+logbook:
+counter:
+  audit_counter:
+timer:
+  audit_timer:
+    duration: "00:05:00"
+input_text:
+  audit_text:
+    initial: Test
+input_datetime:
+  audit_datetime:
+    has_date: true
+    has_time: true
+input_select:
+  audit_select:
+    options: [One, Two]
+input_button:
+  audit_button:
+script:
+  audit_script:
+    sequence:
+      - action: input_boolean.toggle
+        target:
+          entity_id: input_boolean.garage_open
+scene:
+  - name: Audit Scene
+    entities:
+      input_boolean.garage_open: "off"
+automation:
+  - alias: Audit Automation
+    triggers:
+      - trigger: event
+        event_type: isolated_test_event
+    actions:
+      - action: input_boolean.toggle
+        target:
+          entity_id: input_boolean.garage_open
+person:
+  - name: Audit Person
+    id: audit_person
+sun:
+group:
+  audit_group:
+    name: Audit Group
+    entities:
+      - input_boolean.garage_open
+      - input_boolean.garage_open

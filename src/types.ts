@@ -40,6 +40,3 @@ export interface NativeInfo extends HTMLElement {
   editMode: boolean;
 }
 
-export interface CardHelpers {
-  importMoreInfoControl?: (domain: string) => unknown;
-}

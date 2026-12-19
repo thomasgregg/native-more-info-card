@@ -1,5 +1,6 @@
 import { cardSize, gridOptions, measuredRows, fixedGridRows } from "./card-layout.ts";
 import { readPreviewRows, publishPreviewRows, releasePreviewRows, previewGridOptions, previewCardSize } from "./layout-preview-bridge.ts";
+import { publishVisibility, clearVisibility } from "./visibility-preview-bridge.ts";
 import { NativeVisibility } from "./native-visibility.ts";
 import "./native-card-editor.ts";
 import { cardName } from "./card-name.ts";
@@ -8,12 +9,10 @@ import { registryEntry } from "./entity-registry.ts";
 import { localize, type Message } from "./localize.ts";
 import { createNativeInfo, updateNativeInfo } from "./native-info-adapter.ts";
 import { NativeInfoLoader } from "./native-info-loader.ts";
-import type { CardConfig, CardHelpers, Hass, NativeInfo } from "./types.ts";
+import type { CardConfig, Hass, NativeInfo } from "./types.ts";
 
 const TAG = "native-more-info-card";
-const loader = new NativeInfoLoader(customElements, () =>
-  (window as Window & { loadCardHelpers?: () => Promise<CardHelpers> }).loadCardHelpers?.() ?? Promise.resolve(undefined),
-);
+const loader = new NativeInfoLoader(customElements);
 
 class NativeMoreInfoCard extends HTMLElement {
   private config?: CardConfig;
@@ -32,8 +31,8 @@ class NativeMoreInfoCard extends HTMLElement {
 
   static getConfigElement() { return document.createElement("native-more-info-card-editor"); }
   static getStubConfig(hass?: Hass) {
-    const entity = Object.keys(hass?.states ?? {}).find(id=>id.startsWith("cover."));
-    return { entity: entity ?? "cover.example" };
+    const entity = Object.keys(hass?.states ?? {})[0];
+    return { entity: entity ?? "sensor.example" };
   }
   private generation = 0;
   private registryGeneration = 0;
@@ -124,6 +123,7 @@ class NativeMoreInfoCard extends HTMLElement {
   }
 
   private reset() {
+    clearVisibility(this);
     releasePreviewRows(this,this.inputConfig);
     this.generation++;
     this.registryGeneration++;
@@ -269,7 +269,9 @@ class NativeMoreInfoCard extends HTMLElement {
       this.resizeObserver?.disconnect();
       this.resizeObserver = undefined;
       this.observeSize();
-      this.visibility = new NativeVisibility(native);
+      this.visibility = new NativeVisibility(native, roles=>{
+        if(this.isPreview && this.config?.entity===id)publishVisibility(this,id,roles);
+      });
       this.visibility.update(this.config!, this.currentHass.states[id]);
       this.clearStatus();
       this.fetchEntry(native, id);
@@ -304,6 +306,6 @@ const catalog = window as Window & { customCards?: Array<{ type: string; name: s
 catalog.customCards ??= [];
 if (!catalog.customCards.some(card => card.type === TAG)) catalog.customCards.push({
   type: TAG, name: "Native More Info Card",
-  description: "Home Assistant’s native cover controls, directly on your dashboard.",
+  description: "Home Assistant’s native entity controls, directly on your dashboard.",
   preview: false,
 });

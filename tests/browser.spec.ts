@@ -290,3 +290,44 @@ test("editor name field follows visibility, preserves override, clears back to e
   expect(await page.evaluate(()=> (window as any).changes.at(-1))).toEqual({entity:"cover.b",show_name:true});
   expect(await form.evaluate((e:any)=>e.data.name)).toBe("");
 });
+
+test("native visibility detects lazy domain controls, scopes discovery to its editor, and fails open for unknown controls",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;
+    customElements.define("ha-more-info-info",class extends HTMLElement {
+      private idValue="";
+      set entityId(value:string){this.idValue=value;} get entityId(){return this.idValue;}
+      connectedCallback(){
+        if(this.shadowRoot)return;
+        this.attachShadow({mode:"open"}).innerHTML='<div class="container"><div class="content"><ha-more-info-history>History</ha-more-info-history><more-info-content></more-info-content></div></div>';
+        this.shadowRoot!.querySelector("more-info-content")!.attachShadow({mode:"open"}).innerHTML='<more-info-light></more-info-light>';
+      }
+    });
+    const dialog=document.createElement("hui-dialog-edit-card");
+    const editor:any=document.createElement("native-more-info-card-editor");
+    const card:any=document.createElement("native-more-info-card");
+    const config={entity:"light.audit",show_control:false,show_history:false};
+    const hass={...w.hassFor(),states:{"light.audit":{entity_id:"light.audit",state:"on",attributes:{}}}};
+    editor.setConfig(config);editor.hass=hass;
+    card.setConfig(config);card.preview=true;card.hass=hass;
+    dialog.append(editor,card);document.body.append(dialog);
+    w.card=card;w.editor=editor;
+  });
+  const control=page.locator("ha-state-control-light-brightness");
+  await expect(page.locator("ha-more-info-history")).toBeHidden();
+  await page.evaluate(()=>{
+    customElements.define("more-info-light",class extends HTMLElement{
+      connectedCallback(){
+        this.attachShadow({mode:"open"}).innerHTML='<div><ha-more-info-state-header>On</ha-more-info-state-header><ha-state-control-light-brightness>Brightness</ha-state-control-light-brightness><ha-future-control>Future</ha-future-control><ha-other-entity></ha-other-entity></div>';
+        this.shadowRoot!.querySelector("ha-other-entity")!.attachShadow({mode:"open"}).innerHTML='<ha-state-control-toggle>Other entity</ha-state-control-toggle>';
+      }
+    });
+  });
+  await expect(control).toBeHidden();
+  await expect(page.locator("ha-future-control")).toBeVisible();
+  await expect(page.locator("ha-state-control-toggle")).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=> (window as any).editor.querySelector("ha-form").schema.map((s:any)=>s.name))).toEqual(["entity","show_name","show_state","show_control","show_history"]);
+  await page.evaluate(()=> (window as any).card.setConfig({entity:"light.audit"}));
+  await expect(control).toBeVisible();
+  await expect(page.locator("ha-more-info-history")).toBeVisible();
+});

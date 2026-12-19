@@ -15,6 +15,7 @@ export function optionEnabled(config: CardConfig, option: VisibilityOption): boo
 export interface VisibilityScan {
   roots: (ShadowRoot | null | undefined)[];
   hide: Set<HTMLElement>;
+  available?: Set<VisibilityOption>;
   /** Native wrappers that must not exceed the card content width. */
   constrain?: Set<HTMLElement>;
   /** Native sibling-margin stacks where a hidden tail must not leave a gap. */

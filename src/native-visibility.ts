@@ -1,4 +1,6 @@
 import type { CardConfig, EntityState, NativeInfo } from "./types.ts";
+import { inspectNativeRoles, routedElement } from "./native-roles.ts";
+import type { VisibilityOption } from "./visibility.ts";
 import { visibilityProfile } from "./visibility-registry.ts";
 
 export class NativeVisibility {
@@ -11,7 +13,8 @@ export class NativeVisibility {
   private trimmed = new Map<HTMLElement, {value:string;priority:string}>();
   private active = true;
   private queued = false;
-  constructor(private view: NativeInfo) {
+  private waiting = new WeakSet<HTMLElement>();
+  constructor(private view: NativeInfo, private discovered?: (roles: Set<VisibilityOption>)=>void) {
     this.observer = new MutationObserver(()=>this.schedule());
   }
   update(config: CardConfig, entity: EntityState) {
@@ -63,10 +66,17 @@ export class NativeVisibility {
     const entity = this.entity;
     const config = this.config;
     const profile=visibilityProfile(entity);
-    if(!profile){
-      this.watch([]);this.restoreAll();return;
+    const routed = routedElement(this.view);
+    // Native HA may insert the domain element before its lazy module is
+    // defined. Shadow root creation is not a light-DOM mutation.
+    if(routed && !routed.shadowRoot && !customElements.get(routed.localName) && !this.waiting.has(routed)) {
+      this.waiting.add(routed);
+      const ref = new WeakRef(this);
+      void customElements.whenDefined(routed.localName).then(()=>ref.deref()?.schedule());
     }
-    const {roots,hide,constrain,trimStacks}=profile.inspect(this.view,config,entity);
+    const scan=profile ? profile.inspect(this.view,config,entity) : inspectNativeRoles(this.view,config,entity);
+    const {roots,hide,constrain,trimStacks,available}=scan;
+    if(available)this.discovered?.(available);
     this.watch(roots);
     // Scoped, reversible overrides. Native state, bindings and control
     // geometry remain owned by HA. Layout is applied even with default config.
