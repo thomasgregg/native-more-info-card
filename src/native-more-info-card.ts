@@ -9,6 +9,7 @@ import { validateConfig } from "./config.ts";
 import { registryEntry } from "./entity-registry.ts";
 import { localize, type Message } from "./localize.ts";
 import { createNativeInfo, updateNativeInfo } from "./native-info-adapter.ts";
+import { openNativeChild } from "./native-child-navigation.ts";
 import { NativeInfoLoader } from "./native-info-loader.ts";
 import type { CardConfig, Hass, NativeInfo } from "./types.ts";
 
@@ -27,6 +28,7 @@ class NativeMoreInfoCard extends HTMLElement {
   private visibility?: NativeVisibility;
   private resizeObserver?: ResizeObserver;
   private measurementFrame?: number;
+  private childNavigation?: AbortController;
   private minRows?: number;
   public layout?: string;
 
@@ -111,6 +113,15 @@ class NativeMoreInfoCard extends HTMLElement {
     // Keep native content in its intrinsic flow. Only tell HA how many
     // rows it needs; never set a fixed height, clip or add a scrollbar.
     if (!this.native || !this.isConnected || !this.shell || !this.status?.hidden) return;
+    // Only collapse the card header's bottom padding when the native
+    // info wrapper already supplies top padding. Edge-to-edge content
+    // (e.g. cameras) retains the ordinary HA card header spacing.
+    const content = this.native.shadowRoot?.querySelector(".content");
+    if (this.heading?.isConnected) {
+      const padded = content && parseFloat(getComputedStyle(content).paddingBlockStart) > 0;
+      const padding = padded ? "0px" : "";
+      if (this.heading.style.paddingBlockEnd !== padding) this.heading.style.paddingBlockEnd = padding;
+    }
     const height = this.shell.getBoundingClientRect().height;
     if (height <= 0) return;
     const rows = measuredRows(this, height);
@@ -125,6 +136,8 @@ class NativeMoreInfoCard extends HTMLElement {
   }
 
   private reset() {
+    this.childNavigation?.abort();
+    this.childNavigation = undefined;
     clearVisibility(this);
     releasePreviewRows(this,this.inputConfig);
     this.generation++;
@@ -138,6 +151,7 @@ class NativeMoreInfoCard extends HTMLElement {
     this.native?.remove();
     this.native = undefined;
     if (this.body) this.body.inert = false;
+    this.heading?.style.removeProperty("padding-block-end");
     this.clearStatus();
   }
 
@@ -147,11 +161,10 @@ class NativeMoreInfoCard extends HTMLElement {
     this.style.display = "block";
     this.shell = this.ownerDocument.createElement("ha-card");
     // ha-card explicitly supports a slotted .card-header with its native
-    // typography, color and inline padding. Its ordinary bottom padding
-    // duplicates the native More Info content's own top padding.
+    // typography, color and inline padding. Only remove duplicated bottom
+    // padding after inspecting the actual native content wrapper.
     this.heading = this.ownerDocument.createElement("h1");
     this.heading.className = "card-header";
-    this.heading.style.paddingBlockEnd = "0";
     this.heading.style.overflowWrap = "anywhere";
     this.status = this.ownerDocument.createElement("div");
     this.status.className = "card-content";
@@ -167,12 +180,16 @@ class NativeMoreInfoCard extends HTMLElement {
       },true);
     }
     // Native child views need the dialog's navigation and header context.
-    // Open the entity's actual More Info dialog rather than replicate its
-    // private child stack. Normal show-dialog events are passed through.
+    // Forward to the actual native dialog instead of replicating its
+    // child stack. Normal show-dialog events are passed through.
     this.body.addEventListener("show-child-view",event=>{
       event.stopPropagation();
       if(this.isPreview || this.offline() || !this.native || !this.config) return;
-      this.openMoreInfo();
+      this.childNavigation?.abort();
+      const controller = this.childNavigation = new AbortController();
+      const id = this.config.entity;
+      openNativeChild(this, id, event, controller.signal, () => this.openMoreInfo(),
+        () => this.isConnected && !this.isPreview && !this.offline() && this.config?.entity === id);
     });
     this.append(this.shell);
   }

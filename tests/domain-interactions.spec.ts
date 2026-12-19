@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 const origin="http://127.0.0.1:8127";
 const clientId=origin+"/";
 test("isolated native switch and helper commands, visibility and editor preview",async({page,request})=>{
-  test.setTimeout(60000);
+  test.setTimeout(120000);
   const user=await request.post(origin+"/api/onboarding/users",{data:{name:"Interaction Lab",username:"native_info_lab",password:"isolated-test-only-password",client_id:clientId,language:"en"}});
   expect(user.ok()).toBeTruthy();
   const token=await request.post(origin+"/auth/token",{form:{grant_type:"authorization_code",code:(await user.json()).auth_code,client_id:clientId}});
@@ -61,4 +61,38 @@ test("isolated native switch and helper commands, visibility and editor preview"
     expect(calls.length).toBe(before);
     await card.evaluate((el:any)=>el.preview=false);
   }
+  // The actual native camera wrapper has no top padding. The card must
+  // preserve the unmodified HA header, unlike a padded controls view.
+  const camera=all.find(s=>s.entity_id.startsWith("camera."));
+  expect(camera).toBeTruthy();
+  await card.evaluate((el:any,id)=>el.setConfig({entity:id,show_name:true}),camera.entity_id);
+  const title=card.locator("h1.card-header");
+  await expect(title).toBeVisible();
+  await expect.poll(()=>card.evaluate(el=>{
+    const heading=el.querySelector("h1.card-header");
+    const content=el.querySelector("ha-more-info-info")?.shadowRoot?.querySelector(".content");
+    return content&&heading ? {top:parseFloat(getComputedStyle(content).paddingBlockStart),hasHeaderPadding:parseFloat(getComputedStyle(heading).paddingBlockEnd)>0,override:(heading as HTMLElement).style.paddingBlockEnd} : null;
+  })).toEqual({top:0,hasHeaderPadding:true,override:""});
+  // Demo's full-featured vacuum uses the same native cleaning-by-area
+  // action as Roborock. Opening the child must not start a cleaning task.
+  const vacuum=all.find(s=>s.entity_id.startsWith("vacuum.") && s.entity_id.includes("ground_floor"));
+  expect(vacuum).toBeTruthy();
+  await card.evaluate((el:any,id)=>el.setConfig({entity:id,show_name:true}),vacuum.entity_id);
+  await expect.poll(()=>title.evaluate(el=>getComputedStyle(el).paddingBlockEnd)).toBe("0px");
+  const area=card.getByRole("button",{name:/Cleaning.*By area/i});
+  await expect(area).toBeVisible({timeout:15000});
+  const before=calls.length;
+  await area.click();
+  const dialog=page.locator("ha-more-info-dialog");
+  const child=dialog.locator("ha-more-info-view-vacuum-clean-areas");
+  await expect(child).toBeVisible({timeout:15000});
+  await expect.poll(()=>child.evaluate((el:any)=>el.params?.entityId)).toBe(vacuum.entity_id);
+  expect(calls.length).toBe(before);
+  await expect(dialog.locator("ha-more-info-info")).toHaveCount(0);
+  // Native Back restores the native More Info view, not a second dialog.
+  await dialog.locator("ha-icon-button-prev").click();
+  await expect(dialog.locator("ha-more-info-info")).toHaveJSProperty("entityId",vacuum.entity_id);
+  await expect(child).toHaveCount(0);
+  expect(calls.length).toBe(before);
+
 });

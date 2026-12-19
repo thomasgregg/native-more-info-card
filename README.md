@@ -168,7 +168,7 @@ The card does not clip the native content, scale it down or add scrollbars.
 Camera and Assist use an informational editor preview so editing does not
 start live streams or Assist sessions. They render normally on the dashboard.
 Native child-view actions such as vacuum room selection open the original
-More Info dialog; select the action there to continue. Standard dialogs such
+More Info dialog directly at the requested native child view. If a future HA version changes the dialog structure, the normal More Info dialog remains the fallback. Standard dialogs such
 as Siren advanced controls open normally.
 
 ### Home Assistant's eight-row editor limit
@@ -229,7 +229,7 @@ When reporting an issue, include the HA version, card version, browser/Companion
 
 ## Architecture and development
 
-The card mounts HA's existing `ha-more-info-info` component, which selects the native domain view. It neither imitates the controls nor patches the global frontend. A scoped visibility adapter handles recognized native component groups; the card shell handles width and intrinsic sizing. The native header is optional, with redundant bottom padding removed to avoid doubling the native content's top spacing. Trailing orphaned margins are neutralized only when hiding components.
+The card mounts HA's existing `ha-more-info-info` component, which selects the native domain view. It neither imitates the controls nor patches the global frontend. A scoped visibility adapter handles recognized native component groups; the card shell handles width and intrinsic sizing. The optional card header uses native HA styling. Its bottom padding is removed only when the native content wrapper already provides top padding; edge-to-edge content retains standard header spacing. Trailing orphaned margins are neutralized only when hiding components.
 
 The repository includes unit tests, mocked browser regressions and integration tests against an isolated real Home Assistant instance with demo integrations and additional isolated backend fixtures. The test lab never connects to or operates real household devices.
 

@@ -716,6 +716,67 @@ function updateNativeInfo(view, hass) {
   if (view.hass !== hass) view.hass = hass;
 }
 
+// src/native-child-navigation.ts
+function appRoot(source) {
+  let node = source;
+  while (true) {
+    const root = node.getRootNode();
+    if (!(root instanceof ShadowRoot)) return void 0;
+    if (root.host.localName === "home-assistant") return root;
+    node = root.host;
+  }
+}
+function childDetail(event) {
+  const detail = event.detail;
+  return detail && typeof detail.viewTag === "string" && detail.viewTag.includes("-") ? detail : void 0;
+}
+function openNativeChild(source, entityId, event, signal, open, current) {
+  const detail = childDetail(event);
+  const root = appRoot(source);
+  if (!root || !detail) {
+    open();
+    return;
+  }
+  let frame = 0;
+  let timeout;
+  const cancel = () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timeout);
+    signal.removeEventListener("abort", cancel);
+    root.removeEventListener("hass-more-info", cancel, true);
+    root.removeEventListener("dialog-closed", closed, true);
+  };
+  const closed = (e) => {
+    if (e.detail?.dialog === "ha-more-info-dialog") cancel();
+  };
+  if (signal.aborted || !current()) return;
+  open();
+  root.addEventListener("hass-more-info", cancel, true);
+  root.addEventListener("dialog-closed", closed, true);
+  signal.addEventListener("abort", cancel, { once: true });
+  timeout = setTimeout(cancel, 5e3);
+  const forward = () => {
+    if (!current() || signal.aborted) {
+      cancel();
+      return;
+    }
+    const dialog = root.querySelector("ha-more-info-dialog");
+    const adaptive = dialog?.shadowRoot?.querySelector("ha-adaptive-dialog");
+    const info = adaptive?.querySelector("ha-more-info-info");
+    if (adaptive?.open === true && info?.entityId === entityId && info.isConnected) {
+      cancel();
+      info.dispatchEvent(new CustomEvent("show-child-view", {
+        detail,
+        bubbles: true,
+        composed: true
+      }));
+      return;
+    }
+    frame = requestAnimationFrame(forward);
+  };
+  frame = requestAnimationFrame(forward);
+}
+
 // src/native-more-info-card.ts
 var TAG = "native-more-info-card";
 var loader = new NativeInfoLoader(customElements);
@@ -731,6 +792,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
   visibility;
   resizeObserver;
   measurementFrame;
+  childNavigation;
   minRows;
   layout;
   static getConfigElement() {
@@ -814,6 +876,12 @@ var NativeMoreInfoCard = class extends HTMLElement {
   }
   measureSize() {
     if (!this.native || !this.isConnected || !this.shell || !this.status?.hidden) return;
+    const content = this.native.shadowRoot?.querySelector(".content");
+    if (this.heading?.isConnected) {
+      const padded = content && parseFloat(getComputedStyle(content).paddingBlockStart) > 0;
+      const padding = padded ? "0px" : "";
+      if (this.heading.style.paddingBlockEnd !== padding) this.heading.style.paddingBlockEnd = padding;
+    }
     const height = this.shell.getBoundingClientRect().height;
     if (height <= 0) return;
     const rows = measuredRows(this, height);
@@ -825,6 +893,8 @@ var NativeMoreInfoCard = class extends HTMLElement {
     }
   }
   reset() {
+    this.childNavigation?.abort();
+    this.childNavigation = void 0;
     clearVisibility(this);
     releasePreviewRows(this, this.inputConfig);
     this.generation++;
@@ -838,6 +908,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.native?.remove();
     this.native = void 0;
     if (this.body) this.body.inert = false;
+    this.heading?.style.removeProperty("padding-block-end");
     this.clearStatus();
   }
   ensureShell() {
@@ -846,7 +917,6 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.shell = this.ownerDocument.createElement("ha-card");
     this.heading = this.ownerDocument.createElement("h1");
     this.heading.className = "card-header";
-    this.heading.style.paddingBlockEnd = "0";
     this.heading.style.overflowWrap = "anywhere";
     this.status = this.ownerDocument.createElement("div");
     this.status.className = "card-content";
@@ -864,7 +934,17 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.body.addEventListener("show-child-view", (event) => {
       event.stopPropagation();
       if (this.isPreview || this.offline() || !this.native || !this.config) return;
-      this.openMoreInfo();
+      this.childNavigation?.abort();
+      const controller = this.childNavigation = new AbortController();
+      const id = this.config.entity;
+      openNativeChild(
+        this,
+        id,
+        event,
+        controller.signal,
+        () => this.openMoreInfo(),
+        () => this.isConnected && !this.isPreview && !this.offline() && this.config?.entity === id
+      );
     });
     this.append(this.shell);
   }

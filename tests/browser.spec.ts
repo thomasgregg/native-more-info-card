@@ -331,3 +331,52 @@ test("native visibility detects lazy domain controls, scopes discovery to its ed
   await expect(control).toBeVisible();
   await expect(page.locator("ha-more-info-history")).toBeVisible();
 });
+
+test("native child navigation relays its exact payload once and cancels stale requests",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;w.defineNative();
+    // Model HA's app shadow root and native dialog event boundary, without
+    // calling any service or implementing the child view ourselves.
+    const host=document.createElement("home-assistant");
+    const root=host.attachShadow({mode:"open"});
+    document.body.append(host);
+    const card=w.card=w.cardFor();
+    root.append(card);
+    w.relayed=[];w.openRequests=[];
+    root.addEventListener("hass-more-info",(event:any)=>{
+      const id=event.detail.entityId;
+      w.openRequests.push(id);
+      // The app opens asynchronously, as HA's real dialog manager does.
+      setTimeout(()=>{
+        root.querySelector("ha-more-info-dialog")?.remove();
+        const dialog=document.createElement("ha-more-info-dialog");
+        const dialogRoot=dialog.attachShadow({mode:"open"});
+        const adaptive=document.createElement("ha-adaptive-dialog") as any;
+        adaptive.open=true;
+        // Real element is not needed for this fixture: use the native tag
+        // and instance without connecting its control lifecycle.
+        const fake=document.createElement("ha-more-info-info") as any;
+        fake.entityId=id;fake.hass=w.hassFor();
+        adaptive.append(fake);dialogRoot.append(adaptive);root.append(dialog);
+        adaptive.addEventListener("show-child-view",(e:any)=>w.relayed.push(e.detail));
+      },80);
+    });
+    w.requestChild=()=>{
+      const payload={viewTag:"ha-test-child",viewTitle:"Test",viewParams:{entityId:card.querySelector("ha-more-info-info").entityId},viewImport:()=>Promise.resolve(),viewHeaderTag:"ha-test-child-action"};
+      w.payload=payload;
+      card.querySelector("ha-more-info-info").dispatchEvent(new CustomEvent("show-child-view",{detail:payload,bubbles:true,composed:true}));
+    };
+  });
+  const card=page.locator("native-more-info-card");
+  await expect(card.locator("ha-more-info-info")).toBeVisible();
+  await page.evaluate(()=> (window as any).requestChild());
+  await expect.poll(()=>page.evaluate(()=>{const w=window as any;return w.relayed.length===1&&w.relayed[0]===w.payload;})).toBe(true);
+  await page.evaluate(()=>{const w=window as any;w.requestChild();w.card.setConfig({entity:"cover.b"});});
+  await expect.poll(()=>page.evaluate(()=> (window as any).openRequests.length)).toBe(2);
+  await page.waitForTimeout(150);
+  expect(await page.evaluate(()=> (window as any).relayed.length)).toBe(1);
+  await page.evaluate(()=>{const w=window as any;w.card.preview=true;});
+  await expect(card.locator("ha-more-info-info")).toHaveJSProperty("inert",true);
+  await page.evaluate(()=> (window as any).requestChild());
+  expect(await page.evaluate(()=> (window as any).openRequests.length)).toBe(2);
+});

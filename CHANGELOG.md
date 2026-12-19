@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Preserve native card header spacing for edge-to-edge content, including cameras, while removing duplicate padding from padded native views.
+- Forward native child-view events into Home Assistant’s own More Info dialog, opening vacuum area selection directly and preserving native Back navigation.
+- Add regression coverage for native header geometry, child navigation and preview safety.
+
 ## 0.1.0-beta.2
 
 - Enable native More Info routing for every selectable Home Assistant entity domain.
