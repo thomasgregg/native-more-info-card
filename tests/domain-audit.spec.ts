@@ -160,7 +160,10 @@ test("isolated native domain matrix",async({page,request})=>{
   expect(siren).toBeTruthy();
   await card.evaluate((el:any,id)=>el.setConfig({entity:id}),siren.entity_id);
   await card.locator("more-info-siren ha-button").click();
-  await expect(page.locator("ha-more-info-siren-advanced-controls")).toBeVisible();
+  const advanced=page.getByRole("dialog",{name:"More controls",exact:true});
+  await expect(advanced).toBeVisible();
+  await expect(advanced.getByRole("button",{name:"Tone",exact:true})).toBeVisible();
+  await expect(advanced.getByRole("spinbutton",{name:"Volume",exact:true})).toBeVisible();
   expect(calls.length).toBe(initialCalls);
 
 });

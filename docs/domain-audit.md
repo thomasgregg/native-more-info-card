@@ -14,7 +14,7 @@ are left intact; existing cover visibility behavior is preserved.
 ## Lab validation
 
 Home Assistant Core 2026.12.2, frontend 20261125.5, Chromium, simulated entities,
-420 px and 246 px card widths. The initial 52-domain matrix matched native dialog component structure with no JavaScript errors or unsolicited service calls. The extended matrix adds three real backend fixtures, for 55 domains total.
+420 px and 246 px card widths. All 55 domains in the extended matrix matched native dialog component structure with no JavaScript errors or unsolicited service calls.
 
 Native minimum-width exceptions at 246 px:
 - Conversation (Assist): `ha-assist-chat`.
