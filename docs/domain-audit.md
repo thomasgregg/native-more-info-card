@@ -1,6 +1,6 @@
-# Universal domain support — candidate audit
+# Universal domain support — validation
 
-This is a development candidate, not an installed or published release.
+This document records the beta validation scope; rendering parity is not exhaustive interaction coverage.
 
 ## Architecture
 
@@ -14,9 +14,7 @@ are left intact; existing cover visibility behavior is preserved.
 ## Lab validation
 
 Home Assistant Core 2026.12.2, frontend 20261125.5, Chromium, simulated entities,
-420 px and 246 px card widths. 52 entity domains rendered with matching native
-dialog component structure, no JavaScript errors and no unsolicited service
-calls. This is rendering parity, not exhaustive interaction coverage.
+420 px and 246 px card widths. The initial 52-domain matrix matched native dialog component structure with no JavaScript errors or unsolicited service calls. The extended matrix adds three real backend fixtures, for 55 domains total.
 
 Native minimum-width exceptions at 246 px:
 - Conversation (Assist): `ha-assist-chat`.
@@ -26,29 +24,22 @@ Neither overflowed at 420 px. No domain-specific responsive overrides were
 added. Some unregistered demo entities reported expected registry `not_found`
 responses in both native dialog and card.
 
-The specialized configurator, image and timer-list views were inspected in
-source but have not yet been exercised in a realistic lab. The same applies
-to domain/device capabilities not represented by the demo setup.
+The configurator, image and timer-list views use real Home Assistant backend fixtures: a configurator request (deprecated in HA, planned removal in 2027.10), a local image entity, and a real in-memory timer-list entity with a running countdown. Domain/device capabilities not represented by these fixtures still need dedicated validation.
 
 Existing regression coverage: 14 unit tests, 16 browser tests (15 existing
 plus a new lazy-domain discovery test), both existing real HA tests, and a
 real HA test for switch and input_boolean service calls, role visibility and
 inert preview. All passed.
 
-## Pending decisions before release
+## Native exceptions and limitations
 
 - Camera and Assist preview mounting can have native lifecycle side effects.
-  Inert interaction does not disable native subscriptions or stream startup.
+  Inert interaction does not disable native subscriptions or stream startup. These previews now use an informational alert without mounting the native view.
 - Native actions that rely on the More Info dialog's child-view navigation
-  (e.g. vacuum area selection, siren advanced controls) need interaction tests.
-  Do not recreate their behavior or bypass native confirmation.
-- Narrow-width handling: preserve native layout and recommend adequate card
-  width, or explicitly approve a targeted override.
-- Complete functional interactions and preview safety validation in isolated
-  HA before claiming universal support or installing a new beta.
+  (e.g. vacuum area selection) open the original More Info dialog; choose the action there to continue. Siren advanced controls use the standard native dialog directly. No private child stack access or bypass of confirmation.
+- Assist and media player recommend a full-width Sections card. Preserve native layout and use sufficient width; no new width overrides, clipping or card scrollbars.
+- Functional testing is representative, not exhaustive: physical devices, integration-specific capabilities and every security/permission combination remain unverified.
 
 ## Reproduce
 
-Use the disposable lab preparation script, append
-`tests/ha/domain-audit.yaml` to its configuration, start the loopback-only HA
-instance, then run `npx playwright test tests/domain-audit.spec.ts`.
+Run `npm run build` then `bash tests/ha/run.sh .ha-test/domains tests/domain-audit.spec.ts` with the exact HA test dependencies installed in `.ha-venv`. The script starts a disposable loopback-only HA instance and includes the fixture integration. CI runs this matrix and the interaction suite before release.

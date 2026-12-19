@@ -18,5 +18,5 @@ export default {
   incompatible: "Native controls could not be loaded. Open More Info or retry.",
   retry: "Retry",
   open: "Show more information",
-  preview: "Native cover controls are available on the dashboard.",
+  preview: "Native controls are available on the dashboard. The preview does not start a camera or Assist session.",
 };

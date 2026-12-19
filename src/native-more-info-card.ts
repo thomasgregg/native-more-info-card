@@ -1,3 +1,4 @@
+import { previewRequiresPlaceholder, minimumColumns } from "./native-exceptions.ts";
 import { cardSize, gridOptions, measuredRows, fixedGridRows } from "./card-layout.ts";
 import { readPreviewRows, publishPreviewRows, releasePreviewRows, previewGridOptions, previewCardSize } from "./layout-preview-bridge.ts";
 import { publishVisibility, clearVisibility } from "./visibility-preview-bridge.ts";
@@ -92,7 +93,8 @@ class NativeMoreInfoCard extends HTMLElement {
 
   public getGridOptions() {
     const rows = readPreviewRows(this);
-    return rows===undefined ? gridOptions(this.minRows) : previewGridOptions(rows);
+    const minColumns=minimumColumns(this.config?.entity);
+    return rows===undefined ? gridOptions(this.minRows,minColumns) : previewGridOptions(rows,minColumns);
   }
   public getCardSize() {
     const rows = readPreviewRows(this);
@@ -159,11 +161,19 @@ class NativeMoreInfoCard extends HTMLElement {
     // Inert prevents all pointer/keyboard interaction in the native preview.
     // Capture command events as a second boundary before native ancestors
     // receive them (including when synthetic events are dispatched).
-    for(const event of ["cover-command","cover-drag-changed","toggle-edit-mode","click","pointerdown","keydown"]) {
+    for(const event of ["cover-command","cover-drag-changed","toggle-edit-mode","click","pointerdown","keydown","change","input","show-dialog","hass-more-info"]) {
       this.body.addEventListener(event,e=>{
         if(this.isPreview){e.stopImmediatePropagation();e.preventDefault();}
       },true);
     }
+    // Native child views need the dialog's navigation and header context.
+    // Open the entity's actual More Info dialog rather than replicate its
+    // private child stack. Normal show-dialog events are passed through.
+    this.body.addEventListener("show-child-view",event=>{
+      event.stopPropagation();
+      if(this.isPreview || this.offline() || !this.native || !this.config) return;
+      this.openMoreInfo();
+    });
     this.append(this.shell);
   }
 
@@ -196,14 +206,16 @@ class NativeMoreInfoCard extends HTMLElement {
       retry.addEventListener("click", () => { this.failed = false; this.render(); });
       const more = this.ownerDocument.createElement("ha-button");
       more.textContent = openLabel;
-      more.addEventListener("click", () => {
-        if (!this.isConnected || this.isPreview || !this.config || this.offline()) return;
-        this.dispatchEvent(new CustomEvent("hass-more-info", {
-          detail: { entityId: this.config.entity }, bubbles: true, composed: true,
-        }));
-      });
+      more.addEventListener("click", () => this.openMoreInfo());
       status.append(retry, more);
     }
+  }
+
+  private openMoreInfo() {
+    if(!this.isConnected || this.isPreview || !this.config || this.offline())return;
+    this.dispatchEvent(new CustomEvent("hass-more-info",{
+      detail:{entityId:this.config.entity},bubbles:true,composed:true,
+    }));
   }
 
   private offline() {
@@ -241,6 +253,14 @@ class NativeMoreInfoCard extends HTMLElement {
     if (!entity) {
       if (this.native || this.loading || this.failed) this.reset();
       this.showStatus("missing");
+      return;
+    }
+    // Inert only blocks input, not connectedCallback side effects. Do not
+    // instantiate camera/Assist components in any editor preview.
+    if(this.isPreview && previewRequiresPlaceholder(id)) {
+      if(this.native || this.loading || this.failed) this.reset();
+      this.body!.inert=true;
+      this.showStatus("preview");
       return;
     }
     if (this.native) {

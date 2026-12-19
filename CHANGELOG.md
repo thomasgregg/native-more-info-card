@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.0-beta.2
+
+- Enable native More Info routing for every selectable Home Assistant entity domain.
+- Discover supported visibility options from the rendered native components; leave unknown controls untouched.
+- Preserve native cover behavior, theme, language and intrinsic sizing.
+- Use safe informational previews for cameras and Assist; recommend full-width Assist and media player cards.
+- Route native child-view navigation through the original More Info dialog; normal nested dialogs remain native.
+- Add isolated multi-domain rendering and interaction checks to CI, including image, configurator and timer-list fixtures.
+
+See the [domain audit](docs/domain-audit.md) for the validated scope and native limitations.
+
 ## 0.1.0-beta.1
 
 Initial public beta, focused on Home Assistant cover entities.

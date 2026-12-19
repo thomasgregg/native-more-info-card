@@ -90,14 +90,22 @@ test("isolated native domain matrix",async({page,request})=>{
         const info=root.querySelector(".content")!;
         return {summary:Array.from(info.children).map(e=>e.localName),tags:Array.from(root.querySelector("more-info-content")?.shadowRoot?.children??[]).map(e=>e.localName)};
       });
-      await dialog.evaluate((el:any)=>el.closeDialog());
+      await dialog.evaluate((el:any)=>new Promise<void>((resolve,reject)=>{
+        const timeout=setTimeout(()=>reject(new Error("Native dialog close timed out")),5000);
+        const closed=(event:Event)=>{
+          if((event as CustomEvent).detail?.dialog!==el.localName)return;
+          clearTimeout(timeout);el.removeEventListener("dialog-closed",closed);resolve();
+        };
+        el.addEventListener("dialog-closed",closed);el.closeDialog();
+      }));
       await expect(dialog).toBeHidden({timeout:5000});
     }catch(error){row.failure=String(error).slice(0,400);await page.locator("ha-more-info-dialog").evaluateAll((els:any[])=>els.forEach(el=>el.closeDialog?.())).catch(()=>{});}
     row.errors=errors;row.serviceCalls=calls;row.wsFailures=failures;
     results.push(row);console.log(domain, row.failure??"ok", JSON.stringify(row.narrow?.overflow??[]));
   }
   writeFileSync("test-results/domain-audit.json",JSON.stringify(results,null,2));
-  expect(results.length).toBeGreaterThanOrEqual(50);
+  expect(results.length).toBeGreaterThanOrEqual(55);
+  for(const domain of ["configurator","image","timer_list"])expect(results.some(x=>x.domain===domain),domain).toBeTruthy();
   for(const entry of results){
     expect(entry.failure,entry.domain).toBeUndefined();
     expect(entry.errors,entry.domain).toEqual([]);
@@ -112,4 +120,47 @@ test("isolated native domain matrix",async({page,request})=>{
     // silently clipped or overwritten by domain-specific CSS.
     if(!["conversation","media_player"].includes(entry.domain))expect(entry.narrow.overflow,entry.domain).toEqual([]);
   }
+  // The missing native views use actual HA backend fixtures, not fake states.
+  for(const [domain,selector] of [["configurator","ha-input"],["image","more-info-image img"],["timer_list","ha-timer-list"]]) {
+    const id=byDomain.get(domain)![0].entity_id;
+    await card.evaluate((el:any,id)=>{el.style.width="420px";el.setConfig({entity:id});},id);
+    await expect(card.locator(selector)).toBeVisible();
+    if(domain==="image")await expect.poll(()=>card.locator(selector).evaluate((el:any)=>el.naturalWidth)).toBeGreaterThan(0);
+    if(domain==="timer_list")await expect(card.getByText("Audit countdown",{exact:true})).toBeVisible();
+  }
+  for(const domain of ["camera","conversation"]){
+    const id=byDomain.get(domain)![0].entity_id;
+    await card.evaluate((el:any,id)=>{el.preview=true;el.setConfig({entity:id});},id);
+    await expect(card.locator("ha-more-info-info")).toHaveCount(0);
+    await expect(card.getByText("Native controls are available on the dashboard.",{exact:false})).toBeVisible();
+    expect(await card.evaluate((el:any)=>el.getGridOptions().min_columns)).toBe(domain==="conversation"?12:6);
+    await card.evaluate((el:any)=>el.preview=false);
+    await expect(card.locator("ha-more-info-info")).toBeVisible();
+  }
+  const vacuum=byDomain.get("vacuum")!.find(s=>s.entity_id.includes("ground_floor"));
+  expect(vacuum).toBeTruthy();
+  await card.evaluate((el:any,id)=>{el.style.width="420px";el.setConfig({entity:id});},vacuum.entity_id);
+  const initialCalls=calls.length;
+  await card.locator(".clean-areas-button").click();
+  const dialog=page.locator("ha-more-info-dialog");
+  await expect(dialog.locator("ha-more-info-info")).toHaveJSProperty("entityId",vacuum.entity_id);
+  await dialog.locator(".clean-areas-button").click();
+  await expect(dialog.locator("ha-more-info-view-vacuum-clean-areas")).toBeVisible();
+  expect(calls.length).toBe(initialCalls);
+  // Close the original dialog before exercising the separate Siren dialog.
+  await dialog.evaluate((el:any)=>new Promise<void>((resolve,reject)=>{
+    const timeout=setTimeout(()=>reject(new Error("Native dialog close timed out")),5000);
+    const closed=(event:Event)=>{
+      if((event as CustomEvent).detail?.dialog!==el.localName)return;
+      clearTimeout(timeout);el.removeEventListener("dialog-closed",closed);resolve();
+    };
+    el.addEventListener("dialog-closed",closed);el.closeDialog();
+  }));
+  const siren=byDomain.get("siren")!.find(s=>s.attributes.available_tones?.length);
+  expect(siren).toBeTruthy();
+  await card.evaluate((el:any,id)=>el.setConfig({entity:id}),siren.entity_id);
+  await card.locator("more-info-siren ha-button").click();
+  await expect(page.locator("ha-more-info-siren-advanced-controls")).toBeVisible();
+  expect(calls.length).toBe(initialCalls);
+
 });

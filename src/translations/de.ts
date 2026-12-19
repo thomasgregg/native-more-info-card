@@ -18,5 +18,5 @@ export default {
   incompatible: "Native Steuerung konnte nicht geladen werden. Öffne Detailansicht oder versuche es erneut.",
   retry: "Erneut versuchen",
   open: "Weitere Informationen anzeigen",
-  preview: "Die native Rollladensteuerung ist auf dem Dashboard verfügbar.",
+  preview: "Die native Steuerung ist auf dem Dashboard verfügbar. Die Vorschau startet keine Kamera- oder Assist-Sitzung.",
 };

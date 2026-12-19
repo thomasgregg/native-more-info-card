@@ -17,8 +17,8 @@ export function cardSize(height?:number):number {
 export function contentRows(height:number,rowHeight=56,rowGap=8):number {
   return Math.max(1,Math.ceil((height+rowGap)/(rowHeight+rowGap)));
 }
-export function gridOptions(minRows?:number) {
-  return {columns:12,min_columns:6,rows:"auto" as const,...(minRows===undefined?{}:{min_rows:minRows})};
+export function gridOptions(minRows?:number,minColumns=6) {
+  return {columns:12,min_columns:minColumns,rows:"auto" as const,...(minRows===undefined?{}:{min_rows:minRows})};
 }
 // Sections publishes its row metrics as inherited custom properties. Fall
 // back to the native HA defaults in detached/non-Sections preview contexts.

@@ -49,3 +49,4 @@ group:
     entities:
       - input_boolean.garage_open
       - input_boolean.garage_open
+native_info_lab:
