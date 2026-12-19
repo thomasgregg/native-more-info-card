@@ -18,6 +18,7 @@ export interface Hass {
 export interface CardConfig {
   type?: string;
   entity: string;
+  show_name?: boolean;
   [key: string]: unknown;
 }
 

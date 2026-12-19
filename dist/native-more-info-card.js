@@ -5,6 +5,9 @@ function validateConfig(input) {
   if (typeof config.entity !== "string" || !/^cover\.[a-z0-9_]+$/.test(config.entity)) {
     throw new Error("This feasibility build supports cover entities only.");
   }
+  if (config.show_name !== void 0 && typeof config.show_name !== "boolean") {
+    throw new Error("show_name must be a boolean.");
+  }
   return { ...config };
 }
 
@@ -241,7 +244,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     const hass = this.currentHass;
     const id = this.config.entity;
     const entity = hass.states?.[id];
-    const title = entity ? hass.formatEntityName?.(entity) ?? (typeof entity.attributes.friendly_name === "string" ? entity.attributes.friendly_name : id) : id;
+    const title = this.config.show_name === true ? entity ? hass.formatEntityName?.(entity) ?? (typeof entity.attributes.friendly_name === "string" ? entity.attributes.friendly_name : id) : id : "";
     if (this.shell.header !== title) this.shell.header = title;
     if (this.isPreview) {
       this.showStatus("preview");

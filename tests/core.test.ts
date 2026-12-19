@@ -36,6 +36,15 @@ test("config is cover-only, validates syntax and preserves HA layout fields", ()
     assert.throws(() => validateConfig(invalid));
   }
 });
+test("show_name is optional and accepts only boolean values", () => {
+  for (const show_name of [true, false]) {
+    assert.equal(validateConfig({entity:"cover.gate", show_name}).show_name, show_name);
+  }
+  assert.equal(validateConfig({entity:"cover.gate"}).show_name, undefined);
+  for (const show_name of ["true", "false", 1, 0, null, {}]) {
+    assert.throws(() => validateConfig({entity:"cover.gate", show_name}), /show_name must be a boolean/);
+  }
+});
 test("loader shares in-flight request and waits for both definitions", async () => {
   const reg = registry(); let calls = 0;
   const loader = new NativeInfoLoader(reg, async () => ({importMoreInfoControl: () => {calls++; reg.define(COVER_TAG);}}), 200);

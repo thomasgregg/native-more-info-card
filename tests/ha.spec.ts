@@ -61,6 +61,10 @@ test('real HA: cold start, native controls, correct state and interaction',async
   const controls=page.locator('native-more-info-card ha-state-control-cover');
   const first=page.locator('native-more-info-card').first();
   const firstControl=await controls.first().elementHandle();
+  const cards=page.locator('native-more-info-card');
+  await expect(first.getByRole('heading',{name:'Lab Shutter',exact:true})).toHaveCount(0);
+  await expect(cards.nth(1).getByRole('heading',{name:'Lab Gate',exact:true})).toBeVisible();
+  await expect(cards.nth(2).getByRole('heading',{name:'Lab Shutter',exact:true})).toHaveCount(0);
   const initial=await request.get(origin+'/api/states/cover.lab_shutter',{headers});
   expect((await initial.json()).attributes.current_position).toBe(65);
   // First exercise an actual native button, then the native keyboard slider.

@@ -17,7 +17,7 @@ type: custom:native-more-info-card
 entity: cover.example
 ```
 
-The card uses a native card shell and the existing entity title. Sections default to a full-width card with automatic height. No internal component styling is overridden. The editor, HACS packaging, and universal entity support are future work.
+The card uses a native card shell. The optional card header is **hidden by default**; set `show_name: true` to display the entity name using the standard HA card header. `show_name: false` (or omitting the option) leaves the native More Info content without an extra title. Sections default to a full-width card with automatic height. No internal component styling is overridden. The editor, HACS packaging, and universal entity support are future work.
 
 ## Development
 

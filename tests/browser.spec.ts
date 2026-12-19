@@ -67,3 +67,22 @@ test('100 attach/detach cycles balance native instance lifetimes',async ({page})
   const result=await page.evaluate(async()=>{const w=window as any;for(let i=0;i<100;i++){w.card.remove();document.body.append(w.card);await new Promise(r=>setTimeout(r,0));}w.card.remove();return {mounts:w.fixture.mounts,unmounts:w.fixture.unmounts};});
   expect(result.mounts).toBe(101);expect(result.mounts).toBe(result.unmounts);
 });
+
+test('name is opt-in and toggling it preserves native control identity', async ({page})=>{
+  await page.evaluate(()=>{const w=window as any;w.defineNative();w.card=w.cardFor();});
+  await expect(page.locator('ha-more-info-info')).toHaveCount(1);
+  const card=page.locator('ha-card');
+  const native=page.locator('ha-more-info-info');
+  const original=await native.elementHandle();
+  await expect(card).toHaveJSProperty('header','');
+  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.a',show_name:true});});
+  await expect(card).toHaveJSProperty('header','A');
+  await page.evaluate(()=>{const w=window as any;const hass=w.hassFor();hass.states['cover.a'].attributes.friendly_name='Renamed';w.card.hass=hass;});
+  await expect(card).toHaveJSProperty('header','Renamed');
+  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.a',show_name:false});});
+  await expect(card).toHaveJSProperty('header','');
+  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.a',show_name:true});w.card.setConfig({entity:'cover.a'});});
+  await expect(card).toHaveJSProperty('header','');
+  expect(await native.evaluate((el,old)=>el===old,original)).toBeTruthy();
+  expect(await page.evaluate(()=> (window as any).fixture.mounts)).toBe(1);
+});

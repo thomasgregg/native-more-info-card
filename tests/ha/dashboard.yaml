@@ -15,6 +15,7 @@ views:
         cards:
           - type: custom:native-more-info-card
             entity: cover.lab_gate
+            show_name: true
       - type: grid
         cards:
           - type: custom:native-more-info-card

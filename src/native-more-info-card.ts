@@ -129,8 +129,10 @@ class NativeMoreInfoCard extends HTMLElement {
     const hass = this.currentHass;
     const id = this.config.entity;
     const entity = hass.states?.[id];
-    const title = entity ? hass.formatEntityName?.(entity) ??
-      (typeof entity.attributes.friendly_name === "string" ? entity.attributes.friendly_name : id) : id;
+    const title = this.config.show_name === true
+      ? (entity ? hass.formatEntityName?.(entity) ??
+        (typeof entity.attributes.friendly_name === "string" ? entity.attributes.friendly_name : id) : id)
+      : "";
     if (this.shell!.header !== title) this.shell!.header = title;
 
     if (this.isPreview) {
