@@ -1,0 +1,27 @@
+title: Native Info Lab
+views:
+  - title: Lab
+    path: lab
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: custom:native-more-info-card
+            entity: cover.lab_shutter
+          - type: tile
+            entity: cover.lab_shutter
+      - type: grid
+        cards:
+          - type: custom:native-more-info-card
+            entity: cover.lab_gate
+            show_name: true
+      - type: grid
+        cards:
+          - type: custom:native-more-info-card
+            entity: cover.lab_shutter
+  - title: Away
+    path: away
+    cards:
+      - type: tile
+        entity: input_number.cover_a_position

@@ -1,0 +1,292 @@
+import {test, expect} from '@playwright/test';
+
+test.beforeEach(async ({page}) => {
+  await page.goto('http://127.0.0.1:8765');
+  await page.evaluate(() => customElements.whenDefined('native-more-info-card'));
+});
+test('cold start waits for native definition, then mounts inside HA context',async ({page})=>{
+  await page.evaluate(()=> (window as any).cardFor());
+  await expect(page.getByText('Loading native controls…')).toBeVisible();
+  await page.evaluate(()=> (window as any).defineNative());
+  await expect(page.locator('ha-more-info-info')).toHaveCount(1);
+  await expect(page.locator('ha-more-info-info button')).toHaveText('open');
+  expect(await page.evaluate(()=> (window as any).fixture.context)).toBe(1);
+});
+test('1000 state updates preserve native element identity and do not reload registry',async ({page})=>{
+  await page.evaluate(()=>{const w=window as any;w.defineNative();w.card=w.cardFor();});
+  await expect(page.locator('ha-more-info-info')).toHaveCount(1);
+  const result=await page.evaluate(()=>{const w=window as any;const node=w.card.querySelector('ha-more-info-info');for(let i=0;i<1000;i++)w.card.hass=w.hassFor(String(i));return {same:node===w.card.querySelector('ha-more-info-info'),mounts:w.fixture.mounts,registry:w.fixture.registry.length};});
+  expect(result).toEqual({same:true,mounts:1,registry:1});
+  await expect(page.locator('ha-more-info-info button')).toHaveText('999');
+});
+test('two cards have independent entity commands; same entity requests deduplicate',async ({page})=>{
+  await page.evaluate(()=>{const w=window as any;w.defineNative();w.cardFor('cover.a');w.cardFor('cover.b');w.cardFor('cover.a');});
+  await expect(page.locator('ha-more-info-info')).toHaveCount(3);
+  await page.locator('ha-more-info-info button').nth(1).click();await page.locator('ha-more-info-info button').nth(2).click();
+  expect(await page.evaluate(()=>{const f=(window as any).fixture;return {commands:f.commands,registry:f.registry};})).toEqual({commands:['cover.b','cover.a'],registry:['cover.a','cover.b']});
+});
+test('entity changes ignore stale registry responses and update only correct view',async ({page})=>{
+  await page.evaluate(()=>{const w=window as any;w.defineNative();w.card=w.cardFor();});
+  await expect(page.locator('ha-more-info-info button')).toHaveText('open');
+  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.b'});});
+  await expect(page.locator('ha-more-info-info button')).toHaveText('closed');
+  await page.evaluate(()=>{const w=window as any;for(const waiter of w.fixture.waiters)waiter.resolve({entity_id:waiter.id});});
+  await expect.poll(()=>page.evaluate(()=> (window as any).card.querySelector('ha-more-info-info').entry?.entity_id)).toBe('cover.b');
+});
+test('removed while loading never mounts; reattachment initializes once',async ({page})=>{
+  await page.evaluate(()=>{const w=window as any;w.card=w.cardFor();w.card.remove();w.defineNative();});
+  await expect.poll(()=>page.evaluate(()=> (window as any).fixture.mounts)).toBe(0);
+  await page.evaluate(()=>document.body.append((window as any).card));
+  await expect(page.locator('ha-more-info-info')).toHaveCount(1);
+  expect(await page.evaluate(()=> (window as any).fixture.mounts)).toBe(1);
+});
+test('preview uses native content but blocks interaction, then returns to live mode',async ({page})=>{
+  await page.evaluate(()=>{const w=window as any;w.defineNative();w.card=w.cardFor('cover.a',true);});
+  const native=page.locator('ha-more-info-info');
+  await expect(native).toHaveCount(1);
+  await expect(native).toHaveJSProperty('inert',true);
+  // Programmatic event plus keyboard focus attempt: neither executes commands.
+  await native.locator('button').evaluate((el:HTMLElement)=>{el.click();el.focus();});
+  expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual([]);
+  expect(await page.evaluate(()=>document.activeElement?.tagName)).not.toBe('BUTTON');
+  await page.evaluate(()=> (window as any).card.preview=false);
+  await expect(native).toHaveJSProperty('inert',false);
+  await native.locator('button').click();
+  expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual(['cover.a']);
+});
+test('missing entity and disconnect recover and offline body is inert',async ({page})=>{
+  await page.evaluate(()=>{const w=window as any;w.defineNative();w.card=w.cardFor();});
+  await expect(page.locator('ha-more-info-info')).toHaveCount(1);
+  await page.evaluate(()=>{const w=window as any;w.card.hass={...w.hassFor(),connected:false};});
+  await expect(page.getByText('Home Assistant is disconnected.')).toBeVisible();
+  expect(await page.locator('ha-more-info-info').evaluate(e=>(e.parentElement as HTMLElement).inert)).toBeTruthy();
+  await page.evaluate(()=>{const w=window as any;w.card.hass=w.hassFor();});
+  await expect(page.getByText('Home Assistant is disconnected.')).toHaveCount(0);
+  expect(await page.locator('ha-more-info-info').evaluate(e=>(e.parentElement as HTMLElement).inert)).toBeFalsy();
+  await page.evaluate(()=>{const w=window as any;w.card.hass={...w.hassFor(),states:{}};});
+  await expect(page.getByText('Entity not available.')).toBeVisible();
+  await expect(page.locator('ha-more-info-info')).toHaveCount(0);
+  await page.evaluate(()=>{const w=window as any;w.card.hass=w.hassFor();});
+  await expect(page.locator('ha-more-info-info')).toHaveCount(1);
+});
+test('100 attach/detach cycles balance native instance lifetimes',async ({page})=>{
+  await page.evaluate(()=>{const w=window as any;w.defineNative();w.card=w.cardFor();});
+  await expect(page.locator('ha-more-info-info')).toHaveCount(1);
+  const result=await page.evaluate(async()=>{const w=window as any;for(let i=0;i<100;i++){w.card.remove();document.body.append(w.card);await new Promise(r=>setTimeout(r,0));}w.card.remove();return {mounts:w.fixture.mounts,unmounts:w.fixture.unmounts};});
+  expect(result.mounts).toBe(101);expect(result.mounts).toBe(result.unmounts);
+});
+
+test('name is opt-in and toggling it preserves native control identity', async ({page})=>{
+  await page.evaluate(()=>{const w=window as any;w.defineNative();w.card=w.cardFor();});
+  await expect(page.locator('ha-more-info-info')).toHaveCount(1);
+  const heading=page.locator('ha-card > h1.card-header');
+  const native=page.locator('ha-more-info-info');
+  const original=await native.elementHandle();
+  await expect(heading).toHaveCount(0);
+  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.a',show_name:true});});
+  await expect(heading).toHaveText('A');
+  await page.evaluate(()=>{const w=window as any;const hass=w.hassFor();hass.states['cover.a'].attributes.friendly_name='Renamed';w.card.hass=hass;});
+  await expect(heading).toHaveText('Renamed');
+  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.a',show_name:true,name:'My gate'});});
+  await expect(heading).toHaveText('My gate');
+  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.a',show_name:false,name:'My gate'});});
+  await expect(heading).toHaveCount(0);
+  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.a',show_name:true,name:'My gate'});});
+  await expect(heading).toHaveText('My gate');
+  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.a',show_name:true,name:'   '});});
+  await expect(heading).toHaveText('Renamed');
+  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.a'});});
+  await expect(heading).toHaveCount(0);
+  expect(await native.evaluate((el,old)=>el===old,original)).toBeTruthy();
+  expect(await page.evaluate(()=> (window as any).fixture.mounts)).toBe(1);
+});
+
+test("adaptive editor preserves hidden config and never mounts native controls",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;w.defineNative();
+    w.editor=document.createElement("native-more-info-card-editor");
+    w.editor.setConfig({entity:"cover.a",show_favorites:false,grid_options:{columns:6}});
+    const hass=w.hassFor();hass.states["cover.a"].attributes.supported_features=7;
+    hass.states["cover.b"].attributes.supported_features=11;
+    w.editor.hass=hass;
+    document.body.append(w.editor);
+    w.changes=[];w.editor.addEventListener("config-changed",(e:any)=>w.changes.push(e.detail.config));
+  });
+  const form=page.locator("ha-form");
+  await expect.poll(()=>form.evaluate((e:any)=>e.schema.map((s:any)=>s.name))).toEqual(["entity","show_name","show_state","show_control","show_buttons","show_favorites"]);
+  await page.evaluate(()=>{
+    const w=window as any;const f=w.editor.querySelector("ha-form");
+    f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,show_buttons:false}},bubbles:true}));
+  });
+  expect(await page.evaluate(()=> (window as any).changes[0])).toEqual({entity:"cover.a",show_favorites:false,grid_options:{columns:6},show_buttons:false});
+  await page.evaluate(()=>{
+    const w=window as any;const f=w.editor.querySelector("ha-form");
+    f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,entity:"cover.b"}},bubbles:true}));
+  });
+  await expect.poll(()=>form.evaluate((e:any)=>e.schema.map((s:any)=>s.name))).toEqual(["entity","show_name","show_state","show_control","show_buttons"]);
+  const warning=page.getByText("Hiding action buttons removes the Stop button from this card. Stop remains available in More Info.");
+  await expect(warning).toBeVisible();
+  await expect(page.locator("ha-alert")).toHaveAttribute("alert-type","warning");
+  expect(await page.evaluate(()=> (window as any).changes[1])).toEqual({entity:"cover.b",show_favorites:false,grid_options:{columns:6},show_buttons:false});
+  await page.evaluate(()=>{
+    const w=window as any;const f=w.editor.querySelector("ha-form");
+    f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,show_buttons:true}},bubbles:true}));
+  });
+  await expect(warning).toBeHidden();
+  expect(await page.evaluate(()=> (window as any).changes[2])).toEqual({entity:"cover.b",show_favorites:false,grid_options:{columns:6}});
+  await expect(page.locator("ha-more-info-info")).toHaveCount(0);
+  expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual([]);
+});
+
+test("intrinsic size updates notify only a fixed Sections grid, never Masonry or auto",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;w.defineNative();w.card=w.cardFor();
+    w.card.layout="masonry";w.notifications=0;
+    w.card.addEventListener("card-updated",()=>w.notifications++);
+  });
+  const native=page.locator("ha-more-info-info");
+  await expect(native).toHaveCount(1);
+  await native.evaluate((el:HTMLElement)=>el.style.height="180px");
+  await expect.poll(()=>page.evaluate(()=> (window as any).card.getGridOptions().min_rows)).toBe(3);
+  expect(await page.evaluate(()=> (window as any).notifications)).toBe(0);
+  await page.evaluate(()=>{
+    const w=window as any;w.card.layout="grid";w.card.setConfig({entity:"cover.a",grid_options:{columns:6,rows:1}});
+  });
+  await native.evaluate((el:HTMLElement)=>el.style.height="350px");
+  await expect.poll(()=>page.evaluate(()=> (window as any).card.getGridOptions().min_rows)).toBe(6);
+  expect(await page.evaluate(()=> (window as any).notifications)).toBe(1);
+  await expect(page.locator("ha-card")).toHaveCSS("overflow-y","visible");
+  await page.evaluate(()=> (window as any).card.setConfig({entity:"cover.a",grid_options:{rows:"auto"}}));
+  await native.evaluate((el:HTMLElement)=>el.style.height="450px");
+  await expect.poll(()=>page.evaluate(()=> (window as any).card.getGridOptions().min_rows)).toBe(8);
+  expect(await page.evaluate(()=> (window as any).notifications)).toBe(1);
+});
+
+test("layout measurement bridge isolates exact configs and updates a detached probe across width changes",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;w.defineNative();
+    w.configA={entity:"cover.a",grid_options:{columns:6,rows:1}};
+    w.configB={...w.configA,grid_options:{columns:6,rows:1}};
+    const create=(config:any,rendered:boolean)=>{
+      const parent:any=document.createElement("hui-card");
+      parent.config=config;
+      const card:any=document.createElement("native-more-info-card");
+      card.setConfig(config);card.preview=true;card.hass=w.hassFor();
+      parent.append(card);
+      if(rendered){
+        card.layout="grid";
+        const dialog=document.createElement("hui-dialog-edit-card");dialog.append(parent);document.body.append(dialog);
+      }
+      return {parent,card};
+    };
+    w.a=create(w.configA,true);w.b=create(w.configB,true);
+    w.probeA=create(w.configA,false);w.probeB=create(w.configB,false);
+    w.eventsA=0;w.eventsB=0;
+    for(const key of ["A","B"]) {
+      const probe=w["probe"+key];
+      probe.parent.addEventListener("card-updated",()=>{w["events"+key]++;probe.card.getGridOptions();});
+      probe.card.getGridOptions();
+    }
+  });
+  const a=page.locator("hui-dialog-edit-card").first().locator("ha-more-info-info");
+  const b=page.locator("hui-dialog-edit-card").last().locator("ha-more-info-info");
+  await expect(a).toHaveCount(1);await expect(b).toHaveCount(1);
+  await a.evaluate((el:HTMLElement)=>el.style.height="180px");
+  await b.evaluate((el:HTMLElement)=>el.style.height="350px");
+  const minima=()=>page.evaluate(()=>{const w=window as any;return [w.probeA.card.getGridOptions().min_rows,w.probeB.card.getGridOptions().min_rows];});
+  await expect.poll(minima).toEqual([3,6]);
+  // HA changes parent.config without reconfiguring the detached child.
+  await page.evaluate(()=>{
+    const w=window as any;const next={...w.configA,grid_options:{columns:12,rows:1}};
+    w.probeA.parent.config=next;w.a.parent.config=next;w.a.card.setConfig(next);
+  });
+  await a.evaluate((el:HTMLElement)=>el.style.height="470px");
+  await expect.poll(minima).toEqual([8,6]);
+  expect(await page.evaluate(()=> (window as any).probeA.card.getGridOptions().max_rows)).toBe(8);
+  await a.evaluate((el:HTMLElement)=>el.style.height="700px");
+  await expect.poll(()=>page.evaluate(()=> (window as any).a.card.getGridOptions().min_rows)).toBe(12);
+  await expect.poll(minima).toEqual([8,6]); // native picker limit only
+  await page.evaluate(()=> (window as any).a.parent.parentElement.remove());
+  await expect.poll(minima).toEqual([undefined,6]);
+  const result=await page.evaluate(()=>{const w=window as any;return {eventsA:w.eventsA,eventsB:w.eventsB,commands:w.fixture.commands};});
+  expect(result.eventsA).toBeGreaterThan(0);expect(result.eventsB).toBeGreaterThan(0);expect(result.commands).toEqual([]);
+});
+
+test("live locale changes update editor labels and status without replacing native content",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;w.defineNative();w.card=w.cardFor();
+    w.editor=document.createElement("native-more-info-card-editor");
+    w.editor.setConfig({entity:"cover.a",show_buttons:false});
+    document.body.append(w.editor);
+    w.useLanguage=(language:string,native?:string)=>{
+      const hass=w.hassFor();hass.locale={language};hass.states["cover.a"].attributes.supported_features=15;
+      if(native)hass.localize=(key:string)=>key.endsWith("show_name")?native:undefined;
+      w.card.hass=hass;w.editor.hass=hass;
+    };
+    w.useLanguage("en");
+  });
+  const control=page.locator("ha-more-info-info");
+  await expect(control).toHaveCount(1);
+  const old=await control.elementHandle();
+  const labels=()=>page.locator("ha-form").evaluate((el:any)=>el.schema.map((field:any)=>el.computeLabel(field)));
+  await expect.poll(labels).toContain("Show action buttons");
+  await page.evaluate(()=> (window as any).useLanguage("fr-CH"));
+  await expect.poll(labels).toContain("Afficher les boutons d’action");
+  await expect(page.locator("native-more-info-card-editor ha-alert")).toContainText("Il reste disponible");
+  await page.evaluate(()=> (window as any).useLanguage("fr-CH","Nom natif"));
+  await expect.poll(labels).toContain("Nom natif");
+  await page.evaluate(()=> (window as any).useLanguage("de-AT"));
+  await expect.poll(labels).toContain("Aktionsschaltflächen anzeigen");
+  await page.evaluate(()=> (window as any).useLanguage("ar"));
+  await expect.poll(labels).toContain("Show action buttons");
+  expect(await control.evaluate((el,node)=>el===node,old)).toBeTruthy();
+  await page.evaluate(()=>{const w=window as any;w.card.hass={...w.hassFor(),language:"fr",connected:false};});
+  await expect(page.locator("native-more-info-card ha-alert")).toHaveText("Home Assistant est déconnecté.");
+  await page.evaluate(()=>{const w=window as any;w.card.hass={...w.hassFor(),language:"de",connected:false};});
+  await expect(page.locator("native-more-info-card ha-alert")).toHaveText("Verbindung zu Home Assistant unterbrochen.");
+  expect(await control.evaluate((el,node)=>el===node,old)).toBeTruthy();
+  expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual([]);
+});
+
+test("theme metadata update remeasures row metrics without a native resize",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;w.defineNative();w.card=w.cardFor();
+    w.card.layout="grid";w.card.setConfig({entity:"cover.a",grid_options:{rows:1}});
+    w.card.hass={...w.hassFor(),themes:{}};
+  });
+  const native=page.locator("ha-more-info-info");
+  await native.evaluate((el:HTMLElement)=>el.style.height="180px");
+  const rows=()=>page.evaluate(()=> (window as any).card.getGridOptions().min_rows);
+  await expect.poll(rows).toBe(3);
+  const height=await page.locator("ha-card").evaluate(el=>el.getBoundingClientRect().height);
+  await page.evaluate(()=>{const w=window as any;w.card.style.setProperty("--row-height","40px");w.card.style.setProperty("--row-gap","5px");w.card.hass={...w.hassFor(),themes:{}};});
+  await expect.poll(rows).toBe(5);
+  expect(await page.locator("ha-card").evaluate(el=>el.getBoundingClientRect().height)).toBe(height);
+});
+
+test("editor name field follows visibility, preserves override, clears back to entity default",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;w.editor=document.createElement("native-more-info-card-editor");
+    w.editor.setConfig({entity:"cover.a"});w.editor.hass=w.hassFor();document.body.append(w.editor);
+    w.changes=[];w.editor.addEventListener("config-changed",(e:any)=>w.changes.push(e.detail.config));
+    w.edit=(update:any)=>{const f=w.editor.querySelector("ha-form");f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,...update}},bubbles:true}));};
+  });
+  const form=page.locator("ha-form");
+  const field=()=>form.evaluate((e:any)=>e.schema.find((s:any)=>s.name==="name")??null);
+  expect(await field()).toBeNull();
+  await page.evaluate(()=> (window as any).edit({show_name:true}));
+  expect(await field()).toEqual({name:"name",default:"A",selector:{text:{}}});
+  expect(await form.evaluate((e:any)=>e.data.name)).toBe("");
+  await page.evaluate(()=> (window as any).edit({name:"Custom name"}));
+  expect(await form.evaluate((e:any)=>e.data.name)).toBe("Custom name");
+  await page.evaluate(()=> (window as any).edit({show_name:false}));
+  expect(await field()).toBeNull();
+  await page.evaluate(()=> (window as any).edit({show_name:true}));
+  expect(await form.evaluate((e:any)=>e.data.name)).toBe("Custom name");
+  await page.evaluate(()=> (window as any).edit({entity:"cover.b"}));
+  expect(await field()).toEqual({name:"name",default:"B",selector:{text:{}}});
+  expect(await form.evaluate((e:any)=>e.data.name)).toBe("Custom name");
+  await page.evaluate(()=>{const w=window as any;const f=w.editor.querySelector("ha-form");const {name,...value}=f.data;f.dispatchEvent(new CustomEvent("value-changed",{detail:{value},bubbles:true}));});
+  expect(await page.evaluate(()=> (window as any).changes.at(-1))).toEqual({entity:"cover.b",show_name:true});
+  expect(await form.evaluate((e:any)=>e.data.name)).toBe("");
+});

@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>Native card wrapper fixture</title>
+<style>body{margin:0} ha-card{display:block} ha-more-info-info{display:block}</style>
+<script>
+  const fixture = window.fixture = {mounts:0,unmounts:0,updates:0,commands:[],registry:[],waiters:[],context:0};
+  customElements.define('ha-card',class extends HTMLElement {});
+  customElements.define('ha-alert',class extends HTMLElement {});
+  customElements.define('ha-button',class extends HTMLElement {});
+  document.addEventListener('context-request',() => fixture.context++);
+  window.defineNative = () => {
+    customElements.define('more-info-cover',class extends HTMLElement {});
+    customElements.define('ha-more-info-info',class extends HTMLElement {
+      set entityId(id){this.idValue=id} get entityId(){return this.idValue}
+      set hass(value){this.value=value;fixture.updates++;if(this.isConnected)this.draw()}
+      get hass(){return this.value}
+      connectedCallback(){fixture.mounts++;this.dispatchEvent(new CustomEvent('context-request',{bubbles:true,composed:true}));this.draw()}
+      disconnectedCallback(){fixture.unmounts++}
+      draw(){
+        if(!this.control){const el=this.control=document.createElement('button'); el.addEventListener('click',()=>fixture.commands.push(this.entityId));this.append(el)}
+        this.control.textContent=this.value.states[this.entityId]?.state??'missing';
+      }
+    });
+  };
+  const connection={connected:true};
+  window.hassFor=(a='open',b='closed')=>({connected:true,connection,states:{'cover.a':{entity_id:'cover.a',state:a,attributes:{friendly_name:'A'}},'cover.b':{entity_id:'cover.b',state:b,attributes:{friendly_name:'B'}}},callWS: request=>{fixture.registry.push(request.entity_id);return new Promise(resolve=>fixture.waiters.push({id:request.entity_id,resolve}))}});
+  window.cardFor=(id='cover.a',preview=false)=>{const card=document.createElement('native-more-info-card');card.preview=preview;card.setConfig({entity:id});card.hass=hassFor();document.body.append(card);return card;};
+</script>
+<script type="module" src="/card.js"></script>

@@ -1,0 +1,45 @@
+export interface EntityState {
+  entity_id: string;
+  state: string;
+  attributes: Record<string, unknown>;
+}
+
+export interface Hass {
+  states: Record<string, EntityState>;
+  entities?: Record<string, unknown>;
+  connection?: object & { connected?: boolean };
+  connected?: boolean;
+  themes?: object;
+  selectedTheme?: object | null;
+  language?: string;
+  localize?: (key: string) => string | undefined;
+  locale?: { language?: string };
+  formatEntityName?: (state: EntityState) => string;
+  callWS?: (message: { type: string; entity_id: string }) => Promise<unknown>;
+}
+
+export interface CardConfig {
+  type?: string;
+  entity: string;
+  show_name?: boolean;
+  name?: string;
+  show_state?: boolean;
+  show_control?: boolean;
+  show_buttons?: boolean;
+  show_favorites?: boolean;
+  show_secondary_controls?: boolean;
+  show_history?: boolean;
+  show_logbook?: boolean;
+  [key: string]: unknown;
+}
+
+export interface NativeInfo extends HTMLElement {
+  hass: Hass;
+  entityId: string;
+  entry?: unknown;
+  editMode: boolean;
+}
+
+export interface CardHelpers {
+  importMoreInfoControl?: (domain: string) => unknown;
+}

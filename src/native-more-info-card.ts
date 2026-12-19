@@ -1,0 +1,309 @@
+import { cardSize, gridOptions, measuredRows, fixedGridRows } from "./card-layout.ts";
+import { readPreviewRows, publishPreviewRows, releasePreviewRows, previewGridOptions, previewCardSize } from "./layout-preview-bridge.ts";
+import { NativeVisibility } from "./native-visibility.ts";
+import "./native-card-editor.ts";
+import { cardName } from "./card-name.ts";
+import { validateConfig } from "./config.ts";
+import { registryEntry } from "./entity-registry.ts";
+import { localize, type Message } from "./localize.ts";
+import { createNativeInfo, updateNativeInfo } from "./native-info-adapter.ts";
+import { NativeInfoLoader } from "./native-info-loader.ts";
+import type { CardConfig, CardHelpers, Hass, NativeInfo } from "./types.ts";
+
+const TAG = "native-more-info-card";
+const loader = new NativeInfoLoader(customElements, () =>
+  (window as Window & { loadCardHelpers?: () => Promise<CardHelpers> }).loadCardHelpers?.() ?? Promise.resolve(undefined),
+);
+
+class NativeMoreInfoCard extends HTMLElement {
+  private config?: CardConfig;
+  private inputConfig?: object;
+  private currentHass?: Hass;
+  private shell?: HTMLElement;
+  private heading?: HTMLElement;
+  private status?: HTMLElement;
+  private body?: HTMLElement;
+  private native?: NativeInfo;
+  private visibility?: NativeVisibility;
+  private resizeObserver?: ResizeObserver;
+  private measurementFrame?: number;
+  private minRows?: number;
+  public layout?: string;
+
+  static getConfigElement() { return document.createElement("native-more-info-card-editor"); }
+  static getStubConfig(hass?: Hass) {
+    const entity = Object.keys(hass?.states ?? {}).find(id=>id.startsWith("cover."));
+    return { entity: entity ?? "cover.example" };
+  }
+  private generation = 0;
+  private registryGeneration = 0;
+  private loading = false;
+  private failed = false;
+  private isPreview = false;
+  private connection?: object;
+  private wasOffline = false;
+  private statusKey?: Message;
+  private statusTextKey?: string;
+
+  public setConfig(input: unknown): void {
+    const config = validateConfig(input);
+    if (this.config?.entity !== config.entity) { this.reset(); this.minRows = undefined; }
+    if (this.inputConfig !== input) {
+      releasePreviewRows(this,this.inputConfig);
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = undefined;
+    }
+    this.inputConfig = input as object;
+    this.config = config;
+    this.render();
+  }
+
+  public set hass(hass: Hass) {
+    const themeChanged=this.currentHass?.themes!==hass.themes || this.currentHass?.selectedTheme!==hass.selectedTheme;
+    this.currentHass = hass;
+    this.render();
+    // A native theme may change Sections row metrics without resizing the
+    // shell. Re-measure once after HA commits the inherited CSS properties.
+    if(themeChanged && this.isConnected && this.native && this.measurementFrame===undefined) {
+      this.measurementFrame=requestAnimationFrame(()=>{
+        this.measurementFrame=undefined;
+        this.measureSize();
+      });
+    }
+  }
+  public get hass(): Hass | undefined { return this.currentHass; }
+
+  public set preview(value: boolean) {
+    const next = Boolean(value);
+    if (this.isPreview === next) return;
+    this.isPreview = next;
+    this.reset();
+    this.render();
+  }
+  public get preview(): boolean { return this.isPreview; }
+
+  public connectedCallback(): void { this.render(); }
+  public disconnectedCallback(): void {
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
+    if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);
+    this.measurementFrame=undefined;
+    this.reset();
+  }
+
+  public getGridOptions() {
+    const rows = readPreviewRows(this);
+    return rows===undefined ? gridOptions(this.minRows) : previewGridOptions(rows);
+  }
+  public getCardSize() {
+    const rows = readPreviewRows(this);
+    return rows===undefined ? cardSize(this.native ? this.shell?.offsetHeight : undefined) : previewCardSize(rows);
+  }
+
+  private observeSize() {
+    if (this.resizeObserver || !this.shell) return;
+    this.resizeObserver = new ResizeObserver(() => this.measureSize());
+    this.resizeObserver.observe(this.shell);
+  }
+
+  private measureSize() {
+    // Keep native content in its intrinsic flow. Only tell HA how many
+    // rows it needs; never set a fixed height, clip or add a scrollbar.
+    if (!this.native || !this.isConnected || !this.shell || !this.status?.hidden) return;
+    const height = this.shell.getBoundingClientRect().height;
+    if (height <= 0) return;
+    const rows = measuredRows(this, height);
+    publishPreviewRows(this,this.inputConfig,rows);
+    if (rows === this.minRows) return;
+    this.minRows = rows;
+    // Auto rows already grow naturally. Masonry rebuilds its edit
+    // cards on card-updated, so do not notify it or detached previews.
+    if (this.layout==="grid" && this.config && fixedGridRows(this.config)) {
+      this.dispatchEvent(new CustomEvent("card-updated",{bubbles:true,composed:true}));
+    }
+  }
+
+  private reset() {
+    releasePreviewRows(this,this.inputConfig);
+    this.generation++;
+    this.registryGeneration++;
+    this.loading = false;
+    this.failed = false;
+    this.wasOffline = false;
+    this.connection = undefined;
+    this.visibility?.disconnect();
+    this.visibility = undefined;
+    this.native?.remove();
+    this.native = undefined;
+    if (this.body) this.body.inert = false;
+    this.clearStatus();
+  }
+
+  private ensureShell() {
+    if (this.shell) return;
+    // Light DOM preserves HA's actual event/context path and scoped registry.
+    this.style.display = "block";
+    this.shell = this.ownerDocument.createElement("ha-card");
+    // ha-card explicitly supports a slotted .card-header with its native
+    // typography, color and inline padding. Its ordinary bottom padding
+    // duplicates the native More Info content's own top padding.
+    this.heading = this.ownerDocument.createElement("h1");
+    this.heading.className = "card-header";
+    this.heading.style.paddingBlockEnd = "0";
+    this.heading.style.overflowWrap = "anywhere";
+    this.status = this.ownerDocument.createElement("div");
+    this.status.className = "card-content";
+    this.status.hidden = true;
+    this.body = this.ownerDocument.createElement("div");
+    this.shell.append(this.status, this.body);
+    // Inert prevents all pointer/keyboard interaction in the native preview.
+    // Capture command events as a second boundary before native ancestors
+    // receive them (including when synthetic events are dispatched).
+    for(const event of ["cover-command","cover-drag-changed","toggle-edit-mode","click","pointerdown","keydown"]) {
+      this.body.addEventListener(event,e=>{
+        if(this.isPreview){e.stopImmediatePropagation();e.preventDefault();}
+      },true);
+    }
+    this.append(this.shell);
+  }
+
+  private clearStatus() {
+    this.statusKey = undefined;
+    if (this.status) {
+      this.status.hidden = true;
+      this.status.replaceChildren();
+    }
+  }
+
+  private showStatus(key: Message) {
+    const status = this.status!;
+    const message = localize(this.currentHass, key);
+    const retryLabel = key === "incompatible" ? localize(this.currentHass, "retry") : "";
+    const openLabel = key === "incompatible" ? localize(this.currentHass, "open") : "";
+    const textKey = JSON.stringify([message,retryLabel,openLabel]);
+    if (this.statusKey === key && this.statusTextKey === textKey) return;
+    this.statusKey = key;
+    this.statusTextKey = textKey;
+    status.hidden = false;
+    status.replaceChildren();
+    const alert = this.ownerDocument.createElement("ha-alert");
+    alert.setAttribute("alert-type", key === "loading" || key === "preview" ? "info" : "warning");
+    alert.textContent = message;
+    status.append(alert);
+    if (key === "incompatible") {
+      const retry = this.ownerDocument.createElement("ha-button");
+      retry.textContent = retryLabel;
+      retry.addEventListener("click", () => { this.failed = false; this.render(); });
+      const more = this.ownerDocument.createElement("ha-button");
+      more.textContent = openLabel;
+      more.addEventListener("click", () => {
+        if (!this.isConnected || this.isPreview || !this.config || this.offline()) return;
+        this.dispatchEvent(new CustomEvent("hass-more-info", {
+          detail: { entityId: this.config.entity }, bubbles: true, composed: true,
+        }));
+      });
+      status.append(retry, more);
+    }
+  }
+
+  private offline() {
+    return this.currentHass?.connected === false || this.currentHass?.connection?.connected === false;
+  }
+
+  private render(): void {
+    if (!this.isConnected || !this.config || !this.currentHass) return;
+    this.ensureShell();
+    this.observeSize();
+    const hass = this.currentHass;
+    const id = this.config.entity;
+    const entity = hass.states?.[id];
+    const title = cardName(this.config,hass);
+    const heading=this.heading!;
+    if (title) {
+      if(heading.textContent!==title)heading.textContent=title;
+      if(!heading.parentElement)this.shell!.prepend(heading);
+    } else heading.remove();
+
+    if (this.offline()) {
+      if (!this.wasOffline) {
+        this.registryGeneration++;
+        this.wasOffline = true;
+        releasePreviewRows(this,this.inputConfig);
+      }
+      this.body!.inert = true;
+      this.showStatus("offline");
+      return;
+    }
+    const reconnected = this.wasOffline;
+    this.wasOffline = false;
+    if (reconnected) { this.resizeObserver?.disconnect(); this.resizeObserver=undefined; this.observeSize(); }
+    this.body!.inert = false;
+    if (!entity) {
+      if (this.native || this.loading || this.failed) this.reset();
+      this.showStatus("missing");
+      return;
+    }
+    if (this.native) {
+      updateNativeInfo(this.native, hass);
+      this.visibility?.update(this.config, entity);
+      if (reconnected || this.connection !== hass.connection) this.fetchEntry(this.native, id);
+      this.clearStatus();
+      return;
+    }
+    if (this.loading) { this.showStatus("loading"); return; }
+    if (this.failed) { this.showStatus("incompatible"); return; }
+
+    this.loading = true;
+    this.showStatus("loading");
+    const generation = this.generation;
+    void loader.load().then(() => {
+      if (generation !== this.generation || !this.isConnected) return;
+      this.loading = false;
+      if (this.offline() || !this.currentHass?.states?.[id]) { this.render(); return; }
+      const native = createNativeInfo(this.ownerDocument, id, this.currentHass);
+      // Do not mount unknown/scoped-registry mismatches as empty elements.
+      if (!("entityId" in Object.getPrototypeOf(native))) throw new Error("Native view not upgraded");
+      this.native = native;
+      native.inert=this.isPreview;
+      this.body!.append(native);
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = undefined;
+      this.observeSize();
+      this.visibility = new NativeVisibility(native);
+      this.visibility.update(this.config!, this.currentHass.states[id]);
+      this.clearStatus();
+      this.fetchEntry(native, id);
+    }).catch(() => {
+      if (generation !== this.generation || !this.isConnected) return;
+      this.loading = false;
+      this.failed = true;
+      this.visibility?.disconnect();
+      this.visibility = undefined;
+      this.native?.remove();
+      this.native = undefined;
+      this.render();
+    });
+  }
+
+  private fetchEntry(native: NativeInfo, id: string) {
+    const hass = this.currentHass!;
+    this.connection = hass.connection;
+    const generation = ++this.registryGeneration;
+    void registryEntry(hass, id).then(entry => {
+      if (generation === this.registryGeneration && this.native === native && this.isConnected && !this.offline()) {
+        native.entry = entry;
+        const state = this.currentHass?.states[id];
+        if (state && this.config) this.visibility?.update(this.config,state);
+      }
+    });
+  }
+}
+
+if (!customElements.get(TAG)) customElements.define(TAG, NativeMoreInfoCard);
+const catalog = window as Window & { customCards?: Array<{ type: string; name: string; description: string; preview?: boolean }> };
+catalog.customCards ??= [];
+if (!catalog.customCards.some(card => card.type === TAG)) catalog.customCards.push({
+  type: TAG, name: "Native More Info Card",
+  description: "Home Assistant’s native cover controls, directly on your dashboard.",
+  preview: false,
+});

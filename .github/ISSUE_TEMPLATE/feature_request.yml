@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest a new domain or improvement
+title: "[Feature]: "
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to achieve?
+      description: Describe your use case and how the normal native More Info dialog behaves.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Entity domain, device class and relevant capabilities
+      description: Do not include private entity names or credentials.

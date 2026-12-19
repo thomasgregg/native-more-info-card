@@ -1,0 +1,101 @@
+# Architecture and feasibility gate
+
+## Decision
+
+Use the complete native Information view rather than a per-domain implementation. Home Assistant owns state rendering, capability detection, gestures, animation, service calls, localization, and control semantics. The wrapper owns configuration, the native card shell, component readiness, lifecycle, extended registry lookup, and fail-safe messaging.
+
+Source baseline: [HA Core 2026.12.2 frontend manifest](https://github.com/home-assistant/core/blob/2026.12.2/homeassistant/components/frontend/manifest.json) and [frontend 20261125.5 Information component](https://github.com/home-assistant/frontend/blob/20261125.5/src/dialogs/more-info/ha-more-info-info.ts). Its native cover widget is [more-info-cover](https://github.com/home-assistant/frontend/blob/20261125.5/src/dialogs/more-info/controls/more-info-cover.ts).
+
+## Boundaries
+
+- `native-info-loader`: bounded, deduplicated readiness using HA's startup registration and the documented card helper for lazy domain controls. No opening dialogs for bootstrap.
+- `native-info-adapter`: internal native element and properties only; original HA context ancestry and hass references remain intact.
+- `entity-registry`: deduplicates in-flight requests by connection and entity; no permanent cache of failed or stale registry information.
+- `native-more-info-card`: stable per-entity mounted native instance, generation guards for stale work, disconnect/reconnect, safe previews, native shell, and automatic-height grid.
+- No recreated controls or actions, global CSS, backend integration, or patch to HA. Scoped compatibility changes are limited to explicit visibility, constraining an overflowing native wrapper, and removing orphaned native sibling margins.
+
+## Feasibility gates
+
+1. Cold browser start with no prior More Info dialog opening.
+2. Actual native cover control, keyboard and pointer/gesture behavior, position and tilt, capability differences, and native service requests.
+3. State updates retain native element identity (including in-flight interactions).
+4. Responsive sizing with no horizontal clipping in Sections and Masonry.
+5. Multiple instances, with same and different entities, coexist with the original dialog.
+
+The adapter intentionally gates this initial beta to cover entities. Vacuum nested views, security-sensitive controls, history, media streams, group/favorite refresh, and other domain-specific dependencies require dedicated testing before enabling them.
+
+## Test layers
+
+- Unit: configuration, lazy loading, bounded failure and recovery, request deduplication, session isolation and translation fallback.
+- Browser fixture: deferred definition, state updates, context event ancestry, independent cards, stale registry responses, preview, offline recovery, navigation cleanup. These tests use a **test double**, not Home Assistant's actual native controls.
+- Real HA: isolated server with three template covers tied to input numbers and a boolean; no physical devices, same and different entity card instances, cold load, native keyboard command, state identity, narrow/wide layouts.
+- Before stable: verify touch/pointer drag and animation fidelity, wider device-class and viewport matrix, real frontend reconnect, least-privileged users, favorite changes, Firefox/WebKit, and additional HA versions.
+
+## Run the isolated HA test
+
+Use a fresh disposable configuration directory. The provided `prepare.sh` refuses to overwrite a HA configuration and precompletes non-user onboarding steps to avoid configuring online services. The tests create a throwaway local user and bind to loopback only. Never point them at an actual home.
+
+```sh
+npm run build
+bash tests/ha/prepare.sh .ha-test
+# In an isolated Python 3.14 environment:
+python -m pip install homeassistant==2026.12.2 home-assistant-frontend==20261125.5 pymicro-vad==1.0.1 pyspeex-noise==1.0.2
+hass -c .ha-test
+# Once the server is ready, in a second terminal:
+npm run test:ha
+```
+
+The CI workflow runs both suites. Neither passing mocks nor merely rendering a component establishes actual native parity; the real HA suite must pass before any beta is published.
+
+## Historical feasibility checkpoint (2026-12-19)
+
+- TypeScript checking, build, 7 unit tests and 8 mocked Chromium tests passed.
+- Real HA 2026.12.2 / frontend 20261125.5: cold start, three actual native cover controls, native open button and keyboard position slider, exactly two cover service commands in total, correct simulated entity state, independent second cover, retained native instance identity, and card bounds on 375px and 1440px viewports passed. No page errors or failed WebSocket responses in the final run.
+- Recorder is included in the disposable HA configuration: the frontend needs its `recorder/info` command even for this dashboard.
+- The local runner has restricted network discovery; its temporary HA launcher supplied loopback-only network discovery. The product and installed frontend were unchanged. CI uses the same isolated launcher. Network discovery and physical devices were not tested.
+- This is a feasibility checkpoint, not a release gate completion: touch/pointer drag and animation fidelity, tilt actions, dialog coexistence, Masonry clipping, least-privilege accounts and wider compatibility remain open.
+
+
+## Adaptive visibility and editor
+
+The universal configuration contract (`visibility.ts`) is separate from the domain profile registry (`visibility-registry.ts`). A profile supplies safe discovery of available semantic roles and a scoped mapping to native component hosts. The shared `NativeVisibility` engine owns mutation observation, reversible display overrides, cleanup, and remount handling. The shared `native-card-editor` uses native `ha-form` controls; it derives options from the same profile and selected entity's capabilities without mounting interactive content.
+
+The first profile is covers. Future domains require profile-level mapping and actual native runtime tests, not separate cards or editors. Reserved semantic options (secondary controls, history and logbook) are not shown or implemented for covers because no independent component has been validated for them. Unknown native layouts are left intact; direct selectors never traverse nested group controls. Stop-capable entities honor explicit button-row opt-outs, with an editor warning; missing feature metadata leaves buttons visible. Unavailable/unknown entities keep their state text. Position/tilt mode selection stays visible when other mode-dependent controls remain visible.
+
+This is deliberately hybrid discovery: capability and registry prediction in the editor (read only); actual native component discovery in the running dashboard. HA exposes no safe public dry-render/discovery API. An editor option predicted for a known HA layout may be a no-op on a future incompatible frontend. The default configuration preserves all native components; the width compatibility constraint still applies.
+
+Additional test gates: adaptive editor option selection, preserving omitted/temporarily unsupported config, correct feature masks, Stop opt-out warning and restoration, native instance identity with visibility changes, and actual HA editor save flow.
+
+The same scoped native-component inspector constrains the cover main wrapper to the available content width, even with default visibility. The native slider retains its preferred size and aspect ratio when room is available, and shrinks with the card without scaling or clipping. Actual HA regression tests resize the card independently of the viewport. CI pins Ubuntu 24.04 for the locked Playwright version.
+
+Layout sizing follows the native content in normal document flow; the wrapper applies no height, padding, clipping or scrollbar. A ResizeObserver measures the native card shell and converts its measured height to the HA Sections row count using the inherited row-height and row-gap metrics (native defaults if absent). A changed minimum dispatches HA's card-updated event only for explicit numeric rows in Sections; the grid recalculates and clamps undersized rows. Auto-height and Masonry need no notification. The detached layout editor receives measured row counts through the isolated preview bridge described below; a coarse generic fallback remains only until a matching preview is measured or if the HA contract changes. Explicit YAML min/max restrictions can override the native minimum and are not supported when they make the cell smaller than content. Fit content is the recommended default. The native preview is inert and uses capture-phase command guards.
+
+The cover profile identifies the native sibling-margin stack. The shared visibility engine reversibly removes only the orphaned bottom margin on the last visible element when subsequent siblings are explicitly hidden. All original native padding and gaps between visible siblings are preserved. Tests measure actual outer grid cell bounds and native child geometry, assert no wrapper scroll/clipping, and compare the last visible control's geometry to native padding across visibility combinations and widths.
+
+
+### Native Layout editor measurement bridge
+
+HA creates a detached `hui-card` for the Layout picker and a separate mounted Sections preview. The shared `layout-preview-bridge` publishes the mounted preview's measured rows and exposes them to the detached probe through the same `getGridOptions` / `getCardSize` APIs. It matches the exact current `hui-card.config` object, not an entity ID or serialized config; HA updates that parent reference even when its detached child has not been reconfigured. Only a connected native preview inside HA's card edit dialog publishes. Only detached sizing probes receive `card-updated` notifications. Weak references, bounded subscribers, invalidation on removal/config changes and scoped notifications avoid retaining stale cards or affecting the dashboard. No extra rendering, HA method patching, DOM styling or polling is involved.
+
+The graphical picker's eight-row limit applies only to detached picker metadata. A larger measured card retains its true minimum on the dashboard. Fit-content is recommended for tall content; manual row limits can be overridden by explicit YAML or by the native picker cap. The preview and dashboard can legitimately have different minimums due to available width, theme or viewport; both independently measure rendered content. The picker clamps its displayed value without automatically rewriting a pre-existing requested row count in YAML. This integration depends on HA's internal dialog and wrapper/config/event contracts; if they change, it falls back to native fit-content and runtime measurement rather than touching private frontend methods.
+
+
+## Theme and localization boundary
+
+Use HA’s theme context and CSS custom properties without a separate dark/light mode implementation. Native controls receive the unchanged hass reference; native card, form and alert components own appearance and direction. A change to native theme context schedules one measurement on the next animation frame because a custom theme can change the inherited Sections row height or gap without resizing the card shell. Existing ResizeObserver measurements cover physical size changes; neither path alters native CSS or polls. The card-specific localization helper resolves HA’s profile locale (including regional variants), uses only equivalent native translation keys, and falls back per message to the bundled English, German and French dictionaries. Missing native keys and lazy translation loading are handled without emitting raw keys; a known card translation takes precedence over HA’s untranslated English fallback. The editor updates its label callback and schema when resolved messages change, and status text is refreshed without replacing the mounted native controls. Translation coverage is validated against the English dictionary. Real-frontend tests exercise native theme and locale events on disposable entities, system theme changes, a custom theme, RTL direction, narrow French form labels and native element identity.
+
+
+### Optional card title
+
+The card title defaults to the live HA entity display name; an explicit `name` is card-local and used only when `show_name` is true. Clearing the editor’s native text field restores automatic naming. Hiding the name preserves the override. Entity names are resolved through the same shared helper for both display and editor placeholder. The header uses HA’s supported slotted `h1.card-header` styling, retaining native theme typography, color and inline/top padding. Its bottom padding is zero because the native Information content already has a top padding; no internal native element is restyled. Long unbroken titles wrap rather than overflow; natural height is measured by the existing layout observer.
+
+
+## Initial beta validation
+
+The beta suite includes 15 unit tests, 15 mocked Chromium tests and two real-HA end-to-end scenarios, using three simulated covers (shutter with position, tilt and Stop; gate with position but no Stop; garage without position or Stop). Real-frontend tests exercise native keyboard position and tilt, Stop and binary Open/Close service commands, live state identity, isolation between cards, the original More Info dialog, visibility and native spacing, actual edit and Layout dialogs, intrinsic sizing, inert edit previews, system/custom theme and locale changes. The workflow also checks the built bundle is reproducible and validates HACS packaging.
+
+To regenerate the README screenshots in the disposable lab, run `CAPTURE_README=1 npm run test:ha` from the repository root with a fresh test configuration. The images use simulated devices and contain no real-home details.
+
+Publication is explicitly gated on all CI jobs passing for the exact main-branch commit. A maintainer can request a beta release using the workflow dispatch option or an explicitly marked main commit. The workflow rejects non-beta version strings and existing version tags.
+
+A beta is not a declaration of full native parity. Physical touch devices, older/newer HA releases, non-Chromium browsers, non-admin users, and the full device-class and favorite-position matrix remain stable-release validation tasks.

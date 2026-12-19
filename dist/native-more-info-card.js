@@ -1,0 +1,916 @@
+// src/card-layout.ts
+var CARD_SIZE_UNIT = 50;
+var UNMEASURED_CARD_SIZE = 6;
+var PICKER_MAX_ROWS = 8;
+function pickerCardSize(rows) {
+  return ((rows - 0.5) * 64 - 8) / CARD_SIZE_UNIT;
+}
+function cardSize(height) {
+  return height && height > 0 ? Math.max(1, Math.ceil(height / CARD_SIZE_UNIT)) : UNMEASURED_CARD_SIZE;
+}
+function contentRows(height, rowHeight = 56, rowGap = 8) {
+  return Math.max(1, Math.ceil((height + rowGap) / (rowHeight + rowGap)));
+}
+function gridOptions(minRows) {
+  return { columns: 12, min_columns: 6, rows: "auto", ...minRows === void 0 ? {} : { min_rows: minRows } };
+}
+function pixels(value, fallback) {
+  const match = value.trim().match(/^(\d+(?:\.\d+)?)px$/);
+  return match ? Number(match[1]) : fallback;
+}
+function measuredRows(element, height) {
+  const style = getComputedStyle(element);
+  return contentRows(height, pixels(style.getPropertyValue("--row-height"), 56) || 56, pixels(style.getPropertyValue("--row-gap"), 8));
+}
+function fixedGridRows(config) {
+  const rows = config.grid_options?.rows ?? config.layout_options?.grid_rows;
+  return typeof rows === "number" && Number.isFinite(rows) && rows > 0;
+}
+
+// src/layout-preview-bridge.ts
+var measurements = /* @__PURE__ */ new WeakMap();
+var probes = /* @__PURE__ */ new Set();
+var reports = /* @__PURE__ */ new WeakMap();
+var MAX_PROBES = 64;
+function parentConfig(card) {
+  const parent = card.parentElement;
+  const config = parent?.localName === "hui-card" ? parent.config : void 0;
+  return config && typeof config === "object" ? config : void 0;
+}
+function isProbe(card) {
+  return card.preview === true && !card.isConnected && !card.layout && card.parentElement?.localName === "hui-card" && !card.parentElement.isConnected;
+}
+function isDialogPreview(card) {
+  if (!card.isConnected || card.preview !== true || card.layout !== "grid") return false;
+  let element = card;
+  while (element) {
+    if (element.localName === "hui-dialog-edit-card") return true;
+    element = element.parentElement || (element.getRootNode().host ?? null);
+  }
+  return false;
+}
+function currentRows(key) {
+  const measurement = measurements.get(key);
+  const source = measurement?.source.deref();
+  if (!source || !isDialogPreview(source) || parentConfig(source) !== key) return void 0;
+  return measurement?.rows;
+}
+function track(card) {
+  let found = false;
+  for (const ref of probes) {
+    const probe = ref.deref();
+    if (!probe || !isProbe(probe)) probes.delete(ref);
+    else if (probe === card) found = true;
+  }
+  if (!found) {
+    if (probes.size >= MAX_PROBES) probes.delete(probes.values().next().value);
+    probes.add(new WeakRef(card));
+  }
+}
+function notify(key) {
+  const rows = currentRows(key);
+  for (const ref of probes) {
+    const probe = ref.deref();
+    if (!probe || !isProbe(probe)) {
+      probes.delete(ref);
+      continue;
+    }
+    if (parentConfig(probe) !== key) continue;
+    const previous = reports.get(probe);
+    if (previous?.key === key && previous.rows === rows) continue;
+    reports.set(probe, { key, rows });
+    probe.dispatchEvent(new CustomEvent("card-updated", { bubbles: true, composed: true }));
+  }
+}
+function readPreviewRows(card) {
+  if (typeof WeakRef === "undefined" || !isProbe(card)) return void 0;
+  const key = parentConfig(card);
+  if (!key) return void 0;
+  track(card);
+  const rows = currentRows(key);
+  reports.set(card, { key, rows });
+  return rows;
+}
+function publishPreviewRows(card, input, rows) {
+  if (typeof WeakRef === "undefined" || !input || !isDialogPreview(card) || parentConfig(card) !== input) return;
+  const current = measurements.get(input);
+  if (current?.source.deref() === card && current.rows === rows) return;
+  measurements.set(input, { source: new WeakRef(card), rows });
+  queueMicrotask(() => notify(input));
+  requestAnimationFrame(() => notify(input));
+}
+function releasePreviewRows(card, input) {
+  if (!input || measurements.get(input)?.source.deref() !== card) return;
+  measurements.delete(input);
+  queueMicrotask(() => notify(input));
+}
+function previewGridOptions(rows) {
+  return { ...gridOptions(Math.min(rows, PICKER_MAX_ROWS)), ...rows >= PICKER_MAX_ROWS ? { max_rows: PICKER_MAX_ROWS } : {} };
+}
+function previewCardSize(rows) {
+  return pickerCardSize(Math.min(rows, PICKER_MAX_ROWS));
+}
+
+// src/visibility.ts
+var VISIBILITY_OPTIONS = [
+  "show_name",
+  "show_state",
+  "show_control",
+  "show_buttons",
+  "show_favorites",
+  "show_secondary_controls",
+  "show_history",
+  "show_logbook"
+];
+function optionEnabled(config, option) {
+  return config[option] ?? option !== "show_name";
+}
+
+// src/cover-visibility.ts
+var COVER = { open: 1, close: 2, position: 4, stop: 8, openTilt: 16, closeTilt: 32, stopTilt: 64, tilt: 128 };
+var coverFeatures = (entity) => {
+  const value = entity?.attributes.supported_features;
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : void 0;
+};
+var has = (features, mask) => Boolean(features & mask);
+var buttonMask = COVER.open | COVER.close | COVER.stop | COVER.openTilt | COVER.closeTilt | COVER.stopTilt;
+var stopMask = COVER.stop | COVER.stopTilt;
+var positionMask = COVER.open | COVER.close | COVER.position | COVER.stop;
+var tiltMask = COVER.openTilt | COVER.closeTilt | COVER.stopTilt | COVER.tilt;
+function discoverCoverOptions(entity, registry) {
+  const result = ["show_name"];
+  result.push("show_state", "show_control");
+  const f = coverFeatures(entity);
+  if (f === void 0) return result;
+  if (has(f, buttonMask)) result.push("show_buttons");
+  if (has(f, COVER.position | COVER.tilt) && registry !== null) result.push("show_favorites");
+  return result;
+}
+function coverHasStop(entity) {
+  const f = coverFeatures(entity);
+  return f === void 0 || has(f, stopMask);
+}
+function coverHasBothModes(entity) {
+  const f = coverFeatures(entity);
+  return f !== void 0 && has(f, positionMask) && has(f, tiltMask);
+}
+function effectiveVisibility(config, entity) {
+  const showButtons = optionEnabled(config, "show_buttons") || coverFeatures(entity) === void 0;
+  return {
+    state: optionEnabled(config, "show_state"),
+    control: optionEnabled(config, "show_control"),
+    buttons: showButtons,
+    favorites: optionEnabled(config, "show_favorites")
+  };
+}
+var COVER_ROLES = {
+  state: "ha-more-info-state-header",
+  main: ".main-control",
+  control: "ha-state-control-cover",
+  buttons: "ha-more-info-cover-buttons",
+  favorites: "ha-more-info-cover-favorite-positions"
+};
+function child(root, selector) {
+  return Array.from(root.children).find((el) => el.matches(selector));
+}
+function coverParts(root) {
+  const controls = child(root, ".controls");
+  const main = controls && child(controls, COVER_ROLES.main);
+  return {
+    state: child(root, COVER_ROLES.state),
+    main,
+    controls,
+    control: main && child(main, COVER_ROLES.control),
+    buttons: controls && child(controls, COVER_ROLES.buttons),
+    favorites: controls && child(controls, COVER_ROLES.favorites)
+  };
+}
+var coverProfile = {
+  options: discoverCoverOptions,
+  notice: (entity, config) => !optionEnabled(config, "show_buttons") && coverFeatures(entity) !== void 0 && coverHasStop(entity) ? "stop_hidden" : void 0,
+  inspect(view, config, entity) {
+    const root = view.shadowRoot;
+    if (!root) return { roots: [], hide: /* @__PURE__ */ new Set() };
+    const content = child(child(child(root, ".container") ?? root, ".content") ?? root, "more-info-content");
+    const contentRoot = content?.shadowRoot;
+    const cover = contentRoot && child(contentRoot, "more-info-cover");
+    const coverRoot = cover?.shadowRoot;
+    const roots = [root, contentRoot, coverRoot];
+    if (!coverRoot) return { roots, hide: /* @__PURE__ */ new Set() };
+    const parts = coverParts(coverRoot);
+    if (!parts.state || !parts.control || !parts.main || !parts.buttons || !parts.controls) {
+      return { roots, hide: /* @__PURE__ */ new Set() };
+    }
+    const v = effectiveVisibility(config, entity);
+    const hide = /* @__PURE__ */ new Set();
+    if (!v.state && entity.state !== "unavailable" && entity.state !== "unknown") hide.add(parts.state);
+    if (!v.control) {
+      const retainMode = coverHasBothModes(entity) && (v.buttons || v.favorites && !!parts.favorites);
+      hide.add(retainMode ? parts.control : parts.main);
+    }
+    if (!v.buttons) hide.add(parts.buttons);
+    if (!v.favorites && parts.favorites) hide.add(parts.favorites);
+    return { roots, hide, constrain: /* @__PURE__ */ new Set([parts.main]), trimStacks: /* @__PURE__ */ new Set([parts.controls]) };
+  }
+};
+
+// src/visibility-registry.ts
+var profiles = /* @__PURE__ */ new Map([["cover", coverProfile]]);
+function visibilityProfile(entity) {
+  if (!entity || entity.attributes.custom_ui_more_info) return void 0;
+  return profiles.get(entity.entity_id.split(".")[0]);
+}
+function discoverOptions(entity, registry) {
+  return entity ? visibilityProfile(entity)?.options(entity, registry) ?? ["show_name"] : ["show_name"];
+}
+
+// src/native-visibility.ts
+var NativeVisibility = class {
+  constructor(view) {
+    this.view = view;
+    this.observer = new MutationObserver(() => this.schedule());
+  }
+  config;
+  entity;
+  observer;
+  watched = /* @__PURE__ */ new Set();
+  hidden = /* @__PURE__ */ new Map();
+  constrained = /* @__PURE__ */ new Map();
+  trimmed = /* @__PURE__ */ new Map();
+  active = true;
+  queued = false;
+  update(config, entity) {
+    this.config = config;
+    this.entity = entity;
+    this.schedule();
+  }
+  disconnect() {
+    this.active = false;
+    this.observer.disconnect();
+    this.watched.clear();
+    this.restoreAll();
+  }
+  reconcile(applied, next, property, value) {
+    for (const [el, old] of applied) if (!next.has(el)) {
+      if (old.value) el.style.setProperty(property, old.value, old.priority);
+      else el.style.removeProperty(property);
+      applied.delete(el);
+    }
+    for (const el of next) if (!applied.has(el)) {
+      applied.set(el, { value: el.style.getPropertyValue(property), priority: el.style.getPropertyPriority(property) });
+      el.style.setProperty(property, value, "important");
+    }
+  }
+  restoreAll() {
+    this.reconcile(this.hidden, /* @__PURE__ */ new Set(), "display", "none");
+    this.reconcile(this.constrained, /* @__PURE__ */ new Set(), "max-width", "100%");
+    this.reconcile(this.trimmed, /* @__PURE__ */ new Set(), "margin-bottom", "0");
+  }
+  schedule() {
+    if (!this.active || this.queued) return;
+    this.queued = true;
+    queueMicrotask(() => {
+      this.queued = false;
+      if (this.active) this.apply();
+    });
+  }
+  watch(roots) {
+    const next = new Set(roots.filter((root) => !!root));
+    if (next.size === this.watched.size && [...next].every((root) => this.watched.has(root))) return;
+    this.observer.disconnect();
+    this.watched = next;
+    for (const root of next) this.observer.observe(root, { childList: true, subtree: true });
+  }
+  apply() {
+    if (!this.config || !this.entity) return;
+    const entity = this.entity;
+    const config = this.config;
+    const profile = visibilityProfile(entity);
+    if (!profile) {
+      this.watch([]);
+      this.restoreAll();
+      return;
+    }
+    const { roots, hide, constrain, trimStacks } = profile.inspect(this.view, config, entity);
+    this.watch(roots);
+    this.reconcile(this.hidden, hide, "display", "none");
+    this.reconcile(this.constrained, constrain ?? /* @__PURE__ */ new Set(), "max-width", "100%");
+    const trim = /* @__PURE__ */ new Set();
+    for (const stack of trimStacks ?? []) {
+      const children = Array.from(stack.children);
+      let lastVisible = children.length - 1;
+      while (lastVisible >= 0 && hide.has(children[lastVisible])) lastVisible--;
+      if (lastVisible >= 0 && lastVisible < children.length - 1) trim.add(children[lastVisible]);
+    }
+    this.reconcile(this.trimmed, trim, "margin-bottom", "0");
+  }
+};
+
+// src/card-name.ts
+function entityName(hass, id) {
+  const entity = hass.states[id];
+  return entity ? hass.formatEntityName?.(entity) || (typeof entity.attributes.friendly_name === "string" && entity.attributes.friendly_name || id) : id;
+}
+function cardName(config, hass) {
+  return config.show_name === true ? config.name?.trim() || entityName(hass, config.entity) : "";
+}
+
+// src/async.ts
+async function bounded(promise, ms) {
+  let timer;
+  try {
+    return await Promise.race([
+      Promise.resolve(promise),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Native component loading timed out")), ms);
+      })
+    ]);
+  } finally {
+    if (timer !== void 0) clearTimeout(timer);
+  }
+}
+
+// src/entity-registry.ts
+var pending = /* @__PURE__ */ new WeakMap();
+function registryEntry(hass, entityId) {
+  if (!hass.callWS) return Promise.resolve(void 0);
+  const scope = hass.connection ?? hass;
+  let requests = pending.get(scope);
+  if (!requests) pending.set(scope, requests = /* @__PURE__ */ new Map());
+  const existing = requests.get(entityId);
+  if (existing) return existing;
+  const call = Promise.resolve().then(() => hass.callWS({
+    type: "config/entity_registry/get",
+    entity_id: entityId
+  }));
+  const request = bounded(call, 5e3).catch(
+    (error) => typeof error === "object" && error !== null && "code" in error && error.code === "not_found" ? null : void 0
+  ).finally(() => requests.delete(entityId));
+  requests.set(entityId, request);
+  return request;
+}
+
+// src/translations/en.ts
+var en_default = {
+  entity: "Entity",
+  name: "Name",
+  show_name: "Show name",
+  show_state: "Show state",
+  show_control: "Show graphical control",
+  show_buttons: "Show action buttons",
+  show_favorites: "Show favorite positions",
+  show_secondary_controls: "Show additional controls",
+  show_history: "Show history",
+  show_logbook: "Show activity",
+  stop_hidden: "Hiding action buttons removes the Stop button from this card. Stop remains available in More Info.",
+  loading: "Loading native controls\u2026",
+  missing: "Entity not available.",
+  offline: "Home Assistant is disconnected.",
+  incompatible: "Native controls could not be loaded. Open More Info or retry.",
+  retry: "Retry",
+  open: "Show more information",
+  preview: "Native cover controls are available on the dashboard."
+};
+
+// src/translations/de.ts
+var de_default = {
+  entity: "Entit\xE4t",
+  name: "Name",
+  show_name: "Name anzeigen",
+  show_state: "Zustand anzeigen",
+  show_control: "Grafische Steuerung anzeigen",
+  show_buttons: "Aktionsschaltfl\xE4chen anzeigen",
+  show_favorites: "Bevorzugte Positionen anzeigen",
+  show_secondary_controls: "Weitere Steuerungen anzeigen",
+  show_history: "Verlauf anzeigen",
+  show_logbook: "Aktivit\xE4t anzeigen",
+  stop_hidden: "Beim Ausblenden der Aktionsschaltfl\xE4chen entf\xE4llt die Stopp-Schaltfl\xE4che auf dieser Karte. In Detailansicht bleibt Stopp verf\xFCgbar.",
+  loading: "Native Steuerung wird geladen\u2026",
+  missing: "Entit\xE4t nicht verf\xFCgbar.",
+  offline: "Verbindung zu Home Assistant unterbrochen.",
+  incompatible: "Native Steuerung konnte nicht geladen werden. \xD6ffne Detailansicht oder versuche es erneut.",
+  retry: "Erneut versuchen",
+  open: "Weitere Informationen anzeigen",
+  preview: "Die native Rollladensteuerung ist auf dem Dashboard verf\xFCgbar."
+};
+
+// src/translations/fr.ts
+var fr_default = {
+  entity: "Entit\xE9",
+  name: "Nom",
+  show_name: "Afficher le nom",
+  show_state: "Afficher l\u2019\xE9tat",
+  show_control: "Afficher la commande graphique",
+  show_buttons: "Afficher les boutons d\u2019action",
+  show_favorites: "Afficher les positions favorites",
+  show_secondary_controls: "Afficher les commandes suppl\xE9mentaires",
+  show_history: "Afficher l\u2019historique",
+  show_logbook: "Afficher l\u2019activit\xE9",
+  stop_hidden: "Masquer les boutons d\u2019action supprime le bouton Arr\xEAter de cette carte. Il reste disponible dans la fen\xEAtre Plus d\u2019informations.",
+  loading: "Chargement des commandes natives\u2026",
+  missing: "Entit\xE9 indisponible.",
+  offline: "Home Assistant est d\xE9connect\xE9.",
+  incompatible: "Impossible de charger les commandes natives. Ouvrez la fen\xEAtre Plus d\u2019informations ou r\xE9essayez.",
+  retry: "R\xE9essayer",
+  open: "Afficher plus d\u2019informations",
+  preview: "Les commandes natives de l\u2019ouvrant sont disponibles sur le tableau de bord."
+};
+
+// src/localize.ts
+var translations = { en: en_default, de: de_default, fr: fr_default };
+var nativeKeys = {
+  entity: "ui.panel.lovelace.editor.card.generic.entity",
+  name: "ui.panel.lovelace.editor.card.generic.name",
+  show_name: "ui.panel.lovelace.editor.card.generic.show_name",
+  show_state: "ui.panel.lovelace.editor.card.generic.show_state",
+  open: "ui.panel.lovelace.cards.show_more_info",
+  retry: "ui.common.retry"
+};
+function languageOf(hass) {
+  return (hass?.locale?.language || hass?.language || "en").trim().toLowerCase().replace(/_/g, "-") || "en";
+}
+function dictionaryMessage(dictionary, key) {
+  return dictionary?.[key]?.trim() || en_default[key];
+}
+function localize(hass, key) {
+  const language = languageOf(hass).split("-")[0];
+  const dictionary = Object.hasOwn(translations, language) ? translations[language] : void 0;
+  const fallback = dictionaryMessage(dictionary, key);
+  const nativeKey = nativeKeys[key];
+  if (nativeKey && hass?.localize) {
+    const native = hass.localize(nativeKey);
+    if (typeof native === "string" && native.trim() && native !== nativeKey && !(language !== "en" && dictionary && native === en_default[key] && fallback !== en_default[key])) return native;
+  }
+  return fallback;
+}
+
+// src/native-card-editor.ts
+var optionLabels = {
+  show_name: "show_name",
+  show_state: "show_state",
+  show_control: "show_control",
+  show_buttons: "show_buttons",
+  show_favorites: "show_favorites",
+  show_secondary_controls: "show_secondary_controls",
+  show_history: "show_history",
+  show_logbook: "show_logbook"
+};
+var NativeCardEditor = class extends HTMLElement {
+  config;
+  currentHass;
+  form;
+  note;
+  available = [];
+  schemaKey = "";
+  dataKey = "";
+  registry;
+  lookupKey;
+  connection;
+  lookupReady = false;
+  epoch = 0;
+  set hass(value) {
+    this.currentHass = value;
+    this.sync();
+  }
+  setConfig(config) {
+    this.config = { ...config };
+    this.sync();
+  }
+  connectedCallback() {
+    this.sync();
+  }
+  disconnectedCallback() {
+    this.epoch++;
+    this.lookupKey = void 0;
+  }
+  sync() {
+    if (!this.isConnected || !this.config || !this.currentHass) return;
+    const hass = this.currentHass, config = this.config;
+    if (!this.form) {
+      this.form = this.ownerDocument.createElement("ha-form");
+      this.form.addEventListener("value-changed", this.changed);
+      this.note = this.ownerDocument.createElement("ha-alert");
+      this.note.setAttribute("alert-type", "warning");
+      this.note.style.marginTop = "var(--ha-space-3)";
+      this.append(this.form, this.note);
+    }
+    const ready = !!hass.states[config.entity] && hass.connected !== false && hass.connection?.connected !== false;
+    if (this.lookupKey !== config.entity || this.connection !== hass.connection || this.lookupReady !== ready) {
+      this.lookupReady = ready;
+      this.lookupKey = config.entity;
+      this.connection = hass.connection;
+      this.registry = void 0;
+      const epoch = ++this.epoch;
+      if (ready)
+        void registryEntry(hass, config.entity).then((value) => {
+          if (epoch === this.epoch && this.isConnected) {
+            this.registry = value;
+            this.sync();
+          }
+        });
+    }
+    const entity = hass.states[config.entity];
+    this.available = discoverOptions(entity, this.registry);
+    const showName = optionEnabled(config, "show_name");
+    const names = ["entity", ...this.available.flatMap((key) => key === "show_name" && showName ? [key, "name"] : [key])];
+    const labels = Object.fromEntries(names.map((name) => [name, localize(hass, name === "entity" ? "entity" : name === "name" ? "name" : optionLabels[name])]));
+    const placeholder = showName ? entityName(hass, config.entity) : void 0;
+    const schemaKey = JSON.stringify([languageOf(hass), names, labels, placeholder]);
+    this.form.hass = hass;
+    if (this.schemaKey !== schemaKey) {
+      this.schemaKey = schemaKey;
+      this.form.computeLabel = (field) => labels[field.name];
+      this.form.schema = names.map((name) => name === "entity" ? { name, selector: { entity: { filter: [{ domain: "cover" }] } } } : name === "name" ? { name, default: placeholder, selector: { text: {} } } : { name, selector: { boolean: {} } });
+    }
+    const data = { entity: config.entity, ...Object.fromEntries(this.available.map((key) => [key, optionEnabled(config, key)])), ...showName ? { name: config.name ?? "" } : {} };
+    const dataKey = JSON.stringify(data);
+    if (dataKey !== this.dataKey) {
+      this.dataKey = dataKey;
+      this.form.data = data;
+    }
+    const notice = entity && visibilityProfile(entity)?.notice?.(entity, config);
+    this.note.hidden = !notice;
+    this.note.style.display = notice ? "" : "none";
+    this.note.textContent = notice ? localize(hass, notice) : "";
+  }
+  changed = (event) => {
+    event.stopPropagation();
+    const value = event.detail?.value;
+    if (!value || !this.config || typeof value.entity !== "string" || !/^cover\.[a-z0-9_]+$/.test(value.entity)) return;
+    const updated = { ...this.config, entity: value.entity };
+    if (value.entity === this.config.entity) {
+      if (optionEnabled(this.config, "show_name")) {
+        if (typeof value.name === "string" && value.name.trim()) updated.name = value.name;
+        else if (value.name == null || typeof value.name === "string") delete updated.name;
+      }
+      for (const key of this.available) if (typeof value[key] === "boolean" && value[key] !== optionEnabled(this.config, key)) {
+        const defaultValue = key !== "show_name";
+        if (value[key] === defaultValue) delete updated[key];
+        else updated[key] = value[key];
+      }
+    }
+    if (JSON.stringify(updated) === JSON.stringify(this.config)) return;
+    this.config = updated;
+    this.sync();
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: updated }, bubbles: true, composed: true }));
+  };
+};
+if (!customElements.get("native-more-info-card-editor")) customElements.define("native-more-info-card-editor", NativeCardEditor);
+
+// src/config.ts
+function validateConfig(input) {
+  if (!input || typeof input !== "object") throw new Error("Specify a cover entity.");
+  const config = input;
+  if (typeof config.entity !== "string" || !/^cover\.[a-z0-9_]+$/.test(config.entity)) {
+    throw new Error("This feasibility build supports cover entities only.");
+  }
+  for (const option of VISIBILITY_OPTIONS) {
+    if (config[option] !== void 0 && typeof config[option] !== "boolean") throw new Error(`${option} must be a boolean.`);
+  }
+  if (config.name !== void 0 && typeof config.name !== "string") throw new Error("name must be a string.");
+  return { ...config };
+}
+
+// src/native-info-loader.ts
+var INFO_TAG = "ha-more-info-info";
+var COVER_TAG = "more-info-cover";
+var NativeInfoLoader = class {
+  pending;
+  registry;
+  helpers;
+  timeout;
+  constructor(registry, helpers, timeout = 8e3) {
+    this.registry = registry;
+    this.helpers = helpers;
+    this.timeout = timeout;
+  }
+  load() {
+    if (this.registry.get(INFO_TAG) && this.registry.get(COVER_TAG)) return Promise.resolve();
+    if (this.pending) return this.pending;
+    const run = async () => {
+      const infoReady = this.registry.whenDefined(INFO_TAG);
+      const coverReady = this.registry.get(COVER_TAG) ? Promise.resolve() : (async () => {
+        const helpers = await this.helpers();
+        await helpers?.importMoreInfoControl?.("cover");
+        await this.registry.whenDefined(COVER_TAG);
+      })();
+      await bounded(Promise.all([infoReady, coverReady]), this.timeout);
+    };
+    this.pending = run().finally(() => {
+      this.pending = void 0;
+    });
+    return this.pending;
+  }
+};
+
+// src/native-info-adapter.ts
+function createNativeInfo(document2, entityId, hass) {
+  const view = document2.createElement(INFO_TAG);
+  view.entityId = entityId;
+  view.hass = hass;
+  view.editMode = false;
+  return view;
+}
+function updateNativeInfo(view, hass) {
+  if (view.hass !== hass) view.hass = hass;
+}
+
+// src/native-more-info-card.ts
+var TAG = "native-more-info-card";
+var loader = new NativeInfoLoader(
+  customElements,
+  () => window.loadCardHelpers?.() ?? Promise.resolve(void 0)
+);
+var NativeMoreInfoCard = class extends HTMLElement {
+  config;
+  inputConfig;
+  currentHass;
+  shell;
+  heading;
+  status;
+  body;
+  native;
+  visibility;
+  resizeObserver;
+  measurementFrame;
+  minRows;
+  layout;
+  static getConfigElement() {
+    return document.createElement("native-more-info-card-editor");
+  }
+  static getStubConfig(hass) {
+    const entity = Object.keys(hass?.states ?? {}).find((id) => id.startsWith("cover."));
+    return { entity: entity ?? "cover.example" };
+  }
+  generation = 0;
+  registryGeneration = 0;
+  loading = false;
+  failed = false;
+  isPreview = false;
+  connection;
+  wasOffline = false;
+  statusKey;
+  statusTextKey;
+  setConfig(input) {
+    const config = validateConfig(input);
+    if (this.config?.entity !== config.entity) {
+      this.reset();
+      this.minRows = void 0;
+    }
+    if (this.inputConfig !== input) {
+      releasePreviewRows(this, this.inputConfig);
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = void 0;
+    }
+    this.inputConfig = input;
+    this.config = config;
+    this.render();
+  }
+  set hass(hass) {
+    const themeChanged = this.currentHass?.themes !== hass.themes || this.currentHass?.selectedTheme !== hass.selectedTheme;
+    this.currentHass = hass;
+    this.render();
+    if (themeChanged && this.isConnected && this.native && this.measurementFrame === void 0) {
+      this.measurementFrame = requestAnimationFrame(() => {
+        this.measurementFrame = void 0;
+        this.measureSize();
+      });
+    }
+  }
+  get hass() {
+    return this.currentHass;
+  }
+  set preview(value) {
+    const next = Boolean(value);
+    if (this.isPreview === next) return;
+    this.isPreview = next;
+    this.reset();
+    this.render();
+  }
+  get preview() {
+    return this.isPreview;
+  }
+  connectedCallback() {
+    this.render();
+  }
+  disconnectedCallback() {
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = void 0;
+    if (this.measurementFrame !== void 0) cancelAnimationFrame(this.measurementFrame);
+    this.measurementFrame = void 0;
+    this.reset();
+  }
+  getGridOptions() {
+    const rows = readPreviewRows(this);
+    return rows === void 0 ? gridOptions(this.minRows) : previewGridOptions(rows);
+  }
+  getCardSize() {
+    const rows = readPreviewRows(this);
+    return rows === void 0 ? cardSize(this.native ? this.shell?.offsetHeight : void 0) : previewCardSize(rows);
+  }
+  observeSize() {
+    if (this.resizeObserver || !this.shell) return;
+    this.resizeObserver = new ResizeObserver(() => this.measureSize());
+    this.resizeObserver.observe(this.shell);
+  }
+  measureSize() {
+    if (!this.native || !this.isConnected || !this.shell || !this.status?.hidden) return;
+    const height = this.shell.getBoundingClientRect().height;
+    if (height <= 0) return;
+    const rows = measuredRows(this, height);
+    publishPreviewRows(this, this.inputConfig, rows);
+    if (rows === this.minRows) return;
+    this.minRows = rows;
+    if (this.layout === "grid" && this.config && fixedGridRows(this.config)) {
+      this.dispatchEvent(new CustomEvent("card-updated", { bubbles: true, composed: true }));
+    }
+  }
+  reset() {
+    releasePreviewRows(this, this.inputConfig);
+    this.generation++;
+    this.registryGeneration++;
+    this.loading = false;
+    this.failed = false;
+    this.wasOffline = false;
+    this.connection = void 0;
+    this.visibility?.disconnect();
+    this.visibility = void 0;
+    this.native?.remove();
+    this.native = void 0;
+    if (this.body) this.body.inert = false;
+    this.clearStatus();
+  }
+  ensureShell() {
+    if (this.shell) return;
+    this.style.display = "block";
+    this.shell = this.ownerDocument.createElement("ha-card");
+    this.heading = this.ownerDocument.createElement("h1");
+    this.heading.className = "card-header";
+    this.heading.style.paddingBlockEnd = "0";
+    this.heading.style.overflowWrap = "anywhere";
+    this.status = this.ownerDocument.createElement("div");
+    this.status.className = "card-content";
+    this.status.hidden = true;
+    this.body = this.ownerDocument.createElement("div");
+    this.shell.append(this.status, this.body);
+    for (const event of ["cover-command", "cover-drag-changed", "toggle-edit-mode", "click", "pointerdown", "keydown"]) {
+      this.body.addEventListener(event, (e) => {
+        if (this.isPreview) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        }
+      }, true);
+    }
+    this.append(this.shell);
+  }
+  clearStatus() {
+    this.statusKey = void 0;
+    if (this.status) {
+      this.status.hidden = true;
+      this.status.replaceChildren();
+    }
+  }
+  showStatus(key) {
+    const status = this.status;
+    const message = localize(this.currentHass, key);
+    const retryLabel = key === "incompatible" ? localize(this.currentHass, "retry") : "";
+    const openLabel = key === "incompatible" ? localize(this.currentHass, "open") : "";
+    const textKey = JSON.stringify([message, retryLabel, openLabel]);
+    if (this.statusKey === key && this.statusTextKey === textKey) return;
+    this.statusKey = key;
+    this.statusTextKey = textKey;
+    status.hidden = false;
+    status.replaceChildren();
+    const alert = this.ownerDocument.createElement("ha-alert");
+    alert.setAttribute("alert-type", key === "loading" || key === "preview" ? "info" : "warning");
+    alert.textContent = message;
+    status.append(alert);
+    if (key === "incompatible") {
+      const retry = this.ownerDocument.createElement("ha-button");
+      retry.textContent = retryLabel;
+      retry.addEventListener("click", () => {
+        this.failed = false;
+        this.render();
+      });
+      const more = this.ownerDocument.createElement("ha-button");
+      more.textContent = openLabel;
+      more.addEventListener("click", () => {
+        if (!this.isConnected || this.isPreview || !this.config || this.offline()) return;
+        this.dispatchEvent(new CustomEvent("hass-more-info", {
+          detail: { entityId: this.config.entity },
+          bubbles: true,
+          composed: true
+        }));
+      });
+      status.append(retry, more);
+    }
+  }
+  offline() {
+    return this.currentHass?.connected === false || this.currentHass?.connection?.connected === false;
+  }
+  render() {
+    if (!this.isConnected || !this.config || !this.currentHass) return;
+    this.ensureShell();
+    this.observeSize();
+    const hass = this.currentHass;
+    const id = this.config.entity;
+    const entity = hass.states?.[id];
+    const title = cardName(this.config, hass);
+    const heading = this.heading;
+    if (title) {
+      if (heading.textContent !== title) heading.textContent = title;
+      if (!heading.parentElement) this.shell.prepend(heading);
+    } else heading.remove();
+    if (this.offline()) {
+      if (!this.wasOffline) {
+        this.registryGeneration++;
+        this.wasOffline = true;
+        releasePreviewRows(this, this.inputConfig);
+      }
+      this.body.inert = true;
+      this.showStatus("offline");
+      return;
+    }
+    const reconnected = this.wasOffline;
+    this.wasOffline = false;
+    if (reconnected) {
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = void 0;
+      this.observeSize();
+    }
+    this.body.inert = false;
+    if (!entity) {
+      if (this.native || this.loading || this.failed) this.reset();
+      this.showStatus("missing");
+      return;
+    }
+    if (this.native) {
+      updateNativeInfo(this.native, hass);
+      this.visibility?.update(this.config, entity);
+      if (reconnected || this.connection !== hass.connection) this.fetchEntry(this.native, id);
+      this.clearStatus();
+      return;
+    }
+    if (this.loading) {
+      this.showStatus("loading");
+      return;
+    }
+    if (this.failed) {
+      this.showStatus("incompatible");
+      return;
+    }
+    this.loading = true;
+    this.showStatus("loading");
+    const generation = this.generation;
+    void loader.load().then(() => {
+      if (generation !== this.generation || !this.isConnected) return;
+      this.loading = false;
+      if (this.offline() || !this.currentHass?.states?.[id]) {
+        this.render();
+        return;
+      }
+      const native = createNativeInfo(this.ownerDocument, id, this.currentHass);
+      if (!("entityId" in Object.getPrototypeOf(native))) throw new Error("Native view not upgraded");
+      this.native = native;
+      native.inert = this.isPreview;
+      this.body.append(native);
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = void 0;
+      this.observeSize();
+      this.visibility = new NativeVisibility(native);
+      this.visibility.update(this.config, this.currentHass.states[id]);
+      this.clearStatus();
+      this.fetchEntry(native, id);
+    }).catch(() => {
+      if (generation !== this.generation || !this.isConnected) return;
+      this.loading = false;
+      this.failed = true;
+      this.visibility?.disconnect();
+      this.visibility = void 0;
+      this.native?.remove();
+      this.native = void 0;
+      this.render();
+    });
+  }
+  fetchEntry(native, id) {
+    const hass = this.currentHass;
+    this.connection = hass.connection;
+    const generation = ++this.registryGeneration;
+    void registryEntry(hass, id).then((entry) => {
+      if (generation === this.registryGeneration && this.native === native && this.isConnected && !this.offline()) {
+        native.entry = entry;
+        const state = this.currentHass?.states[id];
+        if (state && this.config) this.visibility?.update(this.config, state);
+      }
+    });
+  }
+};
+if (!customElements.get(TAG)) customElements.define(TAG, NativeMoreInfoCard);
+var catalog = window;
+catalog.customCards ??= [];
+if (!catalog.customCards.some((card) => card.type === TAG)) catalog.customCards.push({
+  type: TAG,
+  name: "Native More Info Card",
+  description: "Home Assistant\u2019s native cover controls, directly on your dashboard.",
+  preview: false
+});

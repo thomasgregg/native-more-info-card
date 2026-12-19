@@ -1,0 +1,19 @@
+{
+  "name": "native-more-info-card",
+  "version": "0.1.0-beta.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/native-more-info-card.ts --bundle --format=esm --target=es2022 --outfile=dist/native-more-info-card.js",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "test:browser": "playwright test tests/browser.spec.ts",
+    "test:ha": "playwright test tests/ha.spec.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2",
+    "@types/node": "24.10.1",
+    "esbuild": "0.25.12",
+    "typescript": "5.9.3"
+  }
+}
