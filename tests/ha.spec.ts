@@ -40,7 +40,7 @@ async function openDashboard(page: Page) {
   }
 }
 test('real HA: cold start, native controls, correct state and interaction',async ({page,request})=>{
-  test.setTimeout(60000);
+  test.setTimeout(90000);
   const errors: string[]=[];page.on('pageerror',err=>errors.push(err.message));
   // Capture structured rejections, which Chromium can report merely as 'Object'.
   await page.addInitScript(() => {
@@ -160,5 +160,39 @@ test('real HA: cold start, native controls, correct state and interaction',async
   await expect(page.locator("native-more-info-card ha-more-info-cover-buttons")).toBeHidden();
   await expect(page.locator("native-more-info-card ha-state-control-cover")).toBeVisible();
   expect(commands).toHaveLength(3);
+  // Actual Sections layout, including an old undersized fixed row and the
+  // same six-column card using auto height. Never operate a real entity.
+  await page.locator("native-more-info-card").evaluate(async(el:any)=>{
+    await el.hass.callWS({type:"lovelace/config/save",url_path:"editor-lab",config:{views:[{title:"Sections",type:"sections",sections:[{type:"grid",cards:[
+      {type:"custom:native-more-info-card",entity:"cover.lab_shutter",show_state:false,show_favorites:false,grid_options:{columns:6,rows:1}},
+      {type:"custom:native-more-info-card",entity:"cover.lab_shutter",show_state:false,show_favorites:false,grid_options:{columns:6,rows:"auto"}}
+    ]}]}]}});
+  });
+  await page.goto(origin+"/editor-lab/0");
+  const sectionCards=page.locator("native-more-info-card");
+  await expect(sectionCards).toHaveCount(2,{timeout:15000});
+  await expect(sectionCards.locator("ha-state-control-cover")).toHaveCount(2);
+  const checkContainment=()=>sectionCards.evaluateAll(cards=>cards.map(card=>{
+    const shell=card.querySelector("ha-card")!.getBoundingClientRect();
+    const host=card.getBoundingClientRect();
+    // The nearest HA grid item is the enclosing hui-card.
+    let element:Element|null=card;
+    while(element && element.localName!=="hui-card") {
+      element=element.parentElement || ((element.getRootNode() as ShadowRoot).host??null);
+    }
+    const grid=element?.getBoundingClientRect()??host;
+    return {fits:shell.bottom<=grid.bottom+2&&shell.top>=grid.top-2&&shell.width<=grid.width+2, height:Math.round(shell.height)};
+  }));
+  await expect.poll(async()=> (await checkContainment()).map(x=>x.fits)).toEqual([true,true]);
+  await page.goto(origin+"/editor-lab/0?edit=1");
+  await expect(sectionCards.locator("ha-state-control-cover")).toHaveCount(2,{timeout:15000});
+  // Preview should use the same native graphical controls but be inert.
+  await expect.poll(()=>sectionCards.locator("ha-more-info-info").evaluateAll(els=>els.every(el=>(el as HTMLElement).inert))).toBeTruthy();
+  await expect.poll(async()=> (await checkContainment()).map(x=>x.fits)).toEqual([true,true]);
+  const preview=sectionCards.first().locator("ha-more-info-info");
+  await preview.locator("ha-more-info-cover-buttons ha-control-button").first().evaluate((el:HTMLElement)=>el.click());
+  expect(commands).toHaveLength(3);
+  await page.getByRole("button",{name:"Done",exact:true}).click();
+  await expect.poll(()=>sectionCards.locator("ha-more-info-info").evaluateAll(els=>els.every(el=>!(el as HTMLElement).inert))).toBeTruthy();
   expect({errors,rejections,failedCommands}).toEqual({errors:[],rejections:[],failedCommands:[]});
 });

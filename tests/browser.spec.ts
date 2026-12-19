@@ -40,11 +40,19 @@ test('removed while loading never mounts; reattachment initializes once',async (
   await expect(page.locator('ha-more-info-info')).toHaveCount(1);
   expect(await page.evaluate(()=> (window as any).fixture.mounts)).toBe(1);
 });
-test('preview never mounts native controls or requests registry',async ({page})=>{
-  await page.evaluate(()=>{const w=window as any;w.defineNative();w.cardFor('cover.a',true);});
-  await expect(page.getByText('Native cover controls are available on the dashboard.')).toBeVisible();
-  await expect(page.locator('ha-more-info-info')).toHaveCount(0);
-  expect(await page.evaluate(()=> (window as any).fixture.registry)).toEqual([]);
+test('preview uses native content but blocks interaction, then returns to live mode',async ({page})=>{
+  await page.evaluate(()=>{const w=window as any;w.defineNative();w.card=w.cardFor('cover.a',true);});
+  const native=page.locator('ha-more-info-info');
+  await expect(native).toHaveCount(1);
+  await expect(native).toHaveJSProperty('inert',true);
+  // Programmatic event plus keyboard focus attempt: neither executes commands.
+  await native.locator('button').evaluate((el:HTMLElement)=>{el.click();el.focus();});
+  expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual([]);
+  expect(await page.evaluate(()=>document.activeElement?.tagName)).not.toBe('BUTTON');
+  await page.evaluate(()=> (window as any).card.preview=false);
+  await expect(native).toHaveJSProperty('inert',false);
+  await native.locator('button').click();
+  expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual(['cover.a']);
 });
 test('missing entity and disconnect recover and offline body is inert',async ({page})=>{
   await page.evaluate(()=>{const w=window as any;w.defineNative();w.card=w.cardFor();});

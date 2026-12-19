@@ -1,3 +1,4 @@
+import { estimatedHeight, gridOptions, usesFixedRows } from "./card-layout.ts";
 import { NativeVisibility } from "./native-visibility.ts";
 import "./native-card-editor.ts";
 import { validateConfig } from "./config.ts";
@@ -61,9 +62,13 @@ class NativeMoreInfoCard extends HTMLElement {
   public connectedCallback(): void { this.render(); }
   public disconnectedCallback(): void { this.reset(); }
 
-  public getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
+  public getGridOptions() { return gridOptions(this.config); }
   public getCardSize() {
-    return this.shell?.offsetHeight ? Math.max(1, Math.ceil(this.shell.offsetHeight / 50)) : 8;
+    // Do not measure temporary loading/error content or an unconnected preview.
+    const measured=this.native && this.shell?.offsetHeight
+      ? Math.max(this.shell.offsetHeight, this.body!.scrollHeight + this.shell.offsetHeight - this.body!.offsetHeight)
+      : 0;
+    return Math.max(1, Math.ceil((measured || estimatedHeight(this.config))/50));
   }
 
   private reset() {
@@ -91,6 +96,14 @@ class NativeMoreInfoCard extends HTMLElement {
     this.status.hidden = true;
     this.body = this.ownerDocument.createElement("div");
     this.shell.append(this.status, this.body);
+    // Inert prevents all pointer/keyboard interaction in the native preview.
+    // Capture command events as a second boundary before native ancestors
+    // receive them (including when synthetic events are dispatched).
+    for(const event of ["cover-command","cover-drag-changed","toggle-edit-mode","click","pointerdown","keydown"]) {
+      this.body.addEventListener(event,e=>{
+        if(this.isPreview){e.stopImmediatePropagation();e.preventDefault();}
+      },true);
+    }
     this.append(this.shell);
   }
 
@@ -137,6 +150,11 @@ class NativeMoreInfoCard extends HTMLElement {
   private render(): void {
     if (!this.isConnected || !this.config || !this.currentHass) return;
     this.ensureShell();
+    const fixed=usesFixedRows(this.config);
+    this.style.height=fixed?"100%":"";
+    Object.assign(this.shell!.style,{height:fixed?"100%":"",boxSizing:"border-box",display:fixed?"flex":"",flexDirection:fixed?"column":"",overflow:fixed?"hidden":""});
+    Object.assign(this.body!.style,{minHeight:fixed?"0":"",flex:fixed?"1 1 auto":"",overflow:fixed?"auto":""});
+    Object.assign(this.status!.style,{minHeight:fixed?"0":"",overflow:fixed?"auto":""});
     const hass = this.currentHass;
     const id = this.config.entity;
     const entity = hass.states?.[id];
@@ -146,10 +164,6 @@ class NativeMoreInfoCard extends HTMLElement {
       : "";
     if (this.shell!.header !== title) this.shell!.header = title;
 
-    if (this.isPreview) {
-      this.showStatus("preview");
-      return;
-    }
     if (this.offline()) {
       if (!this.wasOffline) {
         this.registryGeneration++;
@@ -181,13 +195,14 @@ class NativeMoreInfoCard extends HTMLElement {
     this.showStatus("loading");
     const generation = this.generation;
     void loader.load().then(() => {
-      if (generation !== this.generation || !this.isConnected || this.isPreview) return;
+      if (generation !== this.generation || !this.isConnected) return;
       this.loading = false;
       if (this.offline() || !this.currentHass?.states?.[id]) { this.render(); return; }
       const native = createNativeInfo(this.ownerDocument, id, this.currentHass);
       // Do not mount unknown/scoped-registry mismatches as empty elements.
       if (!("entityId" in Object.getPrototypeOf(native))) throw new Error("Native view not upgraded");
       this.native = native;
+      native.inert=this.isPreview;
       this.body!.append(native);
       this.visibility = new NativeVisibility(native);
       this.visibility.update(this.config!, this.currentHass.states[id]);

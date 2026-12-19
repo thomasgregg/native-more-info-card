@@ -13,6 +13,30 @@ function optionEnabled(config, option) {
   return config[option] ?? option !== "show_name";
 }
 
+// src/card-layout.ts
+function estimatedHeight(config, controlSize = 300) {
+  if (!config) return 480;
+  let height = 48;
+  const sections = [
+    optionEnabled(config, "show_state") ? 78 : 0,
+    optionEnabled(config, "show_control") ? controlSize : 0,
+    optionEnabled(config, "show_buttons") ? 64 : 0
+    // Favorites are conditional. Auto height accommodates extra favorites.
+  ].filter(Boolean);
+  height += sections.reduce((sum, value) => sum + value, 0) + Math.max(0, sections.length - 1) * 24;
+  if (optionEnabled(config, "show_name")) height += 48;
+  return height;
+}
+function gridOptions(config) {
+  return { columns: 12, min_columns: 6, rows: "auto", min_rows: Math.min(8, Math.max(1, Math.ceil((estimatedHeight(config, 170) + 8) / 64))) };
+}
+function usesFixedRows(config) {
+  const grid = config.grid_options;
+  const legacy = config.layout_options;
+  const rows = grid?.rows ?? legacy?.grid_rows;
+  return typeof rows === "number" && Number.isFinite(rows) && rows > 0;
+}
+
 // src/cover-visibility.ts
 var COVER = { open: 1, close: 2, position: 4, stop: 8, openTilt: 16, closeTilt: 32, stopTilt: 64, tilt: 128 };
 var coverFeatures = (entity) => {
@@ -486,10 +510,11 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.reset();
   }
   getGridOptions() {
-    return { columns: 12, min_columns: 6, rows: "auto" };
+    return gridOptions(this.config);
   }
   getCardSize() {
-    return this.shell?.offsetHeight ? Math.max(1, Math.ceil(this.shell.offsetHeight / 50)) : 8;
+    const measured = this.native && this.shell?.offsetHeight ? Math.max(this.shell.offsetHeight, this.body.scrollHeight + this.shell.offsetHeight - this.body.offsetHeight) : 0;
+    return Math.max(1, Math.ceil((measured || estimatedHeight(this.config)) / 50));
   }
   reset() {
     this.generation++;
@@ -514,6 +539,14 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.status.hidden = true;
     this.body = this.ownerDocument.createElement("div");
     this.shell.append(this.status, this.body);
+    for (const event of ["cover-command", "cover-drag-changed", "toggle-edit-mode", "click", "pointerdown", "keydown"]) {
+      this.body.addEventListener(event, (e) => {
+        if (this.isPreview) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        }
+      }, true);
+    }
     this.append(this.shell);
   }
   clearStatus() {
@@ -561,15 +594,16 @@ var NativeMoreInfoCard = class extends HTMLElement {
   render() {
     if (!this.isConnected || !this.config || !this.currentHass) return;
     this.ensureShell();
+    const fixed = usesFixedRows(this.config);
+    this.style.height = fixed ? "100%" : "";
+    Object.assign(this.shell.style, { height: fixed ? "100%" : "", boxSizing: "border-box", display: fixed ? "flex" : "", flexDirection: fixed ? "column" : "", overflow: fixed ? "hidden" : "" });
+    Object.assign(this.body.style, { minHeight: fixed ? "0" : "", flex: fixed ? "1 1 auto" : "", overflow: fixed ? "auto" : "" });
+    Object.assign(this.status.style, { minHeight: fixed ? "0" : "", overflow: fixed ? "auto" : "" });
     const hass = this.currentHass;
     const id = this.config.entity;
     const entity = hass.states?.[id];
     const title = this.config.show_name === true ? entity ? hass.formatEntityName?.(entity) ?? (typeof entity.attributes.friendly_name === "string" ? entity.attributes.friendly_name : id) : id : "";
     if (this.shell.header !== title) this.shell.header = title;
-    if (this.isPreview) {
-      this.showStatus("preview");
-      return;
-    }
     if (this.offline()) {
       if (!this.wasOffline) {
         this.registryGeneration++;
@@ -606,7 +640,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.showStatus("loading");
     const generation = this.generation;
     void loader.load().then(() => {
-      if (generation !== this.generation || !this.isConnected || this.isPreview) return;
+      if (generation !== this.generation || !this.isConnected) return;
       this.loading = false;
       if (this.offline() || !this.currentHass?.states?.[id]) {
         this.render();
@@ -615,6 +649,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
       const native = createNativeInfo(this.ownerDocument, id, this.currentHass);
       if (!("entityId" in Object.getPrototypeOf(native))) throw new Error("Native view not upgraded");
       this.native = native;
+      native.inert = this.isPreview;
       this.body.append(native);
       this.visibility = new NativeVisibility(native);
       this.visibility.update(this.config, this.currentHass.states[id]);
