@@ -89,7 +89,25 @@ test("isolated native switch and helper commands, visibility and editor preview"
   await expect.poll(()=>child.evaluate((el:any)=>el.params?.entityId)).toBe(vacuum.entity_id);
   expect(calls.length).toBe(before);
   await expect(dialog.locator("ha-more-info-info")).toHaveCount(0);
-  // Native Back restores the native More Info view, not a second dialog.
+  // Nested configure must remain entirely native: Back from the segment
+  // mapping screen goes back to Clean areas, not the dashboard.
+  await child.getByRole("button",{name:"Configure",exact:true}).click();
+  const mapping=dialog.locator("ha-more-info-view-vacuum-segment-mapping");
+  await expect(mapping).toBeVisible({timeout:15000});
+  await dialog.locator("ha-icon-button-prev").click();
+  await expect(child).toBeVisible();
+  await expect(mapping).toHaveCount(0);
+  // Back from the first child returns directly to the dashboard.
+  await dialog.locator("ha-icon-button-prev").click();
+  await expect(dialog).toBeHidden();
+  await expect(area).toBeVisible();
+  expect(calls.length).toBe(before);
+  // The same native dialog instance opened normally must not retain the
+  // card navigation adapter, even for the same entity.
+  await card.evaluate((el,id)=>el.dispatchEvent(new CustomEvent("hass-more-info",{detail:{entityId:id},bubbles:true,composed:true})),vacuum.entity_id);
+  await expect(dialog.locator("ha-more-info-info")).toHaveJSProperty("entityId",vacuum.entity_id);
+  await dialog.getByRole("button",{name:/Cleaning.*By area/i}).click();
+  await expect(child).toBeVisible();
   await dialog.locator("ha-icon-button-prev").click();
   await expect(dialog.locator("ha-more-info-info")).toHaveJSProperty("entityId",vacuum.entity_id);
   await expect(child).toHaveCount(0);

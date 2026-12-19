@@ -168,7 +168,7 @@ The card does not clip the native content, scale it down or add scrollbars.
 Camera and Assist use an informational editor preview so editing does not
 start live streams or Assist sessions. They render normally on the dashboard.
 Native child-view actions such as vacuum room selection open the original
-More Info dialog directly at the requested native child view. If a future HA version changes the dialog structure, the normal More Info dialog remains the fallback. Standard dialogs such
+More Info dialog directly at the requested native child view. Back from that first child returns to the dashboard, while deeper child views retain HA’s native Back navigation. Ordinary More Info dialogs are unchanged. If the dialog is dirty, protected by another modal, or a future HA version changes its structure, standard HA navigation remains the fallback. Standard dialogs such
 as Siren advanced controls open normally.
 
 ### Home Assistant's eight-row editor limit

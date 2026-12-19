@@ -36,7 +36,7 @@ inert preview. All passed.
 - Camera and Assist preview mounting can have native lifecycle side effects.
   Inert interaction does not disable native subscriptions or stream startup. These previews now use an informational alert without mounting the native view.
 - Native actions that rely on the More Info dialog's child-view navigation
-  (e.g. vacuum area selection) open the original More Info dialog; choose the action there to continue. Siren advanced controls use the standard native dialog directly. No private child stack access or bypass of confirmation.
+  (e.g. vacuum area selection) open the requested native child directly. The card-originated first child returns to the dashboard; nested child views and ordinary More Info dialogs retain native navigation. Siren advanced controls use the standard native dialog directly. No private child stack access or bypass of confirmation.
 - Assist and media player recommend a full-width Sections card. Preserve native layout and use sufficient width; no new width overrides, clipping or card scrollbars.
 - Functional testing is representative, not exhaustive: physical devices, integration-specific capabilities and every security/permission combination remain unverified.
 

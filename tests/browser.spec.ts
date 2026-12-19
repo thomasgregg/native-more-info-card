@@ -380,3 +380,90 @@ test("native child navigation relays its exact payload once and cancels stale re
   await page.evaluate(()=> (window as any).requestChild());
   expect(await page.evaluate(()=> (window as any).openRequests.length)).toBe(2);
 });
+
+test("card-origin navigation exits only the initial child, with native safeguards and cleanup",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;w.defineNative();
+    const app=document.createElement("home-assistant");
+    const root=app.attachShadow({mode:"open"});
+    document.body.append(app);
+    const card=w.card=w.cardFor();
+    root.append(card);
+    w.initial={viewTag:"ha-test-child",viewParams:{page:1}};
+    w.nested={viewTag:"ha-test-child",viewParams:{page:2}};
+    w.closes=0;w.nativeBacks=0;
+
+    // Model the native event surface and rendered child wrapper. Use the
+    // same dialog instance across openings to catch leaked ownership.
+    const dialog=w.dialog=document.createElement("ha-more-info-dialog") as any;
+    const dr=dialog.attachShadow({mode:"open"});
+    const adaptive=w.adaptive=document.createElement("ha-adaptive-dialog") as any;
+    adaptive.preventScrimClose=false;adaptive.open=false;
+    dr.append(adaptive);root.append(dialog);
+    let nativeStack:any[]=[];
+    const render=()=>{
+      adaptive.replaceChildren();
+      if (!adaptive.open)return;
+      if (nativeStack.length){
+        const nav=document.createElement("ha-icon-button-prev");
+        nav.slot="headerNavigationIcon";
+        nav.addEventListener("click",nativeBack);
+        const wrapper=document.createElement("div");wrapper.className="child-view";
+        const detail=nativeStack.at(-1);
+        const child=document.createElement(detail.viewTag) as any;child.params=detail.viewParams;
+        wrapper.append(child);adaptive.append(nav,wrapper);
+      }else{
+        const info=document.createElement("ha-more-info-info") as any;
+        info.entityId="cover.a";info.hass=w.hassFor();adaptive.append(info);
+      }
+    };
+    const nativeBack=()=>{w.nativeBacks++;nativeStack.pop();render()};
+    adaptive.addEventListener("show-child-view",(e:any)=>{nativeStack.push(e.detail);render()});
+    dialog.addEventListener("close-child-view",nativeBack);
+    dialog.closeDialog=()=>{
+      adaptive.open=false;nativeStack=[];w.closes++;render();
+      dialog.dispatchEvent(new CustomEvent("dialog-closed",{detail:{dialog:dialog.localName},bubbles:true,composed:true}));
+    };
+    root.addEventListener("hass-more-info",()=>{
+      adaptive.open=true;adaptive.preventScrimClose=false;nativeStack=[];render();
+    });
+    const dispatch=(where:Element,type:string,detail?:any)=>where.dispatchEvent(new CustomEvent(type,{detail,bubbles:true,composed:true,cancelable:true}));
+    w.openCard=()=>dispatch(card.querySelector("ha-more-info-info"),"show-child-view",w.initial);
+    w.openNormal=()=>dispatch(card,"hass-more-info",{entityId:"cover.a"});
+    w.openNested=()=>dispatch(adaptive.querySelector(".child-view").firstElementChild,"show-child-view",w.nested);
+    w.openNormalChild=()=>dispatch(adaptive.querySelector("ha-more-info-info"),"show-child-view",w.initial);
+    w.back=()=>adaptive.querySelector("ha-icon-button-prev").click();
+    w.finish=()=>dispatch(adaptive.querySelector(".child-view").firstElementChild,"close-child-view");
+    w.snapshot=()=>({open:adaptive.open,page:(adaptive.querySelector(".child-view")?.firstElementChild as any)?.params?.page??null,closes:w.closes,backs:w.nativeBacks});
+  });
+  const state=()=>page.evaluate(()=> (window as any).snapshot());
+  const run=(action:string)=>page.evaluate(name=>(window as any)[name](),action);
+  await expect(page.locator("native-more-info-card ha-more-info-info")).toBeVisible();
+  await run("openCard");
+  await expect.poll(state).toEqual({open:true,page:1,closes:0,backs:0});
+  await run("openNested");
+  await expect.poll(state).toEqual({open:true,page:2,closes:0,backs:0});
+  await run("back");
+  await expect.poll(state).toEqual({open:true,page:1,closes:0,backs:1});
+  await run("back");
+  await expect.poll(state).toEqual({open:false,page:null,closes:1,backs:1});
+  // Completing a native child through its ordinary close-child-view event
+  // has the same exit semantics, without intercepting the underlying action.
+  await run("openCard");
+  await expect.poll(state).toEqual({open:true,page:1,closes:1,backs:1});
+  await run("finish");
+  await expect.poll(state).toEqual({open:false,page:null,closes:2,backs:1});
+  // Dirty/blocked native view: leave the standard HA navigation untouched.
+  await run("openCard");
+  await expect.poll(state).toEqual({open:true,page:1,closes:2,backs:1});
+  await page.evaluate(()=>{(window as any).adaptive.preventScrimClose=true;});
+  await run("back");
+  await expect.poll(state).toEqual({open:true,page:null,closes:2,backs:2});
+  // A normal request supersedes our ownership even on the same dialog.
+  await run("openCard");
+  await expect.poll(state).toEqual({open:true,page:1,closes:2,backs:2});
+  await run("openNormal");
+  await run("openNormalChild");
+  await run("back");
+  await expect.poll(state).toEqual({open:true,page:null,closes:2,backs:3});
+});

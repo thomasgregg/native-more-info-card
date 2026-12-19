@@ -22,7 +22,7 @@ Source baseline: [HA Core 2026.12.2 frontend manifest](https://github.com/home-a
 4. Responsive sizing with no horizontal clipping in Sections and Masonry.
 5. Multiple instances, with same and different entities, coexist with the original dialog.
 
-The adapter accepts all valid entity IDs and delegates routing to HA. Recognized roles are discovered from the mounted preview, and unknown or nested components remain intact. Explicit exceptions are limited to native minimum-width metadata for Assist/media player, inert placeholder previews for camera/Assist, and native child-view navigation routed through the original More Info dialog. No custom controls or private dialog-stack manipulation.
+The adapter accepts all valid entity IDs and delegates routing to HA. Recognized roles are discovered from the mounted preview, and unknown or nested components remain intact. Explicit exceptions are limited to native minimum-width metadata for Assist/media player, inert placeholder previews for camera/Assist, and native child-view navigation routed through the original More Info dialog. A scoped navigation adapter observes the native child-view events and verifies the rendered child; only the first child of a dialog opened from this card closes back to the dashboard. Deeper child views and ordinary More Info dialogs retain native navigation. Unknown structure, blocked dismissal and stale ownership fall back to HA. No custom controls, global patches or private dialog-stack manipulation.
 
 ## Test layers
 

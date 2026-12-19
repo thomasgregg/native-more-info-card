@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+<!-- release-title: Dashboard-aware native Back navigation -->
+
+- Return directly to the dashboard when leaving the first child view opened from a card.
+- Keep deeper child views, ordinary More Info dialogs and native dialog safeguards unchanged.
+- Add regression tests for nested navigation, completion events and stale dialog ownership.
+
 ## 0.1.0-beta.3
 
 <!-- release-title: Camera spacing and native child navigation -->

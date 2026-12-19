@@ -730,6 +730,68 @@ function childDetail(event) {
   const detail = event.detail;
   return detail && typeof detail.viewTag === "string" && detail.viewTag.includes("-") ? detail : void 0;
 }
+function displayedChild(adaptive, detail) {
+  const wrapper = adaptive.querySelector(".child-view");
+  const child2 = wrapper?.firstElementChild;
+  return child2?.localName === detail.viewTag && child2.params === detail.viewParams ? child2 : void 0;
+}
+function trackCardDialog(root, dialog, adaptive, initial, signal, current) {
+  if (typeof dialog.closeDialog !== "function" || signal.aborted) return;
+  const stack = [initial];
+  const lifetime = new AbortController();
+  const options = { capture: true, signal: lifetime.signal };
+  const dispose = () => {
+    lifetime.abort();
+    signal.removeEventListener("abort", dispose);
+  };
+  const stillOwned = () => !signal.aborted && current() && dialog.isConnected && adaptive.open === true && dialog.shadowRoot?.querySelector("ha-adaptive-dialog") === adaptive;
+  root.addEventListener("hass-more-info", dispose, options);
+  dialog.addEventListener("dialog-closed", dispose, options);
+  signal.addEventListener("abort", dispose, { once: true });
+  dialog.addEventListener("show-child-view", (event) => {
+    if (!event.composedPath().includes(adaptive)) return;
+    if (!stillOwned() || !displayedChild(adaptive, stack[stack.length - 1])) {
+      dispose();
+      return;
+    }
+    const detail = childDetail(event);
+    if (!detail) {
+      dispose();
+      return;
+    }
+    stack.push(detail);
+  }, options);
+  const back = (event) => {
+    if (!stillOwned()) {
+      dispose();
+      return;
+    }
+    const active = displayedChild(adaptive, stack[stack.length - 1]);
+    if (!active) {
+      dispose();
+      return;
+    }
+    if (stack.length > 1) {
+      stack.pop();
+      return;
+    }
+    if (adaptive.preventScrimClose !== false || typeof dialog.closeDialog !== "function") {
+      dispose();
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    dispose();
+    dialog.closeDialog();
+  };
+  dialog.addEventListener("click", (event) => {
+    const headerBack = adaptive.querySelector('ha-icon-button-prev[slot="headerNavigationIcon"]');
+    if (headerBack && event.composedPath().includes(headerBack)) back(event);
+  }, options);
+  dialog.addEventListener("close-child-view", (event) => {
+    if (event.composedPath().includes(adaptive)) back(event);
+  }, options);
+}
 function openNativeChild(source, entityId, event, signal, open, current) {
   const detail = childDetail(event);
   const root = appRoot(source);
@@ -763,13 +825,14 @@ function openNativeChild(source, entityId, event, signal, open, current) {
     const dialog = root.querySelector("ha-more-info-dialog");
     const adaptive = dialog?.shadowRoot?.querySelector("ha-adaptive-dialog");
     const info = adaptive?.querySelector("ha-more-info-info");
-    if (adaptive?.open === true && info?.entityId === entityId && info.isConnected) {
+    if (dialog && adaptive?.open === true && info?.entityId === entityId && info.isConnected) {
       cancel();
       info.dispatchEvent(new CustomEvent("show-child-view", {
         detail,
         bubbles: true,
         composed: true
       }));
+      trackCardDialog(root, dialog, adaptive, detail, signal, current);
       return;
     }
     frame = requestAnimationFrame(forward);
