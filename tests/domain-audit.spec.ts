@@ -143,9 +143,12 @@ test("isolated native domain matrix",async({page,request})=>{
   const initialCalls=calls.length;
   await card.locator(".clean-areas-button").click();
   const dialog=page.locator("ha-more-info-dialog");
-  await expect(dialog.locator("ha-more-info-info")).toHaveJSProperty("entityId",vacuum.entity_id);
-  await dialog.locator(".clean-areas-button").click();
-  await expect(dialog.locator("ha-more-info-view-vacuum-clean-areas")).toBeVisible();
+  // A single click must open HA's actual child view with the original
+  // entity, not reopen the root More Info screen and require a second click.
+  const child=dialog.locator("ha-more-info-view-vacuum-clean-areas");
+  await expect(child).toBeVisible({timeout:15000});
+  await expect.poll(()=>child.evaluate((el:any)=>el.params?.entityId)).toBe(vacuum.entity_id);
+  await expect(dialog.locator("ha-more-info-info")).toHaveCount(0);
   expect(calls.length).toBe(initialCalls);
   // Close the original dialog before exercising the separate Siren dialog.
   await dialog.evaluate((el:any)=>new Promise<void>((resolve,reject)=>{
