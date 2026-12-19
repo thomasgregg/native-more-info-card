@@ -35,15 +35,24 @@ The initial beta focuses on **cover entities**: such as shutters, blinds, garage
 
 The card is distributed as a custom dashboard resource. Home Assistant **2026.12.2** is the initial tested baseline; see [compatibility](#compatibility) before installing.
 
-### HACS (recommended)
+### Marketplace / HACS (recommended)
 
 The initial beta is intended for installation as a custom repository, not a listing in the default HACS catalog.
 
 [![Open repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=thomasgregg&repository=native-more-info-card&category=plugin)
 
+**Marketplace (newer interface)**
+
+1. Open **Settings → Marketplace** and choose **Add from link**.
+2. Enter `https://github.com/thomasgregg/native-more-info-card` and select **Add**.
+3. Search for Native More Info Card and open its details. In the three-dot menu, choose **Include pre-releases** if you want to test the beta.
+4. Check the version, choose **Install**, then reload the frontend when prompted.
+
+**HACS (classic interface)**
+
 1. Open HACS and select **Custom repositories** from the three-dot menu.
 2. Enter `https://github.com/thomasgregg/native-more-info-card`, select **Dashboard**, and add it.
-3. Open Native More Info Card and select **Download**. For the beta, enable pre-release versions in the repository's download/version dialog if necessary.
+3. Open Native More Info Card and select **Download**. Enable pre-releases for the beta if necessary.
 4. Refresh the browser or Companion app frontend after installation.
 
 ### Manual installation
