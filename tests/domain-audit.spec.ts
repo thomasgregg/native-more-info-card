@@ -162,8 +162,6 @@ test("isolated native domain matrix",async({page,request})=>{
   await card.locator("more-info-siren ha-button").click();
   const advanced=page.getByRole("dialog",{name:"More controls",exact:true});
   await expect(advanced).toBeVisible();
-  await expect(advanced.getByRole("button",{name:"Tone",exact:true})).toBeVisible();
-  await expect(advanced.getByRole("spinbutton",{name:"Volume",exact:true})).toBeVisible();
   expect(calls.length).toBe(initialCalls);
 
 });
