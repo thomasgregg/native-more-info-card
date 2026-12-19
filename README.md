@@ -35,15 +35,13 @@ Instead of opening an entity's More Info dialog every time, put its real Home As
 
 The card is distributed as a custom dashboard resource. Home Assistant **2026.12.2** is the initial tested baseline; see [compatibility](#compatibility) before installing.
 
-### HACS (recommended)
+### Marketplace (recommended)
 
-The initial beta is intended for installation as a custom repository, not a listing in the default HACS catalog.
+The initial beta is available as a custom repository, not yet in the default Marketplace catalog.
 
-[![Open repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=thomasgregg&repository=native-more-info-card&category=plugin)
-
-1. Open HACS and select **Custom repositories** from the three-dot menu.
-2. Enter `https://github.com/thomasgregg/native-more-info-card`, select **Dashboard**, and add it.
-3. Open Native More Info Card and select **Download**. For the beta, enable pre-release versions in the repository's download/version dialog if necessary.
+1. Open **Settings → Marketplace** and select **Add from link**.
+2. Enter `https://github.com/thomasgregg/native-more-info-card` and select **Dashboard** if prompted.
+3. Open **Native More Info Card** and install it. To select a beta, include pre-releases in the repository's version selection if necessary.
 4. Refresh the browser or Companion app frontend after installation.
 
 ### Manual installation
@@ -53,7 +51,7 @@ The initial beta is intended for installation as a custom repository, not a list
 3. Under **Settings → Dashboards → Resources**, add `/local/native-more-info-card.js` with type **JavaScript module**. Enable Advanced Mode in your profile if Resources is not visible.
 4. Refresh the frontend.
 
-Use either HACS or manual installation, not both. If migrating from a manually installed build, remove its old resource entry after the HACS-managed resource is installed. The existing card YAML does not need to change.
+Use either Marketplace or manual installation, not both. If migrating from a manually installed build, remove its old resource entry after the Marketplace-managed resource is installed. The existing card YAML does not need to change.
 
 ### Add a card
 
@@ -217,7 +215,7 @@ If a native visibility layout changes unexpectedly, the card deliberately leaves
 | Symptom | What to check |
 | --- | --- |
 | Custom element doesn't exist | Check the resource URL, refresh the frontend and make sure only one card resource is loaded. |
-| No card in the card picker | Verify the HACS download or manual resource and reload the dashboard. |
+| No card in the card picker | Verify the Marketplace installation or manual resource and reload the dashboard. |
 | A visibility option is missing | The selected entity may not expose a recognized component for that capability. Check its normal More Info dialog. |
 | Stop is missing | Enable Show action buttons; the cover itself must advertise Stop. |
 | The row picker shows fewer rows than the card needs | Enable Fit height to content. See the eight-row limitation above. |
@@ -229,7 +227,7 @@ When reporting an issue, include the HA version, card version, browser/Companion
 
 ## Architecture and development
 
-The card mounts HA's existing `ha-more-info-info` component, which selects the native domain view. It neither imitates the controls nor patches the global frontend. A scoped visibility adapter handles recognized native component groups; the card shell handles width and intrinsic sizing. The optional card header uses native HA styling. Its bottom padding is removed only when the native content wrapper already provides top padding; edge-to-edge content retains standard header spacing. Trailing orphaned margins are neutralized only when hiding components.
+The card mounts HA's existing `ha-more-info-info` component, which selects the native domain view. It neither imitates the controls nor patches the global frontend. A scoped visibility adapter handles recognized native component groups; the card shell handles width and intrinsic sizing. The optional card header uses native HA styling. Its bottom padding is removed only when the native content wrapper already provides top padding; edge-to-edge content retains standard header spacing. Trailing orphaned margins are neutralized only when hiding components. Embedded Assist chat keeps its native message rendering and input handling; its dialog-oriented automatic message scrolling is confined to the existing chat area so it does not jump the dashboard.
 
 The repository includes unit tests, mocked browser regressions and integration tests against an isolated real Home Assistant instance with demo integrations and additional isolated backend fixtures. The test lab never connects to or operates real household devices.
 

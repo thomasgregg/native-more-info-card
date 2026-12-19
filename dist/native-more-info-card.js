@@ -224,6 +224,82 @@ function inspectNativeRoles(view, config, entity) {
   return { roots, hide, available };
 }
 
+// src/native-scroll-boundary.ts
+var NativeScrollBoundary = class {
+  constructor(refresh) {
+    this.refresh = refresh;
+  }
+  chat;
+  observer;
+  waiting = /* @__PURE__ */ new WeakSet();
+  patched = /* @__PURE__ */ new Map();
+  active = true;
+  update(routed) {
+    if (!this.active) return;
+    const chat = routed?.localName === "more-info-conversation" ? routed.shadowRoot?.querySelector("ha-assist-chat") ?? void 0 : void 0;
+    if (chat !== this.chat) {
+      this.clear();
+      this.chat = chat;
+    }
+    if (!chat) return;
+    if (!chat.shadowRoot) {
+      if (!customElements.get(chat.localName) && !this.waiting.has(chat)) {
+        this.waiting.add(chat);
+        const ref = new WeakRef(this);
+        void customElements.whenDefined(chat.localName).then(() => ref.deref()?.refresh());
+      }
+      return;
+    }
+    if (!this.observer) {
+      this.observer = new MutationObserver(() => this.reconcile());
+      this.observer.observe(chat.shadowRoot, { childList: true, subtree: true });
+    }
+    this.reconcile();
+  }
+  restore(el) {
+    const patch = this.patched.get(el);
+    if (!patch) return;
+    if (Object.getOwnPropertyDescriptor(el, "scrollIntoView")?.value === patch.wrapped) {
+      if (patch.original) Object.defineProperty(el, "scrollIntoView", patch.original);
+      else Reflect.deleteProperty(el, "scrollIntoView");
+    }
+    this.patched.delete(el);
+  }
+  reconcile() {
+    const messages = this.chat?.shadowRoot?.querySelector(".messages");
+    const targets = new Set(Array.from(messages?.querySelectorAll(":scope > .message-container > .message") ?? []));
+    for (const el of this.patched.keys()) if (!targets.has(el)) this.restore(el);
+    if (!messages) return;
+    for (const el of targets) {
+      if (this.patched.has(el)) continue;
+      const native = el.scrollIntoView;
+      const original = Object.getOwnPropertyDescriptor(el, "scrollIntoView");
+      if (typeof native !== "function" || original && !original.configurable) continue;
+      const wrapped = function(options) {
+        if (typeof options !== "object" || options === null || options.block !== "start" || options.behavior !== "smooth" || this !== el || !messages.contains(el)) {
+          native.call(this, options);
+          return;
+        }
+        if (messages.scrollHeight <= messages.clientHeight) return;
+        const top = el.getBoundingClientRect().top - messages.getBoundingClientRect().top - messages.clientTop + messages.scrollTop - (parseFloat(getComputedStyle(messages).scrollPaddingTop) || 0) - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0);
+        messages.scrollTo({ top, behavior: options.behavior });
+      };
+      Object.defineProperty(el, "scrollIntoView", { configurable: true, writable: true, value: wrapped });
+      this.patched.set(el, { original, wrapped });
+    }
+  }
+  clear() {
+    this.observer?.disconnect();
+    this.observer = void 0;
+    for (const el of this.patched.keys()) this.restore(el);
+    this.chat = void 0;
+  }
+  disconnect() {
+    this.active = false;
+    this.clear();
+  }
+};
+
 // src/cover-visibility.ts
 var COVER = { open: 1, close: 2, position: 4, stop: 8, openTilt: 16, closeTilt: 32, stopTilt: 64, tilt: 128 };
 var coverFeatures = (entity) => {
@@ -332,6 +408,7 @@ var NativeVisibility = class {
   config;
   entity;
   observer;
+  scrollBoundary = new NativeScrollBoundary(() => this.schedule());
   watched = /* @__PURE__ */ new Set();
   hidden = /* @__PURE__ */ new Map();
   constrained = /* @__PURE__ */ new Map();
@@ -346,6 +423,7 @@ var NativeVisibility = class {
   }
   disconnect() {
     this.active = false;
+    this.scrollBoundary.disconnect();
     this.observer.disconnect();
     this.watched.clear();
     this.restoreAll();
@@ -387,6 +465,7 @@ var NativeVisibility = class {
     const config = this.config;
     const profile = visibilityProfile(entity);
     const routed = routedElement(this.view);
+    this.scrollBoundary.update(routed);
     if (routed && !routed.shadowRoot && !customElements.get(routed.localName) && !this.waiting.has(routed)) {
       this.waiting.add(routed);
       const ref = new WeakRef(this);

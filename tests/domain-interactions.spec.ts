@@ -113,4 +113,53 @@ test("isolated native switch and helper commands, visibility and editor preview"
   await expect(child).toHaveCount(0);
   expect(calls.length).toBe(before);
 
+  // The actual Assist component calls scrollIntoView on the newest bubble.
+  // Place its composer in view on a scrollable dashboard, so an unscoped
+  // block:start scroll would visibly move the page.
+  await dialog.getByRole("button",{name:"Close",exact:true}).click();
+  await expect(dialog).toBeHidden();
+  const conversation=all.find(s=>s.entity_id.startsWith("conversation."));
+  expect(conversation).toBeTruthy();
+  await card.evaluate((el:any,id)=>{
+    el.style.marginBlock="900px";
+    el.setConfig({entity:id,show_name:true});
+  },conversation.entity_id);
+  const chat=card.locator("ha-assist-chat");
+  const input=chat.getByRole("textbox");
+  await expect(input).toBeVisible({timeout:15000});
+  await input.click();
+  await input.pressSequentially("native info card test nonsense");
+  await input.evaluate(el=>el.scrollIntoView({block:"center"}));
+  await page.waitForTimeout(300);
+  const top=await card.evaluate(el=>el.getBoundingClientRect().top);
+  await chat.getByRole("button",{name:"Send text",exact:true}).click();
+  await expect(chat.locator(".message.user")).toContainText("native info card test nonsense");
+  await expect(chat.locator(".message.hass").last()).not.toContainText("How can I assist?");
+  await page.waitForTimeout(800);
+  expect(Math.abs(await card.evaluate(el=>el.getBoundingClientRect().top)-top)).toBeLessThanOrEqual(2);
+  // A second request uses newly rendered bubbles, not just the first one.
+  await input.fill("second test nonsense");
+  await input.evaluate(el=>el.scrollIntoView({block:"center"}));
+  await page.waitForTimeout(300);
+  const secondTop=await card.evaluate(el=>el.getBoundingClientRect().top);
+  await input.press("Enter");
+  await expect(chat.locator(".message.user").last()).toContainText("second test nonsense");
+  await expect(chat.locator(".message.hass")).toHaveCount(3);
+  await page.waitForTimeout(800);
+  expect(Math.abs(await card.evaluate(el=>el.getBoundingClientRect().top)-secondTop)).toBeLessThanOrEqual(2);
+  await expect.poll(()=>chat.evaluate(el=>{
+    const messages=el.shadowRoot?.querySelector(".messages");
+    return messages ? messages.scrollHeight-messages.clientHeight : null;
+  })).toBe(0);
+  // Ordinary native dialogs are not patched, and removing the card
+  // restores its original bubble methods even if a reference survives.
+  const bubble=await chat.locator(".message.user").last().elementHandle();
+  expect(await bubble!.evaluate(el=>Object.hasOwn(el,"scrollIntoView"))).toBe(true);
+  await card.evaluate((el,id)=>el.dispatchEvent(new CustomEvent("hass-more-info",{detail:{entityId:id},bubbles:true,composed:true})),conversation.entity_id);
+  const normalChat=dialog.locator("ha-assist-chat");
+  await expect(normalChat.locator(".message")).toBeVisible();
+  expect(await normalChat.locator(".message").evaluate(el=>Object.hasOwn(el,"scrollIntoView"))).toBe(false);
+  await card.evaluate((el:any,id)=>el.setConfig({entity:id}),vacuum.entity_id);
+  expect(await bubble!.evaluate(el=>Object.hasOwn(el,"scrollIntoView"))).toBe(false);
+
 });

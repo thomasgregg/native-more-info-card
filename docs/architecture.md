@@ -12,7 +12,7 @@ Source baseline: [HA Core 2026.12.2 frontend manifest](https://github.com/home-a
 - `native-info-adapter`: internal native element and properties only; original HA context ancestry and hass references remain intact.
 - `entity-registry`: deduplicates in-flight requests by connection and entity; no permanent cache of failed or stale registry information.
 - `native-more-info-card`: stable per-entity mounted native instance, generation guards for stale work, disconnect/reconnect, safe previews, native shell, and automatic-height grid.
-- No recreated controls or actions, global CSS, backend integration, or patch to HA. Scoped compatibility changes are limited to explicit visibility, constraining an overflowing native wrapper, and removing orphaned native sibling margins.
+- No recreated controls or actions, global CSS, backend integration, or global modification of HA. Scoped compatibility changes include explicit visibility, constraining an overflowing native wrapper, removing orphaned native sibling margins, and confining dialog-oriented scrolling to the embedded native Assist message area.
 
 ## Feasibility gates
 
@@ -23,6 +23,8 @@ Source baseline: [HA Core 2026.12.2 frontend manifest](https://github.com/home-a
 5. Multiple instances, with same and different entities, coexist with the original dialog.
 
 The adapter accepts all valid entity IDs and delegates routing to HA. Recognized roles are discovered from the mounted preview, and unknown or nested components remain intact. Explicit exceptions are limited to native minimum-width metadata for Assist/media player, inert placeholder previews for camera/Assist, and native child-view navigation routed through the original More Info dialog. A scoped navigation adapter observes the native child-view events and verifies the rendered child; only the first child of a dialog opened from this card closes back to the dashboard. Deeper child views and ordinary More Info dialogs retain native navigation. Unknown structure, blocked dismissal and stale ownership fall back to HA. No custom controls, global patches or private dialog-stack manipulation.
+
+The `native-scroll-boundary` adapter recognizes the native Assist chat message area only inside an embedded conversation. Native Assist calls `scrollIntoView` on new message bubbles, which otherwise scrolls the dashboard as well as the dialog's normal scroll container. The adapter scopes that specific smooth block-start scroll to the existing message container on the individual bubble, restores original methods on removal, and leaves ordinary dialogs, other scroll operations and native input/service handling untouched. It sets no height or overflow CSS; fit-content chat remains in the normal dashboard flow. If HA changes the known markup, the adapter leaves it native. The real-HA test verifies successive submissions without a dashboard scroll jump.
 
 ## Test layers
 

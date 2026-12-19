@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+<!-- release-title: Stable Assist dashboard scrolling -->
+
+- Keep native Assist auto-scrolling inside its own message area rather than scrolling the dashboard when sending a request.
+- Update installation and troubleshooting instructions for Marketplace.
+
 ## 0.1.0-beta.4
 
 <!-- release-title: Dashboard-aware native Back navigation -->

@@ -1,12 +1,14 @@
 import type { CardConfig, EntityState, NativeInfo } from "./types.ts";
 import { inspectNativeRoles, routedElement } from "./native-roles.ts";
 import type { VisibilityOption } from "./visibility.ts";
+import { NativeScrollBoundary } from "./native-scroll-boundary.ts";
 import { visibilityProfile } from "./visibility-registry.ts";
 
 export class NativeVisibility {
   private config?: CardConfig;
   private entity?: EntityState;
   private observer: MutationObserver;
+  private scrollBoundary = new NativeScrollBoundary(()=>this.schedule());
   private watched = new Set<ShadowRoot>();
   private hidden = new Map<HTMLElement, {value:string;priority:string}>();
   private constrained = new Map<HTMLElement, {value:string;priority:string}>();
@@ -24,6 +26,7 @@ export class NativeVisibility {
   }
   disconnect() {
     this.active = false;
+    this.scrollBoundary.disconnect();
     this.observer.disconnect();
     this.watched.clear();
     this.restoreAll();
@@ -67,6 +70,7 @@ export class NativeVisibility {
     const config = this.config;
     const profile=visibilityProfile(entity);
     const routed = routedElement(this.view);
+    this.scrollBoundary.update(routed);
     // Native HA may insert the domain element before its lazy module is
     // defined. Shadow root creation is not a light-DOM mutation.
     if(routed && !routed.shadowRoot && !customElements.get(routed.localName) && !this.waiting.has(routed)) {
