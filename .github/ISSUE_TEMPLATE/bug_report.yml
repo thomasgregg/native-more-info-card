@@ -1,0 +1,45 @@
+name: Bug report
+description: Report a reproducible card or compatibility problem
+title: "[Bug]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Explain what you expected, what happened, and the steps to reproduce it. Compare with the entity's normal More Info dialog.
+    validations:
+      required: true
+  - type: input
+    id: ha
+    attributes:
+      label: Home Assistant version
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Native More Info Card version
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser or Companion app and device
+    validations:
+      required: true
+  - type: input
+    id: cover
+    attributes:
+      label: Cover device class and capabilities
+      description: For example gate, garage, shutter, position, tilt, Stop.
+  - type: textarea
+    id: config
+    attributes:
+      label: Card YAML
+      description: Remove any personal entity identifiers or other private information.
+      render: yaml
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or redacted browser console errors
+      description: Do not include access tokens, private URLs or other sensitive information.

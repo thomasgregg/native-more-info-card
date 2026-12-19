@@ -1,98 +1,213 @@
+<div align="center">
+
 # Native More Info Card
 
-Home Assistant's native entity controls, directly on your dashboard.
+**Home Assistant's native entity controls, directly on your dashboard.**
 
-**Status: experimental cover-only feasibility prototype. Not a release or a supported installation.**
+[![Release](https://img.shields.io/github/v/release/thomasgregg/native-more-info-card?include_prereleases&label=release)](https://github.com/thomasgregg/native-more-info-card/releases)
+[![Validation](https://github.com/thomasgregg/native-more-info-card/actions/workflows/validate.yml/badge.svg)](https://github.com/thomasgregg/native-more-info-card/actions/workflows/validate.yml)
+[![License](https://img.shields.io/github/license/thomasgregg/native-more-info-card)](LICENSE)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.12.2%2B-03a9f4)](#compatibility)
 
-## Approach
+[Features](#features) · [Installation](#installation) · [Configuration](#configuration) · [Examples](#examples) · [Compatibility](#compatibility)
 
-Embed Home Assistant's own `ha-more-info-info` component, which selects and renders native entity controls. The card does not recreate controls, patch the HA frontend, open a hidden dialog, poll entity states, or create a backend integration.
+<img src="docs/images/cover-gallery.png" alt="Three Native More Info Cards in Home Assistant: a shutter with state, tilt and buttons; a gate with its native animation and buttons; a compact shutter with state and action buttons hidden." width="100%">
 
-The first milestone is native animated cover controls. Other domains will be evaluated after the runtime feasibility gate.
+</div>
 
-Planned configuration (cover prototype):
+Instead of opening an entity's More Info dialog every time, put its real Home Assistant controls directly on a dashboard. Native More Info Card embeds the existing frontend components rather than drawing a second version of them.
+
+The initial beta focuses on **cover entities**: such as shutters, blinds, garage doors, gates, curtains and awnings, with the presentation and actions determined by Home Assistant and the entity's capabilities. The beta has been tested with simulated shutters, gates and garage doors. Other entity domains are not enabled yet.
+
+## Features
+
+- Native animated cover controls, including positioning and tilt where supported.
+- Native Open, Stop and Close actions, adapted to the cover's supported features.
+- Native state, last-changed information and favorite positions where available.
+- Configurable visibility for each logical group, plus an optional entity name or custom title.
+- A visual card editor that adapts to the selected entity; previews cannot operate devices.
+- Responsive layout in Sections and Masonry dashboards; natural height without internal scrollbars.
+- Native light, dark, system and custom themes.
+- English, German and French card configuration, with Home Assistant's own translations for native controls.
+- Frontend-only: no integration, additional entities, polling, external service or backend configuration.
+
+## Installation
+
+The card is distributed as a custom dashboard resource. Home Assistant **2026.12.2** is the initial tested baseline; see [compatibility](#compatibility) before installing.
+
+### HACS (recommended)
+
+The initial beta is intended for installation as a custom repository, not a listing in the default HACS catalog.
+
+[![Open repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=thomasgregg&repository=native-more-info-card&category=plugin)
+
+1. Open HACS and select **Custom repositories** from the three-dot menu.
+2. Enter `https://github.com/thomasgregg/native-more-info-card`, select **Dashboard**, and add it.
+3. Open Native More Info Card and select **Download**. For the beta, enable pre-release versions in the repository's download/version dialog if necessary.
+4. Refresh the browser or Companion app frontend after installation.
+
+### Manual installation
+
+1. Download `native-more-info-card.js` from the chosen version on the [Releases page](https://github.com/thomasgregg/native-more-info-card/releases).
+2. Place the file in `/config/www/`.
+3. Under **Settings → Dashboards → Resources**, add `/local/native-more-info-card.js` with type **JavaScript module**. Enable Advanced Mode in your profile if Resources is not visible.
+4. Refresh the frontend.
+
+Use either HACS or manual installation, not both. If migrating from a manually installed build, remove its old resource entry after the HACS-managed resource is installed. The existing card YAML does not need to change.
+
+### Add a card
+
+Edit your dashboard, select **Add card**, search for **Native More Info**, and choose a cover entity. You can also use the Manual card editor:
 
 ```yaml
 type: custom:native-more-info-card
-entity: cover.example
+entity: cover.living_room
 ```
 
-The card uses a native card shell. The optional card header is **hidden by default**; set `show_name: true` to display the entity name using HA’s native card-header typography. With Show name enabled, the editor offers an optional **Name** field. Leave it empty to follow the entity name dynamically, or enter a card-specific title. Hiding the title preserves any explicit name. The title uses HA’s supported slotted header styling with only the redundant bottom padding removed, because the native More Info content already provides its own top padding. `show_name: false` (or omitting the option) leaves the native More Info content without an extra title. The native-style card editor automatically offers relevant controls for the selected cover; the preview shows the same native content with all device interaction blocked. HACS packaging and additional entity domains are future work.
+## Configuration
 
-## Layout and sizing
+The card editor uses Home Assistant's own form controls. Available options depend on the selected entity and its capabilities.
 
-Sections default to a full-width card with automatic height. **Fit height to content** is recommended: the card follows its native content's natural height without clipping or internal scrollbars. The wrapper constrains the controls to the available card width without fixing their height.
+<img src="docs/images/card-editor.png" alt="Home Assistant's visual card configuration dialog with cover entity selector, name override, visibility switches and native card preview." width="850">
 
-When a numeric row count is selected, the native Layout editor uses the measured preview height to determine its minimum row count. This minimum updates automatically when the card width or visible controls change. Sections expands the allocation if needed.
-
-### Home Assistant's eight-row editor limit
-
-The graphical row picker in Home Assistant's Layout tab (tested with HA 2026.12.2) can represent at most eight rows. This is a limitation of the native editor, not a maximum height imposed by Native More Info Card.
-
-| Natural content height | Minimum shown in the graphical picker |
-| --- | --- |
-| 3 rows | 3 rows |
-| 5 rows | 5 rows |
-| 8 rows | 8 rows |
-| More than 8 rows | 8 rows (the picker cannot represent the full height) |
-
-Cards requiring more than eight rows can still grow to their full intrinsic height on the dashboard; no scrollbar or clipping is introduced to fit the picker. With **Fit height to content** enabled, the eight-row limit does not affect the card's natural height. No custom layout picker is needed. Explicit YAML grid limits can override HA's minimum recommendation.
-
-## Visibility
-
-The name is off by default; all native content is on by default.
-
-| Option | Default | Availability |
+| Option | Default | Description |
 | --- | --- | --- |
-| `show_name` | `false` | All covers |
-| `name` | Entity name | Optional custom title; used only when `show_name: true` |
-| `show_state` | `true` | Native state and last changed |
-| `show_control` | `true` | Graphical control |
-| `show_buttons` | `true` | When action buttons exist (including Stop) |
-| `show_favorites` | `true` | Position or tilt support and entity registry entry |
+| `entity` | Required | Cover entity ID |
+| `show_name` | `false` | Display a card title |
+| `name` | Entity name | Override the title when Show name is enabled |
+| `show_state` | `true` | Native state and last-changed time |
+| `show_control` | `true` | Native graphical control, including position or tilt where supported |
+| `show_buttons` | `true` | Native action buttons |
+| `show_favorites` | `true` | Native favorite positions, when available |
 
-Example: a graphical gate with a custom title, without the action buttons or favorites.
+Leaving the name blank follows the entity's current friendly name. A custom name is local to the card and never renames the entity. Turning off Show name preserves the custom name for later use.
+
+The editor shows relevant switches based on entity capabilities and registry information. Hidden or temporarily unavailable options are preserved. The card inspects the actual rendered native components before applying visibility settings.
+
+> [!IMPORTANT]
+> Hiding action buttons also hides Stop on this card if the cover supports it. The editor warns you about this; Stop remains available in Home Assistant's normal More Info dialog. Keep action buttons visible if you rely on Stop.
+
+## Examples
+
+### Full cover control
+
+Show the entity name together with the complete native cover interface.
 
 ```yaml
 type: custom:native-more-info-card
-entity: cover.example
+entity: cover.living_room
 show_name: true
-name: Driveway gate
+```
+
+### Compact graphical control
+
+Show only the graphical interface and a custom title. Useful for a dashboard with several covers.
+
+```yaml
+type: custom:native-more-info-card
+entity: cover.bedroom
+show_name: true
+name: Bedroom
+show_state: false
 show_buttons: false
 show_favorites: false
 ```
 
-For covers with Stop (including tilt Stop), disabling action buttons hides the entire row, and the editor warns that Stop is no longer available on the card. Stop remains available in the native More Info dialog. Missing feature metadata leaves the action buttons visible. Unavailable/unknown states remain visible. If an unknown native layout is encountered, visibility filtering fails open. Visibility is implemented with scoped display changes on existing component hosts/wrappers. When a hidden trailing component leaves a native sibling margin behind, only that orphaned margin is neutralized. No custom rendering, global CSS, or modification of supported features or service calls.
+### Gate with action buttons
 
-The editor reads the selected entity's capabilities and registry information to predict the available logical options safely. The dashboard inspects the actual native component tree, so conditional components are filtered only when present. The editor preserves existing options when they are temporarily unavailable, and never opens hidden dialogs or starts device actions.
+Hide state and favorites while retaining the graphical gate and its action buttons.
+
+```yaml
+type: custom:native-more-info-card
+entity: cover.driveway_gate
+show_name: true
+name: Driveway gate
+show_state: false
+show_favorites: false
+```
+
+### Half-width Sections card
+
+```yaml
+type: custom:native-more-info-card
+entity: cover.office
+show_state: false
+show_favorites: false
+grid_options:
+  columns: 6
+  rows: auto
+```
+
+## Layout and sizing
+
+Cards default to the full width of a section and fit their content. You can change their width in Home Assistant's **Layout** tab. **Fit height to content** is recommended, because the card calculates the height of its visible native controls, including changes in theme, language and width.
+
+Numeric row counts use the measured preview height as a minimum, so an undersized cell can expand instead of clipping the contents. The native graphical control scales to the available width. The card does not replace Home Assistant's layout editor.
+
+### Home Assistant's eight-row editor limit
+
+In the tested Home Assistant version, the graphical row picker can represent no more than eight rows. This is a limit of the editor visualization, not the card's actual height.
+
+| Natural content height | Minimum represented in the picker |
+| --- | --- |
+| 3 rows | 3 rows |
+| 5 rows | 5 rows |
+| 8 rows | 8 rows |
+| More than 8 rows | 8 rows |
+
+A card can still grow beyond eight rows without clipping or internal scrolling. With **Fit height to content** enabled, this picker limit does not affect the dashboard. Explicit YAML grid constraints can override Home Assistant's recommended minimum.
 
 ## Themes and languages
 
-The card, native controls, configuration form and alerts inherit Home Assistant’s active theme (including light, dark, automatic system mode and custom themes). There is no separate card-level theme or language selector and no custom color palette. The card measures its intrinsic content size rather than relying on a language- or theme-specific height.
+<img src="docs/images/dark-mode.png" alt="Native shutter control in Home Assistant dark mode" width="320" align="right">
 
-Home Assistant translates its own controls, states, timestamps and editor chrome. Card-specific labels and messages are available in **English, German and French**. The language follows the HA user profile, including regional variants such as French (Canada) and German (Austria). Where equivalent native translation keys exist, the card uses them; otherwise, it uses its bundled translations, falling back to English for each missing message. Switching languages does not require remounting the controls. Other HA languages continue to use native translations wherever available; unsupported card-specific messages appear in English. Right-to-left direction is inherited from HA.
+The card inherits the active Home Assistant theme, including custom themes and automatic system dark mode. It uses native typography, colors and card surfaces, without an independent theme or color scheme.
 
-To add a language, add a dictionary in `src/translations/`, register it in `src/localize.ts`, and run the unit and real-frontend tests. Dictionaries are checked for missing, extra or empty keys.
+The configuration editor and card-specific messages are translated into **English, German and French**. Home Assistant provides the translations for the embedded controls, state values and timestamps. Other languages use native translations where available, with English fallback for card-specific messages. Right-to-left direction is inherited from Home Assistant.
 
-## Development
+Theme and language changes update the existing native controls without remounting them.
 
-Requires Node.js 24.
-
-```sh
-npm ci
-npm run typecheck
-npm test
-npm run build
-npx playwright install chromium
-npm run test:browser
-```
-
-The compiled module is generated in `dist/native-more-info-card.js`.
-
-For real frontend tests, see [architecture and test plan](docs/architecture.md). The test suite uses disposable simulated covers and never accesses a real home.
+<br clear="all">
 
 ## Compatibility
 
-The initial source baseline is Home Assistant 2026.12.2 (frontend 20261125.5). The native Information element is internal to HA and not a stable public custom-card API. Support must be established through real frontend testing before publishing a release.
+| Area | Initial beta |
+| --- | --- |
+| Home Assistant | 2026.12.2 initial tested baseline (frontend 20261125.5) |
+| Domains | `cover` only |
+| Cover characteristics | Position, tilt, Stop, binary open/close, feature-dependent buttons and favorites |
+| Dashboard | Sections and Masonry tested |
+| Browser | Chromium automated validation at desktop and mobile viewport sizes |
+| Themes | Default light/dark, system and custom themes |
+| Languages | English, German, French; native translations and English fallback |
 
-No license has been selected yet.
+**Beta limitations:** The underlying More Info component is an internal Home Assistant frontend component, not a public custom-card API. Future frontend updates may require compatibility changes. Other domains, previous HA releases, all combinations of cover device classes, physical mobile devices and non-Chromium browsers have not yet been comprehensively validated. The card is not a replacement for a physical emergency stop or safety mechanism.
+
+If a native visibility layout changes unexpectedly, the card deliberately leaves those controls visible rather than hiding an unrecognized component. Unsupported entities are not rendered as cover controls.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Custom element doesn't exist | Check the resource URL, refresh the frontend and make sure only one card resource is loaded. |
+| No card in the card picker | Verify the HACS download or manual resource and reload the dashboard. |
+| A visibility option is missing | The selected cover may not expose that capability. Check its normal More Info dialog. |
+| Stop is missing | Enable Show action buttons; the cover itself must advertise Stop. |
+| The row picker shows fewer rows than the card needs | Enable Fit height to content. See the eight-row limitation above. |
+| Controls look different after an HA update | Compare the entity's normal More Info dialog; report any card-specific regression. |
+
+When reporting an issue, include the HA version, card version, browser/Companion app, entity domain and device class, relevant YAML, and a screenshot with personal details removed.
+
+[Report an issue](https://github.com/thomasgregg/native-more-info-card/issues/new) · [Release history](https://github.com/thomasgregg/native-more-info-card/releases)
+
+## Architecture and development
+
+The card mounts HA's existing `ha-more-info-info` component, which selects the native domain view. It neither imitates the controls nor patches the global frontend. A scoped visibility adapter handles recognized native component groups; the card shell handles width and intrinsic sizing. The native header is optional, with redundant bottom padding removed to avoid doubling the native content's top spacing. Trailing orphaned margins are neutralized only when hiding components.
+
+The repository includes unit tests, mocked browser regressions and integration tests against an isolated real Home Assistant instance with simulated covers. The test lab never connects to or operates real household devices.
+
+See [architecture and test plan](docs/architecture.md) for design details and test execution. Contributions, translations and reproducible compatibility reports are welcome.
+
+## License
+
+[MIT](LICENSE). Native More Info Card is an independent community project and is not affiliated with or endorsed by Home Assistant or the Open Home Foundation.

@@ -39,6 +39,9 @@ lovelace:
       title: Native Info Lab
       filename: dashboard.yaml
       show_in_sidebar: true
+input_boolean:
+  garage_open:
+    initial: false
 input_number:
   cover_a_position:
     min: 0
@@ -99,3 +102,14 @@ template:
           target: {entity_id: input_number.cover_b_position}
           data:
             value: "{{ position }}"
+
+      - name: Lab Garage
+        unique_id: lab_garage
+        device_class: garage
+        state: "{{ is_state('input_boolean.garage_open', 'on') }}"
+        open_cover:
+          action: input_boolean.turn_on
+          target: {entity_id: input_boolean.garage_open}
+        close_cover:
+          action: input_boolean.turn_off
+          target: {entity_id: input_boolean.garage_open}

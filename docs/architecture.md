@@ -22,14 +22,14 @@ Source baseline: [HA Core 2026.12.2 frontend manifest](https://github.com/home-a
 4. Responsive sizing with no horizontal clipping in Sections and Masonry.
 5. Multiple instances, with same and different entities, coexist with the original dialog.
 
-The adapter intentionally gates this prototype to cover entities. Vacuum nested views, security-sensitive controls, history, media streams, group/favorite refresh, and other domain-specific dependencies require dedicated testing before enabling them.
+The adapter intentionally gates this initial beta to cover entities. Vacuum nested views, security-sensitive controls, history, media streams, group/favorite refresh, and other domain-specific dependencies require dedicated testing before enabling them.
 
 ## Test layers
 
 - Unit: configuration, lazy loading, bounded failure and recovery, request deduplication, session isolation and translation fallback.
 - Browser fixture: deferred definition, state updates, context event ancestry, independent cards, stale registry responses, preview, offline recovery, navigation cleanup. These tests use a **test double**, not Home Assistant's actual native controls.
-- Real HA: isolated server with two template covers tied to input numbers; no physical devices, same and different entity card instances, cold load, native keyboard command, state identity, narrow/wide layouts.
-- Future: verify pointer drag/animation, stop and tilt, full viewport matrix, real frontend reconnect and navigation, native dialog parity, least-privileged users, registry favorites changes, Firefox/WebKit, previous supported and upcoming HA versions.
+- Real HA: isolated server with three template covers tied to input numbers and a boolean; no physical devices, same and different entity card instances, cold load, native keyboard command, state identity, narrow/wide layouts.
+- Before stable: verify touch/pointer drag and animation fidelity, wider device-class and viewport matrix, real frontend reconnect, least-privileged users, favorite changes, Firefox/WebKit, and additional HA versions.
 
 ## Run the isolated HA test
 
@@ -47,12 +47,12 @@ npm run test:ha
 
 The CI workflow runs both suites. Neither passing mocks nor merely rendering a component establishes actual native parity; the real HA suite must pass before any beta is published.
 
-## Initial validation (2026-12-19)
+## Historical feasibility checkpoint (2026-12-19)
 
 - TypeScript checking, build, 7 unit tests and 8 mocked Chromium tests passed.
 - Real HA 2026.12.2 / frontend 20261125.5: cold start, three actual native cover controls, native open button and keyboard position slider, exactly two cover service commands in total, correct simulated entity state, independent second cover, retained native instance identity, and card bounds on 375px and 1440px viewports passed. No page errors or failed WebSocket responses in the final run.
 - Recorder is included in the disposable HA configuration: the frontend needs its `recorder/info` command even for this dashboard.
-- The local runner has restricted network discovery; its temporary HA launcher supplied loopback-only network discovery. The product and installed frontend were unchanged. CI uses normal HA startup. Network discovery and physical devices were not tested.
+- The local runner has restricted network discovery; its temporary HA launcher supplied loopback-only network discovery. The product and installed frontend were unchanged. CI uses the same isolated launcher. Network discovery and physical devices were not tested.
 - This is a feasibility checkpoint, not a release gate completion: touch/pointer drag and animation fidelity, tilt actions, dialog coexistence, Masonry clipping, least-privilege accounts and wider compatibility remain open.
 
 
@@ -88,3 +88,14 @@ Use HA’s theme context and CSS custom properties without a separate dark/light
 ### Optional card title
 
 The card title defaults to the live HA entity display name; an explicit `name` is card-local and used only when `show_name` is true. Clearing the editor’s native text field restores automatic naming. Hiding the name preserves the override. Entity names are resolved through the same shared helper for both display and editor placeholder. The header uses HA’s supported slotted `h1.card-header` styling, retaining native theme typography, color and inline/top padding. Its bottom padding is zero because the native Information content already has a top padding; no internal native element is restyled. Long unbroken titles wrap rather than overflow; natural height is measured by the existing layout observer.
+
+
+## Initial beta validation
+
+The beta suite includes 15 unit tests, 15 mocked Chromium tests and two real-HA end-to-end scenarios, using three simulated covers (shutter with position, tilt and Stop; gate with position but no Stop; garage without position or Stop). Real-frontend tests exercise native keyboard position and tilt, Stop and binary Open/Close service commands, live state identity, isolation between cards, the original More Info dialog, visibility and native spacing, actual edit and Layout dialogs, intrinsic sizing, inert edit previews, system/custom theme and locale changes. The workflow also checks the built bundle is reproducible and validates HACS packaging.
+
+To regenerate the README screenshots in the disposable lab, run `CAPTURE_README=1 npm run test:ha` from the repository root with a fresh test configuration. The images use simulated devices and contain no real-home details.
+
+Publication is explicitly gated on all CI jobs passing for the exact main-branch commit. A maintainer can request a beta release using the workflow dispatch option or an explicitly marked main commit. The workflow rejects non-beta version strings and existing version tags.
+
+A beta is not a declaration of full native parity. Physical touch devices, older/newer HA releases, non-Chromium browsers, non-admin users, and the full device-class and favorite-position matrix remain stable-release validation tasks.

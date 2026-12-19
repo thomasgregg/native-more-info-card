@@ -101,6 +101,27 @@ test('real HA: cold start, native controls, correct state and interaction',async
   await titleCard.evaluate((el:any)=>{el.style.width="230px";el.setConfig({entity:"cover.lab_gate",show_name:true,name:"VeryLongUnbrokenCustomGateNameThatMustWrap"});});
   await expect.poll(()=>titleCard.locator("h1.card-header").evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
   await titleCard.evaluate((el:any)=>{el.style.removeProperty("width");el.setConfig({entity:"cover.lab_gate",show_name:true});});
+  if (process.env.CAPTURE_README === "1") {
+    await page.setViewportSize({width:1440,height:1100});
+    await page.emulateMedia({colorScheme:"light"});
+    await first.evaluate((el:any)=>el.setConfig({entity:"cover.lab_shutter",show_name:true,name:"Living room",show_favorites:false}));
+    await titleCard.evaluate((el:any)=>el.setConfig({entity:"cover.lab_gate",show_name:true,name:"Driveway gate",show_favorites:false}));
+    await cards.nth(2).evaluate((el:any)=>el.setConfig({entity:"cover.lab_shutter",show_name:true,name:"Bedroom",show_state:false,show_buttons:false,show_favorites:false}));
+    await expect(cards.nth(2).getByRole("heading",{name:"Bedroom"})).toBeVisible();
+    await expect(cards.nth(2).locator("ha-more-info-cover-buttons")).toBeHidden();
+    await page.waitForTimeout(1000);
+    const boxes=await Promise.all([0,1,2].map(i=>cards.nth(i).locator("ha-card").boundingBox()));
+    if(boxes.some(b=>!b))throw Error("Screenshot cards not visible");
+    const present=boxes.map(b=>b!);
+    const x=Math.floor(Math.min(...present.map(b=>b.x))-8);
+    const y=Math.floor(Math.min(...present.map(b=>b.y))-8);
+    const right=Math.ceil(Math.max(...present.map(b=>b.x+b.width))+8);
+    const bottom=Math.ceil(Math.max(...present.map(b=>b.y+b.height))+8);
+    await page.screenshot({path:"docs/images/cover-gallery.png",clip:{x,y,width:right-x,height:bottom-y},animations:"disabled"});
+    await first.evaluate((el:any)=>el.setConfig({entity:"cover.lab_shutter"}));
+    await titleCard.evaluate((el:any)=>el.setConfig({entity:"cover.lab_gate",show_name:true}));
+    await cards.nth(2).evaluate((el:any)=>el.setConfig({entity:"cover.lab_shutter"}));
+  }
   const initial=await request.get(origin+'/api/states/cover.lab_shutter',{headers});
   expect((await initial.json()).attributes.current_position).toBe(65);
   // First exercise an actual native button, then the native keyboard slider.
@@ -236,6 +257,13 @@ test('real HA: cold start, native controls, correct state and interaction',async
   await nameInput.fill("");
   await expect(page.locator("hui-dialog-edit-card native-more-info-card").getByRole("heading",{name:"Lab Shutter",exact:true})).toBeVisible();
   await nameInput.fill("Office shutter");
+  if(process.env.CAPTURE_README === "1"){
+    const previous=page.viewportSize()!;
+    await page.setViewportSize({width:1440,height:1100});
+    await page.waitForTimeout(500);
+    await page.screenshot({path:"docs/images/card-editor.png",animations:"disabled"});
+    await page.setViewportSize(previous);
+  }
   const buttonSwitch=editor.locator("ha-selector-boolean").filter({hasText:"Show action buttons"});
   const warning=editor.getByText("Hiding action buttons removes the Stop button from this card. Stop remains available in More Info.");
   await expect(warning).toBeHidden();
@@ -331,6 +359,33 @@ test('real HA: cold start, native controls, correct state and interaction',async
   await page.getByRole("button",{name:"Done",exact:true}).click();
   await expect.poll(()=>sectionCards.locator("ha-more-info-info").evaluateAll(els=>els.every(el=>(el as HTMLElement).inert===false))).toBeTruthy();
   expect(commands).toHaveLength(3);
+  // Exercise native Stop, tilt and a binary cover (no position support)
+  // using only disposable template covers in the loopback lab.
+  await page.goto(origin+"/native-info-lab/lab");
+  await expect(first.getByRole("button",{name:"Stop cover",exact:true})).toBeVisible({timeout:15000});
+  await first.getByRole("button",{name:"Stop cover",exact:true}).click();
+  await expect.poll(()=>commands.at(-1)?.service).toBe("stop_cover");
+  await first.locator('ha-icon-button-toggle[data-mode="tilt"]').click();
+  const tiltSlider=first.getByRole("slider");
+  await expect(tiltSlider).toBeVisible();
+  await tiltSlider.focus();
+  await tiltSlider.press("Home");
+  await expect.poll(async()=>{const r=await request.get(origin+"/api/states/cover.lab_shutter",{headers});return (await r.json()).attributes.current_tilt_position;}).toBe(0);
+  expect(commands.at(-1)?.service).toBe("set_cover_tilt_position");
+  const garage=cards.nth(2);
+  await garage.evaluate((el:any)=>el.setConfig({entity:"cover.lab_garage",show_name:true}));
+  await expect(garage.getByRole("heading",{name:"Lab Garage"})).toBeVisible();
+  await expect(garage.locator("ha-more-info-cover-favorite-positions")).toHaveCount(0);
+  await expect(garage.getByRole("button",{name:"Stop cover",exact:true})).toHaveCount(0);
+  await garage.getByRole("button",{name:"Open cover",exact:true}).click();
+  await expect.poll(async()=>{const r=await request.get(origin+"/api/states/cover.lab_garage",{headers});return (await r.json()).state;}).toBe("open");
+  await garage.getByRole("button",{name:"Close cover",exact:true}).click();
+  await expect.poll(async()=>{const r=await request.get(origin+"/api/states/cover.lab_garage",{headers});return (await r.json()).state;}).toBe("closed");
+  await first.evaluate(el=>el.dispatchEvent(new CustomEvent("hass-more-info",{detail:{entityId:"cover.lab_shutter"},bubbles:true,composed:true})));
+  const dialog=page.locator("ha-more-info-dialog");
+  await expect(dialog.locator("ha-state-control-cover")).toBeVisible();
+  await expect(first.locator("ha-state-control-cover")).toBeVisible();
+  expect(commands).toHaveLength(7);
   expect({errors,rejections,failedCommands}).toEqual({errors:[],rejections:[],failedCommands:[]});
 });
 
@@ -354,6 +409,12 @@ test('real HA: system theme, custom theme and live locale inheritance',async({pa
   await expect.poll(()=>first.evaluate((el:any)=>el.hass.themes.darkMode)).toBe(true);
   await expect.poll(()=>background(shell)).not.toBe(light);
   await expect.poll(async()=>await background(shell)===await background(tile)).toBeTruthy();
+  if(process.env.CAPTURE_README === "1"){
+    await first.evaluate((el:any)=>el.setConfig({entity:"cover.lab_shutter",show_name:true,name:"Living room",show_favorites:false}));
+    await expect(first.getByRole("heading",{name:"Living room"})).toBeVisible();
+    await first.locator("ha-card").screenshot({path:"docs/images/dark-mode.png",animations:"disabled"});
+    await first.evaluate((el:any)=>el.setConfig({entity:"cover.lab_shutter"}));
+  }
   await theme("default",false);
   await expect.poll(()=>background(shell)).toBe(light);
   await theme("Lab contrast",true);

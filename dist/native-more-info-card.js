@@ -911,6 +911,6 @@ catalog.customCards ??= [];
 if (!catalog.customCards.some((card) => card.type === TAG)) catalog.customCards.push({
   type: TAG,
   name: "Native More Info Card",
-  description: "Experimental native cover controls with adaptive configuration.",
+  description: "Home Assistant\u2019s native cover controls, directly on your dashboard.",
   preview: false
 });

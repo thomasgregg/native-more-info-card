@@ -1,8 +1,13 @@
-name: Validate prototype
+name: Validate card
 on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_beta:
+        description: Publish the tested beta version from main
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -56,3 +61,45 @@ jobs:
       - name: Lab logs
         if: always()
         run: tail -100 .ha-test/ha.log || true
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: HACS dashboard validation
+        uses: hacs/action@main
+        with:
+          category: plugin
+  release-beta:
+    # Releases require an explicit maintainer request and every test job to
+    # pass on the exact commit being published. Ordinary pushes never release.
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[release]')) || (github.event_name == 'workflow_dispatch' && inputs.publish_beta))
+    needs: [wrapper, native-ha, hacs]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-native-more-info-card
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci && npm run build
+      - run: git diff --exit-code -- dist/
+      - name: Publish beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+          tag="v$version"
+          grep -Fxq "## $version" CHANGELOG.md
+          if gh release view "$tag" >/dev/null 2>&1 || git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "Refusing to overwrite an existing version: $tag" >&2
+            exit 1
+          fi
+          sha256sum dist/native-more-info-card.js > SHA256SUMS
+          awk -v heading="## $version" '$0==heading{found=1;next} found&&/^## /{exit} found{print}' CHANGELOG.md > release-notes.md
+          gh release create "$tag" dist/native-more-info-card.js SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "Native More Info Card $tag" --notes-file release-notes.md

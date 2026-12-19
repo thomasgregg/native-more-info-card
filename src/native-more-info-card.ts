@@ -304,6 +304,6 @@ const catalog = window as Window & { customCards?: Array<{ type: string; name: s
 catalog.customCards ??= [];
 if (!catalog.customCards.some(card => card.type === TAG)) catalog.customCards.push({
   type: TAG, name: "Native More Info Card",
-  description: "Experimental native cover controls with adaptive configuration.",
+  description: "Home Assistant’s native cover controls, directly on your dashboard.",
   preview: false,
 });
