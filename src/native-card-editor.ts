@@ -1,0 +1,94 @@
+import type { CardConfig, Hass } from "./types.ts";
+import { registryEntry } from "./entity-registry.ts";
+import { optionEnabled, type VisibilityOption } from "./visibility.ts";
+import { discoverOptions, visibilityProfile } from "./visibility-registry.ts";
+import { localize, type Message } from "./localize.ts";
+
+type Field = { name:string; selector?:object; type?:string };
+type NativeForm = HTMLElement & {
+  hass?: Hass;
+  schema?: Field[];
+  data?: Record<string,unknown>;
+  computeLabel?: (schema:Field)=>string;
+};
+
+const optionLabels: Record<VisibilityOption,Message> = {
+  show_name:"show_name",show_state:"show_state",show_control:"show_control",
+  show_buttons:"show_buttons",show_favorites:"show_favorites",
+  show_secondary_controls:"show_secondary_controls",show_history:"show_history",show_logbook:"show_logbook",
+};
+
+class NativeCardEditor extends HTMLElement {
+  private config?: CardConfig;
+  private currentHass?: Hass;
+  private form?: NativeForm;
+  private note?: HTMLElement;
+  private available: VisibilityOption[] = [];
+  private schemaKey = "";
+  private dataKey = "";
+  private registry?: unknown;
+  private lookupKey?: string;
+  private connection?: object;
+  private lookupReady=false;
+  private epoch = 0;
+  set hass(value:Hass) { this.currentHass=value;this.sync(); }
+  setConfig(config:CardConfig) { this.config={...config};this.sync(); }
+  connectedCallback(){ this.sync(); }
+  disconnectedCallback(){this.epoch++;this.lookupKey=undefined;}
+  private sync(){
+    if(!this.isConnected || !this.config || !this.currentHass) return;
+    const hass=this.currentHass, config=this.config;
+    if(!this.form){
+      this.form=this.ownerDocument.createElement("ha-form") as NativeForm;
+      this.form.computeLabel=field=>field.name==="entity"?localize(this.currentHass,"entity"):localize(this.currentHass,optionLabels[field.name as VisibilityOption]);
+      this.form.addEventListener("value-changed",this.changed);
+      this.note=this.ownerDocument.createElement("ha-alert");
+      this.note.setAttribute("alert-type","info");
+      this.note.style.marginTop="var(--ha-space-3)";
+      this.append(this.form,this.note);
+    }
+    const ready=!!hass.states[config.entity] && hass.connected!==false && hass.connection?.connected!==false;
+    if(this.lookupKey!==config.entity || this.connection!==hass.connection || this.lookupReady!==ready){
+      this.lookupReady=ready;
+      this.lookupKey=config.entity;this.connection=hass.connection;
+      this.registry=undefined;
+      const epoch=++this.epoch;
+      if(ready)
+        void registryEntry(hass,config.entity).then(value=>{if(epoch===this.epoch && this.isConnected){this.registry=value;this.sync();}});
+    }
+    const entity=hass.states[config.entity];
+    this.available=discoverOptions(entity,this.registry);
+    const language=hass.locale?.language??hass.language??"en";
+    const schemaKey=language+":"+this.available.join(",");
+    this.form.hass=hass;
+    if(this.schemaKey!==schemaKey){
+      this.schemaKey=schemaKey;
+      this.form.schema=[{name:"entity",selector:{entity:{filter:[{domain:"cover"}]}}},...this.available.map(name=>({name,selector:{boolean:{}}}))];
+    }
+    const data={entity:config.entity,...Object.fromEntries(this.available.map(key=>[key,optionEnabled(config,key)]))};
+    const dataKey=JSON.stringify(data);
+    if(dataKey!==this.dataKey){this.dataKey=dataKey;this.form.data=data;}
+    const notice=entity && visibilityProfile(entity)?.notice?.(entity);
+    this.note!.hidden=!notice;
+    this.note!.style.display=notice?"":"none";
+    this.note!.textContent=notice?localize(hass,notice):"";
+  }
+  private changed=(event:Event)=>{
+    event.stopPropagation();
+    const value=(event as CustomEvent<{value?:Record<string,unknown>}>).detail?.value;
+    if(!value || !this.config || typeof value.entity!=="string" || !/^cover\.[a-z0-9_]+$/.test(value.entity)) return;
+    const updated={...this.config,entity:value.entity};
+    // An entity switch must not copy the other entity's computed defaults.
+    if(value.entity===this.config.entity){
+      for(const key of this.available) if(typeof value[key]==="boolean" && value[key]!==optionEnabled(this.config,key)){
+        const defaultValue=key!=="show_name";
+        if(value[key]===defaultValue) delete updated[key];
+        else updated[key]=value[key] as boolean;
+      }
+    }
+    if(JSON.stringify(updated)===JSON.stringify(this.config))return;
+    this.config=updated;this.sync();
+    this.dispatchEvent(new CustomEvent("config-changed",{detail:{config:updated},bubbles:true,composed:true}));
+  };
+}
+if(!customElements.get("native-more-info-card-editor"))customElements.define("native-more-info-card-editor",NativeCardEditor);

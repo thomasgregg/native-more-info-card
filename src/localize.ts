@@ -2,6 +2,16 @@ import type { Hass } from "./types.ts";
 
 const translations = {
   en: {
+    entity: "Entity",
+    show_name: "Show name",
+    show_state: "Show state",
+    show_control: "Show graphical control",
+    show_buttons: "Show action buttons",
+    show_favorites: "Show favorite positions",
+    show_secondary_controls: "Show additional controls",
+    show_history: "Show history",
+    show_logbook: "Show activity",
+    stop_visible: "Action buttons remain visible because this cover supports Stop.",
     loading: "Loading native controls…",
     missing: "Entity not available.",
     offline: "Home Assistant is disconnected.",
@@ -11,6 +21,16 @@ const translations = {
     preview: "Native cover controls are available on the dashboard.",
   },
   de: {
+    entity: "Entität",
+    show_name: "Name anzeigen",
+    show_state: "Zustand anzeigen",
+    show_control: "Grafische Steuerung anzeigen",
+    show_buttons: "Aktionsschaltflächen anzeigen",
+    show_favorites: "Favoritenpositionen anzeigen",
+    show_secondary_controls: "Weitere Steuerungen anzeigen",
+    show_history: "Verlauf anzeigen",
+    show_logbook: "Aktivität anzeigen",
+    stop_visible: "Aktionsschaltflächen bleiben sichtbar, da diese Abdeckung Stopp unterstützt.",
     loading: "Native Steuerung wird geladen…",
     missing: "Entität nicht verfügbar.",
     offline: "Verbindung zu Home Assistant unterbrochen.",

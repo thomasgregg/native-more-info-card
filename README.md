@@ -17,7 +17,32 @@ type: custom:native-more-info-card
 entity: cover.example
 ```
 
-The card uses a native card shell. The optional card header is **hidden by default**; set `show_name: true` to display the entity name using the standard HA card header. `show_name: false` (or omitting the option) leaves the native More Info content without an extra title. Sections default to a full-width card with automatic height. No internal component styling is overridden. The editor, HACS packaging, and universal entity support are future work.
+The card uses a native card shell. The optional card header is **hidden by default**; set `show_name: true` to display the entity name using the standard HA card header. `show_name: false` (or omitting the option) leaves the native More Info content without an extra title. Sections default to a full-width card with automatic height. No internal component styling is overridden. The native-style card editor automatically offers relevant controls for the selected cover; no live control is mounted in its preview. HACS packaging and additional entity domains are future work.
+
+## Visibility
+
+The name is off by default; all native content is on by default.
+
+| Option | Default | Availability |
+| --- | --- | --- |
+| `show_name` | `false` | All covers |
+| `show_state` | `true` | Native state and last changed |
+| `show_control` | `true` | Graphical control |
+| `show_buttons` | `true` | When action buttons exist and the cover does not support Stop |
+| `show_favorites` | `true` | Position or tilt support and entity registry entry |
+
+Example: a graphical gate without the action buttons or favorites.
+
+```yaml
+type: custom:native-more-info-card
+entity: cover.example
+show_buttons: false
+show_favorites: false
+```
+
+For covers with Stop (including tilt Stop), the entire action button row remains visible, even if YAML requests hiding it. Unavailable/unknown states remain visible. If an unknown native layout is encountered, visibility filtering fails open. Visibility is implemented with scoped display changes on existing component hosts/wrappers, not custom rendering, global CSS, or modification of supported features or service calls.
+
+The editor reads the selected entity's capabilities and registry information to predict the available logical options safely. The dashboard inspects the actual native component tree, so conditional components are filtered only when present. The editor preserves existing options when they are temporarily unavailable, and never opens hidden dialogs or starts device actions.
 
 ## Development
 

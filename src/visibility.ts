@@ -1,0 +1,23 @@
+import type { CardConfig, EntityState, NativeInfo } from "./types.ts";
+
+// Semantic roles shared by the editor and renderer. HA owns every control.
+// Unknown domains/elements deliberately have no mapping.
+export const VISIBILITY_OPTIONS = [
+  "show_name", "show_state", "show_control", "show_buttons", "show_favorites",
+  "show_secondary_controls", "show_history", "show_logbook",
+] as const;
+export type VisibilityOption = typeof VISIBILITY_OPTIONS[number];
+
+export function optionEnabled(config: CardConfig, option: VisibilityOption): boolean {
+  return config[option] ?? option !== "show_name";
+}
+
+export interface VisibilityScan {
+  roots: (ShadowRoot | null | undefined)[];
+  hide: Set<HTMLElement>;
+}
+export interface VisibilityProfile {
+  options(entity:EntityState, registry?:unknown): VisibilityOption[];
+  notice?(entity:EntityState): "stop_visible" | undefined;
+  inspect(view:NativeInfo, config:CardConfig, entity:EntityState): VisibilityScan;
+}

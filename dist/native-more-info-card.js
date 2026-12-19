@@ -1,15 +1,183 @@
-// src/config.ts
-function validateConfig(input) {
-  if (!input || typeof input !== "object") throw new Error("Specify a cover entity.");
-  const config = input;
-  if (typeof config.entity !== "string" || !/^cover\.[a-z0-9_]+$/.test(config.entity)) {
-    throw new Error("This feasibility build supports cover entities only.");
-  }
-  if (config.show_name !== void 0 && typeof config.show_name !== "boolean") {
-    throw new Error("show_name must be a boolean.");
-  }
-  return { ...config };
+// src/visibility.ts
+var VISIBILITY_OPTIONS = [
+  "show_name",
+  "show_state",
+  "show_control",
+  "show_buttons",
+  "show_favorites",
+  "show_secondary_controls",
+  "show_history",
+  "show_logbook"
+];
+function optionEnabled(config, option) {
+  return config[option] ?? option !== "show_name";
 }
+
+// src/cover-visibility.ts
+var COVER = { open: 1, close: 2, position: 4, stop: 8, openTilt: 16, closeTilt: 32, stopTilt: 64, tilt: 128 };
+var coverFeatures = (entity) => {
+  const value = entity?.attributes.supported_features;
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : void 0;
+};
+var has = (features, mask) => Boolean(features & mask);
+var buttonMask = COVER.open | COVER.close | COVER.stop | COVER.openTilt | COVER.closeTilt | COVER.stopTilt;
+var stopMask = COVER.stop | COVER.stopTilt;
+var positionMask = COVER.open | COVER.close | COVER.position | COVER.stop;
+var tiltMask = COVER.openTilt | COVER.closeTilt | COVER.stopTilt | COVER.tilt;
+function discoverCoverOptions(entity, registry) {
+  const result = ["show_name"];
+  result.push("show_state", "show_control");
+  const f = coverFeatures(entity);
+  if (f === void 0) return result;
+  if (has(f, buttonMask) && !has(f, stopMask)) result.push("show_buttons");
+  if (has(f, COVER.position | COVER.tilt) && registry !== null) result.push("show_favorites");
+  return result;
+}
+function coverHasStop(entity) {
+  const f = coverFeatures(entity);
+  return f === void 0 || has(f, stopMask);
+}
+function coverHasBothModes(entity) {
+  const f = coverFeatures(entity);
+  return f !== void 0 && has(f, positionMask) && has(f, tiltMask);
+}
+function effectiveVisibility(config, entity) {
+  const showButtons = optionEnabled(config, "show_buttons") || coverHasStop(entity);
+  return {
+    state: optionEnabled(config, "show_state"),
+    control: optionEnabled(config, "show_control"),
+    buttons: showButtons,
+    favorites: optionEnabled(config, "show_favorites")
+  };
+}
+var COVER_ROLES = {
+  state: "ha-more-info-state-header",
+  main: ".main-control",
+  control: "ha-state-control-cover",
+  buttons: "ha-more-info-cover-buttons",
+  favorites: "ha-more-info-cover-favorite-positions"
+};
+function child(root, selector) {
+  return Array.from(root.children).find((el) => el.matches(selector));
+}
+function coverParts(root) {
+  const controls = child(root, ".controls");
+  const main = controls && child(controls, COVER_ROLES.main);
+  return {
+    state: child(root, COVER_ROLES.state),
+    main,
+    control: main && child(main, COVER_ROLES.control),
+    buttons: controls && child(controls, COVER_ROLES.buttons),
+    favorites: controls && child(controls, COVER_ROLES.favorites)
+  };
+}
+var coverProfile = {
+  options: discoverCoverOptions,
+  notice: (entity) => coverFeatures(entity) !== void 0 && coverHasStop(entity) ? "stop_visible" : void 0,
+  inspect(view, config, entity) {
+    const root = view.shadowRoot;
+    if (!root) return { roots: [], hide: /* @__PURE__ */ new Set() };
+    const content = child(child(child(root, ".container") ?? root, ".content") ?? root, "more-info-content");
+    const contentRoot = content?.shadowRoot;
+    const cover = contentRoot && child(contentRoot, "more-info-cover");
+    const coverRoot = cover?.shadowRoot;
+    const roots = [root, contentRoot, coverRoot];
+    if (!coverRoot) return { roots, hide: /* @__PURE__ */ new Set() };
+    const parts = coverParts(coverRoot);
+    if (!parts.state || !parts.control || !parts.main || !parts.buttons) {
+      return { roots, hide: /* @__PURE__ */ new Set() };
+    }
+    const v = effectiveVisibility(config, entity);
+    const hide = /* @__PURE__ */ new Set();
+    if (!v.state && entity.state !== "unavailable" && entity.state !== "unknown") hide.add(parts.state);
+    if (!v.control) {
+      const retainMode = coverHasBothModes(entity) && (v.buttons || v.favorites && !!parts.favorites);
+      hide.add(retainMode ? parts.control : parts.main);
+    }
+    if (!v.buttons) hide.add(parts.buttons);
+    if (!v.favorites && parts.favorites) hide.add(parts.favorites);
+    return { roots, hide };
+  }
+};
+
+// src/visibility-registry.ts
+var profiles = /* @__PURE__ */ new Map([["cover", coverProfile]]);
+function visibilityProfile(entity) {
+  if (!entity || entity.attributes.custom_ui_more_info) return void 0;
+  return profiles.get(entity.entity_id.split(".")[0]);
+}
+function discoverOptions(entity, registry) {
+  return entity ? visibilityProfile(entity)?.options(entity, registry) ?? ["show_name"] : ["show_name"];
+}
+
+// src/native-visibility.ts
+var NativeVisibility = class {
+  constructor(view) {
+    this.view = view;
+    this.observer = new MutationObserver(() => this.schedule());
+  }
+  config;
+  entity;
+  observer;
+  watched = /* @__PURE__ */ new Set();
+  hidden = /* @__PURE__ */ new Map();
+  active = true;
+  queued = false;
+  update(config, entity) {
+    this.config = config;
+    this.entity = entity;
+    this.schedule();
+  }
+  disconnect() {
+    this.active = false;
+    this.observer.disconnect();
+    this.watched.clear();
+    this.restoreAll();
+  }
+  restore(el) {
+    const old = this.hidden.get(el);
+    if (!old) return;
+    if (old.display) el.style.setProperty("display", old.display, old.priority);
+    else el.style.removeProperty("display");
+    this.hidden.delete(el);
+  }
+  restoreAll() {
+    for (const el of [...this.hidden.keys()]) this.restore(el);
+  }
+  schedule() {
+    if (!this.active || this.queued) return;
+    this.queued = true;
+    queueMicrotask(() => {
+      this.queued = false;
+      if (this.active) this.apply();
+    });
+  }
+  watch(roots) {
+    const next = new Set(roots.filter((root) => !!root));
+    if (next.size === this.watched.size && [...next].every((root) => this.watched.has(root))) return;
+    this.observer.disconnect();
+    this.watched = next;
+    for (const root of next) this.observer.observe(root, { childList: true, subtree: true });
+  }
+  apply() {
+    if (!this.config || !this.entity) return;
+    const entity = this.entity;
+    const config = this.config;
+    const profile = visibilityProfile(entity);
+    if (!profile || !VISIBILITY_OPTIONS.some((key) => key !== "show_name" && config[key] === false)) {
+      this.watch([]);
+      this.restoreAll();
+      return;
+    }
+    const { roots, hide } = profile.inspect(this.view, config, entity);
+    this.watch(roots);
+    for (const el of [...this.hidden.keys()]) if (!hide.has(el)) this.restore(el);
+    for (const el of hide) if (!this.hidden.has(el)) {
+      this.hidden.set(el, { display: el.style.getPropertyValue("display"), priority: el.style.getPropertyPriority("display") });
+      el.style.setProperty("display", "none", "important");
+    }
+  }
+};
 
 // src/async.ts
 async function bounded(promise, ms) {
@@ -49,6 +217,16 @@ function registryEntry(hass, entityId) {
 // src/localize.ts
 var translations = {
   en: {
+    entity: "Entity",
+    show_name: "Show name",
+    show_state: "Show state",
+    show_control: "Show graphical control",
+    show_buttons: "Show action buttons",
+    show_favorites: "Show favorite positions",
+    show_secondary_controls: "Show additional controls",
+    show_history: "Show history",
+    show_logbook: "Show activity",
+    stop_visible: "Action buttons remain visible because this cover supports Stop.",
     loading: "Loading native controls\u2026",
     missing: "Entity not available.",
     offline: "Home Assistant is disconnected.",
@@ -58,6 +236,16 @@ var translations = {
     preview: "Native cover controls are available on the dashboard."
   },
   de: {
+    entity: "Entit\xE4t",
+    show_name: "Name anzeigen",
+    show_state: "Zustand anzeigen",
+    show_control: "Grafische Steuerung anzeigen",
+    show_buttons: "Aktionsschaltfl\xE4chen anzeigen",
+    show_favorites: "Favoritenpositionen anzeigen",
+    show_secondary_controls: "Weitere Steuerungen anzeigen",
+    show_history: "Verlauf anzeigen",
+    show_logbook: "Aktivit\xE4t anzeigen",
+    stop_visible: "Aktionsschaltfl\xE4chen bleiben sichtbar, da diese Abdeckung Stopp unterst\xFCtzt.",
     loading: "Native Steuerung wird geladen\u2026",
     missing: "Entit\xE4t nicht verf\xFCgbar.",
     offline: "Verbindung zu Home Assistant unterbrochen.",
@@ -70,6 +258,125 @@ var translations = {
 function localize(hass, key) {
   const language = (hass?.locale?.language ?? hass?.language ?? "en").toLowerCase();
   return translations[language.split("-")[0] === "de" ? "de" : "en"][key];
+}
+
+// src/native-card-editor.ts
+var optionLabels = {
+  show_name: "show_name",
+  show_state: "show_state",
+  show_control: "show_control",
+  show_buttons: "show_buttons",
+  show_favorites: "show_favorites",
+  show_secondary_controls: "show_secondary_controls",
+  show_history: "show_history",
+  show_logbook: "show_logbook"
+};
+var NativeCardEditor = class extends HTMLElement {
+  config;
+  currentHass;
+  form;
+  note;
+  available = [];
+  schemaKey = "";
+  dataKey = "";
+  registry;
+  lookupKey;
+  connection;
+  lookupReady = false;
+  epoch = 0;
+  set hass(value) {
+    this.currentHass = value;
+    this.sync();
+  }
+  setConfig(config) {
+    this.config = { ...config };
+    this.sync();
+  }
+  connectedCallback() {
+    this.sync();
+  }
+  disconnectedCallback() {
+    this.epoch++;
+    this.lookupKey = void 0;
+  }
+  sync() {
+    if (!this.isConnected || !this.config || !this.currentHass) return;
+    const hass = this.currentHass, config = this.config;
+    if (!this.form) {
+      this.form = this.ownerDocument.createElement("ha-form");
+      this.form.computeLabel = (field) => field.name === "entity" ? localize(this.currentHass, "entity") : localize(this.currentHass, optionLabels[field.name]);
+      this.form.addEventListener("value-changed", this.changed);
+      this.note = this.ownerDocument.createElement("ha-alert");
+      this.note.setAttribute("alert-type", "info");
+      this.note.style.marginTop = "var(--ha-space-3)";
+      this.append(this.form, this.note);
+    }
+    const ready = !!hass.states[config.entity] && hass.connected !== false && hass.connection?.connected !== false;
+    if (this.lookupKey !== config.entity || this.connection !== hass.connection || this.lookupReady !== ready) {
+      this.lookupReady = ready;
+      this.lookupKey = config.entity;
+      this.connection = hass.connection;
+      this.registry = void 0;
+      const epoch = ++this.epoch;
+      if (ready)
+        void registryEntry(hass, config.entity).then((value) => {
+          if (epoch === this.epoch && this.isConnected) {
+            this.registry = value;
+            this.sync();
+          }
+        });
+    }
+    const entity = hass.states[config.entity];
+    this.available = discoverOptions(entity, this.registry);
+    const language = hass.locale?.language ?? hass.language ?? "en";
+    const schemaKey = language + ":" + this.available.join(",");
+    this.form.hass = hass;
+    if (this.schemaKey !== schemaKey) {
+      this.schemaKey = schemaKey;
+      this.form.schema = [{ name: "entity", selector: { entity: { filter: [{ domain: "cover" }] } } }, ...this.available.map((name) => ({ name, selector: { boolean: {} } }))];
+    }
+    const data = { entity: config.entity, ...Object.fromEntries(this.available.map((key) => [key, optionEnabled(config, key)])) };
+    const dataKey = JSON.stringify(data);
+    if (dataKey !== this.dataKey) {
+      this.dataKey = dataKey;
+      this.form.data = data;
+    }
+    const notice = entity && visibilityProfile(entity)?.notice?.(entity);
+    this.note.hidden = !notice;
+    this.note.style.display = notice ? "" : "none";
+    this.note.textContent = notice ? localize(hass, notice) : "";
+  }
+  changed = (event) => {
+    event.stopPropagation();
+    const value = event.detail?.value;
+    if (!value || !this.config || typeof value.entity !== "string" || !/^cover\.[a-z0-9_]+$/.test(value.entity)) return;
+    const updated = { ...this.config, entity: value.entity };
+    if (value.entity === this.config.entity) {
+      for (const key of this.available) if (typeof value[key] === "boolean" && value[key] !== optionEnabled(this.config, key)) {
+        const defaultValue = key !== "show_name";
+        if (value[key] === defaultValue) delete updated[key];
+        else updated[key] = value[key];
+      }
+    }
+    if (JSON.stringify(updated) === JSON.stringify(this.config)) return;
+    this.config = updated;
+    this.sync();
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: updated }, bubbles: true, composed: true }));
+  };
+};
+if (!customElements.get("native-more-info-card-editor")) customElements.define("native-more-info-card-editor", NativeCardEditor);
+
+// src/config.ts
+function validateConfig(input) {
+  if (!input || typeof input !== "object") throw new Error("Specify a cover entity.");
+  const config = input;
+  if (typeof config.entity !== "string" || !/^cover\.[a-z0-9_]+$/.test(config.entity)) {
+    throw new Error("This feasibility build supports cover entities only.");
+  }
+  for (const option of VISIBILITY_OPTIONS) {
+    if (config[option] !== void 0 && typeof config[option] !== "boolean") throw new Error(`${option} must be a boolean.`);
+  }
+  return { ...config };
 }
 
 // src/native-info-loader.ts
@@ -105,8 +412,8 @@ var NativeInfoLoader = class {
 };
 
 // src/native-info-adapter.ts
-function createNativeInfo(document, entityId, hass) {
-  const view = document.createElement(INFO_TAG);
+function createNativeInfo(document2, entityId, hass) {
+  const view = document2.createElement(INFO_TAG);
   view.entityId = entityId;
   view.hass = hass;
   view.editMode = false;
@@ -129,6 +436,14 @@ var NativeMoreInfoCard = class extends HTMLElement {
   status;
   body;
   native;
+  visibility;
+  static getConfigElement() {
+    return document.createElement("native-more-info-card-editor");
+  }
+  static getStubConfig(hass) {
+    const entity = Object.keys(hass?.states ?? {}).find((id) => id.startsWith("cover."));
+    return { entity: entity ?? "cover.example" };
+  }
   generation = 0;
   registryGeneration = 0;
   loading = false;
@@ -180,6 +495,8 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.failed = false;
     this.wasOffline = false;
     this.connection = void 0;
+    this.visibility?.disconnect();
+    this.visibility = void 0;
     this.native?.remove();
     this.native = void 0;
     if (this.body) this.body.inert = false;
@@ -269,6 +586,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     }
     if (this.native) {
       updateNativeInfo(this.native, hass);
+      this.visibility?.update(this.config, entity);
       if (reconnected || this.connection !== hass.connection) this.fetchEntry(this.native, id);
       this.clearStatus();
       return;
@@ -295,12 +613,16 @@ var NativeMoreInfoCard = class extends HTMLElement {
       if (!("entityId" in Object.getPrototypeOf(native))) throw new Error("Native view not upgraded");
       this.native = native;
       this.body.append(native);
+      this.visibility = new NativeVisibility(native);
+      this.visibility.update(this.config, this.currentHass.states[id]);
       this.clearStatus();
       this.fetchEntry(native, id);
     }).catch(() => {
       if (generation !== this.generation || !this.isConnected) return;
       this.loading = false;
       this.failed = true;
+      this.visibility?.disconnect();
+      this.visibility = void 0;
       this.native?.remove();
       this.native = void 0;
       this.render();
@@ -313,6 +635,8 @@ var NativeMoreInfoCard = class extends HTMLElement {
     void registryEntry(hass, id).then((entry) => {
       if (generation === this.registryGeneration && this.native === native && this.isConnected && !this.offline()) {
         native.entry = entry;
+        const state = this.currentHass?.states[id];
+        if (state && this.config) this.visibility?.update(this.config, state);
       }
     });
   }
@@ -323,6 +647,6 @@ catalog.customCards ??= [];
 if (!catalog.customCards.some((card) => card.type === TAG)) catalog.customCards.push({
   type: TAG,
   name: "Native More Info Card",
-  description: "Experimental native cover controls. YAML configuration only.",
+  description: "Experimental native cover controls with adaptive configuration.",
   preview: false
 });

@@ -54,3 +54,14 @@ The CI workflow runs both suites. Neither passing mocks nor merely rendering a c
 - Recorder is included in the disposable HA configuration: the frontend needs its `recorder/info` command even for this dashboard.
 - The local runner has restricted network discovery; its temporary HA launcher supplied loopback-only network discovery. The product and installed frontend were unchanged. CI uses normal HA startup. Network discovery and physical devices were not tested.
 - This is a feasibility checkpoint, not a release gate completion: touch/pointer drag and animation fidelity, tilt actions, dialog coexistence, Masonry clipping, least-privilege accounts and wider compatibility remain open.
+
+
+## Adaptive visibility and editor
+
+The universal configuration contract (`visibility.ts`) is separate from the domain profile registry (`visibility-registry.ts`). A profile supplies safe discovery of available semantic roles and a scoped mapping to native component hosts. The shared `NativeVisibility` engine owns mutation observation, reversible display overrides, cleanup, and remount handling. The shared `native-card-editor` uses native `ha-form` controls; it derives options from the same profile and selected entity's capabilities without mounting interactive content.
+
+The first profile is covers. Future domains require profile-level mapping and actual native runtime tests, not separate cards or editors. Reserved semantic options (secondary controls, history and logbook) are not shown or implemented for covers because no independent component has been validated for them. Unknown native layouts are left intact; direct selectors never traverse nested group controls. Stop-capable entities keep the entire button row and unavailable/unknown entities keep their state text. Position/tilt mode selection stays visible when other mode-dependent controls remain visible.
+
+This is deliberately hybrid discovery: capability and registry prediction in the editor (read only); actual native component discovery in the running dashboard. HA exposes no safe public dry-render/discovery API. An editor option predicted for a known HA layout may be a no-op on a future incompatible frontend. The default configuration does not observe or modify the native component tree at all.
+
+Additional test gates: adaptive editor option selection, preserving omitted/temporarily unsupported config, correct feature masks, Stop protection, native instance identity with visibility changes, and actual HA editor save flow.

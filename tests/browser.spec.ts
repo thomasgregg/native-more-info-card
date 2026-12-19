@@ -86,3 +86,32 @@ test('name is opt-in and toggling it preserves native control identity', async (
   expect(await native.evaluate((el,old)=>el===old,original)).toBeTruthy();
   expect(await page.evaluate(()=> (window as any).fixture.mounts)).toBe(1);
 });
+
+test("adaptive editor preserves hidden config and never mounts native controls",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;w.defineNative();
+    w.editor=document.createElement("native-more-info-card-editor");
+    w.editor.setConfig({entity:"cover.a",show_favorites:false,grid_options:{columns:6}});
+    const hass=w.hassFor();hass.states["cover.a"].attributes.supported_features=7;
+    hass.states["cover.b"].attributes.supported_features=11;
+    w.editor.hass=hass;
+    document.body.append(w.editor);
+    w.changes=[];w.editor.addEventListener("config-changed",(e:any)=>w.changes.push(e.detail.config));
+  });
+  const form=page.locator("ha-form");
+  await expect.poll(()=>form.evaluate((e:any)=>e.schema.map((s:any)=>s.name))).toEqual(["entity","show_name","show_state","show_control","show_buttons","show_favorites"]);
+  await page.evaluate(()=>{
+    const w=window as any;const f=w.editor.querySelector("ha-form");
+    f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,show_buttons:false}},bubbles:true}));
+  });
+  expect(await page.evaluate(()=> (window as any).changes[0])).toEqual({entity:"cover.a",show_favorites:false,grid_options:{columns:6},show_buttons:false});
+  await page.evaluate(()=>{
+    const w=window as any;const f=w.editor.querySelector("ha-form");
+    f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,entity:"cover.b"}},bubbles:true}));
+  });
+  await expect.poll(()=>form.evaluate((e:any)=>e.schema.map((s:any)=>s.name))).toEqual(["entity","show_name","show_state","show_control"]);
+  await expect(page.getByText("Action buttons remain visible because this cover supports Stop.")).toBeVisible();
+  expect(await page.evaluate(()=> (window as any).changes[1])).toEqual({entity:"cover.b",show_favorites:false,grid_options:{columns:6},show_buttons:false});
+  await expect(page.locator("ha-more-info-info")).toHaveCount(0);
+  expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual([]);
+});

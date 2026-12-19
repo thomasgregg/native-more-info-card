@@ -1,3 +1,5 @@
+import { NativeVisibility } from "./native-visibility.ts";
+import "./native-card-editor.ts";
 import { validateConfig } from "./config.ts";
 import { registryEntry } from "./entity-registry.ts";
 import { localize, type Message } from "./localize.ts";
@@ -17,6 +19,13 @@ class NativeMoreInfoCard extends HTMLElement {
   private status?: HTMLElement;
   private body?: HTMLElement;
   private native?: NativeInfo;
+  private visibility?: NativeVisibility;
+
+  static getConfigElement() { return document.createElement("native-more-info-card-editor"); }
+  static getStubConfig(hass?: Hass) {
+    const entity = Object.keys(hass?.states ?? {}).find(id=>id.startsWith("cover."));
+    return { entity: entity ?? "cover.example" };
+  }
   private generation = 0;
   private registryGeneration = 0;
   private loading = false;
@@ -64,6 +73,8 @@ class NativeMoreInfoCard extends HTMLElement {
     this.failed = false;
     this.wasOffline = false;
     this.connection = undefined;
+    this.visibility?.disconnect();
+    this.visibility = undefined;
     this.native?.remove();
     this.native = undefined;
     if (this.body) this.body.inert = false;
@@ -158,6 +169,7 @@ class NativeMoreInfoCard extends HTMLElement {
     }
     if (this.native) {
       updateNativeInfo(this.native, hass);
+      this.visibility?.update(this.config, entity);
       if (reconnected || this.connection !== hass.connection) this.fetchEntry(this.native, id);
       this.clearStatus();
       return;
@@ -177,12 +189,16 @@ class NativeMoreInfoCard extends HTMLElement {
       if (!("entityId" in Object.getPrototypeOf(native))) throw new Error("Native view not upgraded");
       this.native = native;
       this.body!.append(native);
+      this.visibility = new NativeVisibility(native);
+      this.visibility.update(this.config!, this.currentHass.states[id]);
       this.clearStatus();
       this.fetchEntry(native, id);
     }).catch(() => {
       if (generation !== this.generation || !this.isConnected) return;
       this.loading = false;
       this.failed = true;
+      this.visibility?.disconnect();
+      this.visibility = undefined;
       this.native?.remove();
       this.native = undefined;
       this.render();
@@ -196,6 +212,8 @@ class NativeMoreInfoCard extends HTMLElement {
     void registryEntry(hass, id).then(entry => {
       if (generation === this.registryGeneration && this.native === native && this.isConnected && !this.offline()) {
         native.entry = entry;
+        const state = this.currentHass?.states[id];
+        if (state && this.config) this.visibility?.update(this.config,state);
       }
     });
   }
@@ -206,6 +224,6 @@ const catalog = window as Window & { customCards?: Array<{ type: string; name: s
 catalog.customCards ??= [];
 if (!catalog.customCards.some(card => card.type === TAG)) catalog.customCards.push({
   type: TAG, name: "Native More Info Card",
-  description: "Experimental native cover controls. YAML configuration only.",
+  description: "Experimental native cover controls with adaptive configuration.",
   preview: false,
 });
