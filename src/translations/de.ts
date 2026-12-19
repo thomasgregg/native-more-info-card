@@ -1,5 +1,6 @@
 export default {
   entity: "Entität",
+  name: "Name",
   show_name: "Name anzeigen",
   show_state: "Zustand anzeigen",
   show_control: "Grafische Steuerung anzeigen",

@@ -12,6 +12,7 @@ export const translations = { en, de, fr } satisfies Record<string, Record<Messa
 // changes, the card's own translations remain usable.
 const nativeKeys: Partial<Record<Message, string>> = {
   entity: "ui.panel.lovelace.editor.card.generic.entity",
+  name: "ui.panel.lovelace.editor.card.generic.name",
   show_name: "ui.panel.lovelace.editor.card.generic.show_name",
   show_state: "ui.panel.lovelace.editor.card.generic.show_state",
   open: "ui.panel.lovelace.cards.show_more_info",

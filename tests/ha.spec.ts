@@ -66,6 +66,41 @@ test('real HA: cold start, native controls, correct state and interaction',async
   await expect(first.getByRole('heading',{name:'Lab Shutter',exact:true})).toHaveCount(0);
   await expect(cards.nth(1).getByRole('heading',{name:'Lab Gate',exact:true})).toBeVisible();
   await expect(cards.nth(2).getByRole('heading',{name:'Lab Shutter',exact:true})).toHaveCount(0);
+  // Compare the supported slotted native header to ha-card's built-in
+  // header. Only the duplicate bottom padding should differ.
+  const titleCard=cards.nth(1);
+  const titleGeometry=await titleCard.evaluate(async(el:any)=>{
+    const shell=el.querySelector("ha-card")!;
+    const title=shell.querySelector("h1.card-header")!;
+    const native=el.querySelector("ha-more-info-info")!;
+    const content=native.shadowRoot!.querySelector(".content")!;
+    const read=(heading:Element)=>{
+      const css=getComputedStyle(heading);
+      return {color:css.color,fontFamily:css.fontFamily,fontSize:css.fontSize,fontWeight:css.fontWeight,lineHeight:css.lineHeight,
+        top:css.paddingTop,left:css.paddingLeft,bottom:parseFloat(css.paddingBottom),
+        gap:Math.round(content.getBoundingClientRect().top-heading.getBoundingClientRect().bottom),
+        nativeTop:parseFloat(getComputedStyle(content).paddingTop)};
+    };
+    const compact=read(title);
+    // Detached title temporarily replaced by HA's standard property on a
+    // disposable lab card, then restored before any further assertions.
+    title.remove();shell.header="Lab Gate";
+    await shell.updateComplete;
+    const standard=read(shell.shadowRoot!.querySelector("h1.card-header")!);
+    shell.header="";shell.prepend(title);
+    await shell.updateComplete;
+    return {compact,standard};
+  });
+  const {bottom:compactBottom,...compactStyle}=titleGeometry.compact;
+  const {bottom:standardBottom,...standardStyle}=titleGeometry.standard;
+  expect(compactBottom).toBe(0);
+  expect(standardBottom).toBeGreaterThan(0);
+  expect(compactStyle).toEqual(standardStyle);
+  await titleCard.evaluate((el:any)=>el.setConfig({entity:"cover.lab_gate",show_name:true,name:"Custom gate"}));
+  await expect(titleCard.getByRole("heading",{name:"Custom gate",exact:true})).toBeVisible();
+  await titleCard.evaluate((el:any)=>{el.style.width="230px";el.setConfig({entity:"cover.lab_gate",show_name:true,name:"VeryLongUnbrokenCustomGateNameThatMustWrap"});});
+  await expect.poll(()=>titleCard.locator("h1.card-header").evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+  await titleCard.evaluate((el:any)=>{el.style.removeProperty("width");el.setConfig({entity:"cover.lab_gate",show_name:true});});
   const initial=await request.get(origin+'/api/states/cover.lab_shutter',{headers});
   expect((await initial.json()).attributes.current_position).toBe(65);
   // First exercise an actual native button, then the native keyboard slider.
@@ -189,6 +224,18 @@ test('real HA: cold start, native controls, correct state and interaction',async
   await expect(editor.getByText("Show name",{exact:true})).toBeVisible();
   await expect(editor.getByText("Show action buttons",{exact:true})).toBeVisible();
   await expect(editor.getByText("Show favorite positions",{exact:true})).toBeVisible();
+  const nameSwitch=editor.locator("ha-selector-boolean").filter({hasText:"Show name"});
+  const nameInput=editor.locator("ha-selector-text input");
+  await expect(nameInput).toHaveCount(0);
+  await nameSwitch.locator("ha-switch").click();
+  await expect(nameInput).toBeVisible();
+  await expect(nameInput).toHaveAttribute("placeholder","Lab Shutter");
+  await expect(nameInput).toHaveValue("");
+  await nameInput.fill("Office shutter");
+  await expect(page.locator("hui-dialog-edit-card native-more-info-card").getByRole("heading",{name:"Office shutter",exact:true})).toBeVisible();
+  await nameInput.fill("");
+  await expect(page.locator("hui-dialog-edit-card native-more-info-card").getByRole("heading",{name:"Lab Shutter",exact:true})).toBeVisible();
+  await nameInput.fill("Office shutter");
   const buttonSwitch=editor.locator("ha-selector-boolean").filter({hasText:"Show action buttons"});
   const warning=editor.getByText("Hiding action buttons removes the Stop button from this card. Stop remains available in More Info.");
   await expect(warning).toBeHidden();
@@ -201,6 +248,7 @@ test('real HA: cold start, native controls, correct state and interaction',async
   await page.getByRole("button",{name:"Save",exact:true}).click();
   await page.getByRole("button",{name:"Done",exact:true}).click();
   await expect(page.locator("native-more-info-card ha-more-info-cover-buttons")).toBeHidden();
+  await expect(page.locator("native-more-info-card").getByRole("heading",{name:"Office shutter",exact:true})).toBeVisible();
   await expect(page.locator("native-more-info-card ha-state-control-cover")).toBeVisible();
   expect(commands).toHaveLength(3);
   // Actual Sections layout, including an old undersized fixed row and the

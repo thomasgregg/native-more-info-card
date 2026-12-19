@@ -1,6 +1,7 @@
 import { cardSize, contentRows, gridOptions, pickerCardSize, PICKER_MAX_ROWS } from "../src/card-layout.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { cardName } from "../src/card-name.ts";
 import { validateConfig } from "../src/config.ts";
 import { NativeInfoLoader, INFO_TAG, COVER_TAG } from "../src/native-info-loader.ts";
 import { registryEntry } from "../src/entity-registry.ts";
@@ -163,4 +164,18 @@ test("layout uses measured content and native grid metrics, never estimates a mi
 
 test("picker metadata projects exactly the measured row count without double rounding",()=>{
   for(let rows=1;rows<=PICKER_MAX_ROWS;rows++)assert.equal(contentRows(pickerCardSize(rows)*50),rows);
+});
+
+test("name override is optional, plain text, and independent of show_name",()=>{
+  const entity={entity_id:"cover.a",state:"open",attributes:{friendly_name:"Gate"}};
+  const hass:Hass={states:{"cover.a":entity},formatEntityName:()=>"Native gate"};
+  const config={entity:"cover.a",show_name:true};
+  assert.equal(cardName(config,hass),"Native gate");
+  assert.equal(cardName({...config,name:" Custom gate "},hass),"Custom gate");
+  assert.equal(cardName({...config,name:"<b>Gate</b>"},hass),"<b>Gate</b>");
+  assert.equal(cardName({...config,name:"  "},hass),"Native gate");
+  assert.equal(cardName({...config,name:"Custom",show_name:false},hass),"");
+  assert.equal(cardName(config,{states:{}}),"cover.a");
+  for(const name of [null,1,false,{}])assert.throws(()=>validateConfig({...config,name}),/name must be a string/);
+  assert.equal(validateConfig({...config,name:"Custom"}).name,"Custom");
 });

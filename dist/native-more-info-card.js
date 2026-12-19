@@ -306,6 +306,15 @@ var NativeVisibility = class {
   }
 };
 
+// src/card-name.ts
+function entityName(hass, id) {
+  const entity = hass.states[id];
+  return entity ? hass.formatEntityName?.(entity) || (typeof entity.attributes.friendly_name === "string" && entity.attributes.friendly_name || id) : id;
+}
+function cardName(config, hass) {
+  return config.show_name === true ? config.name?.trim() || entityName(hass, config.entity) : "";
+}
+
 // src/async.ts
 async function bounded(promise, ms) {
   let timer;
@@ -344,6 +353,7 @@ function registryEntry(hass, entityId) {
 // src/translations/en.ts
 var en_default = {
   entity: "Entity",
+  name: "Name",
   show_name: "Show name",
   show_state: "Show state",
   show_control: "Show graphical control",
@@ -365,6 +375,7 @@ var en_default = {
 // src/translations/de.ts
 var de_default = {
   entity: "Entit\xE4t",
+  name: "Name",
   show_name: "Name anzeigen",
   show_state: "Zustand anzeigen",
   show_control: "Grafische Steuerung anzeigen",
@@ -386,6 +397,7 @@ var de_default = {
 // src/translations/fr.ts
 var fr_default = {
   entity: "Entit\xE9",
+  name: "Nom",
   show_name: "Afficher le nom",
   show_state: "Afficher l\u2019\xE9tat",
   show_control: "Afficher la commande graphique",
@@ -408,6 +420,7 @@ var fr_default = {
 var translations = { en: en_default, de: de_default, fr: fr_default };
 var nativeKeys = {
   entity: "ui.panel.lovelace.editor.card.generic.entity",
+  name: "ui.panel.lovelace.editor.card.generic.name",
   show_name: "ui.panel.lovelace.editor.card.generic.show_name",
   show_state: "ui.panel.lovelace.editor.card.generic.show_state",
   open: "ui.panel.lovelace.cards.show_more_info",
@@ -498,15 +511,18 @@ var NativeCardEditor = class extends HTMLElement {
     }
     const entity = hass.states[config.entity];
     this.available = discoverOptions(entity, this.registry);
-    const labels = Object.fromEntries(["entity", ...this.available].map((name) => [name, localize(hass, name === "entity" ? "entity" : optionLabels[name])]));
-    const schemaKey = JSON.stringify([languageOf(hass), this.available, labels]);
+    const showName = optionEnabled(config, "show_name");
+    const names = ["entity", ...this.available.flatMap((key) => key === "show_name" && showName ? [key, "name"] : [key])];
+    const labels = Object.fromEntries(names.map((name) => [name, localize(hass, name === "entity" ? "entity" : name === "name" ? "name" : optionLabels[name])]));
+    const placeholder = showName ? entityName(hass, config.entity) : void 0;
+    const schemaKey = JSON.stringify([languageOf(hass), names, labels, placeholder]);
     this.form.hass = hass;
     if (this.schemaKey !== schemaKey) {
       this.schemaKey = schemaKey;
       this.form.computeLabel = (field) => labels[field.name];
-      this.form.schema = [{ name: "entity", selector: { entity: { filter: [{ domain: "cover" }] } } }, ...this.available.map((name) => ({ name, selector: { boolean: {} } }))];
+      this.form.schema = names.map((name) => name === "entity" ? { name, selector: { entity: { filter: [{ domain: "cover" }] } } } : name === "name" ? { name, default: placeholder, selector: { text: {} } } : { name, selector: { boolean: {} } });
     }
-    const data = { entity: config.entity, ...Object.fromEntries(this.available.map((key) => [key, optionEnabled(config, key)])) };
+    const data = { entity: config.entity, ...Object.fromEntries(this.available.map((key) => [key, optionEnabled(config, key)])), ...showName ? { name: config.name ?? "" } : {} };
     const dataKey = JSON.stringify(data);
     if (dataKey !== this.dataKey) {
       this.dataKey = dataKey;
@@ -523,6 +539,10 @@ var NativeCardEditor = class extends HTMLElement {
     if (!value || !this.config || typeof value.entity !== "string" || !/^cover\.[a-z0-9_]+$/.test(value.entity)) return;
     const updated = { ...this.config, entity: value.entity };
     if (value.entity === this.config.entity) {
+      if (optionEnabled(this.config, "show_name")) {
+        if (typeof value.name === "string" && value.name.trim()) updated.name = value.name;
+        else if (value.name == null || typeof value.name === "string") delete updated.name;
+      }
       for (const key of this.available) if (typeof value[key] === "boolean" && value[key] !== optionEnabled(this.config, key)) {
         const defaultValue = key !== "show_name";
         if (value[key] === defaultValue) delete updated[key];
@@ -547,6 +567,7 @@ function validateConfig(input) {
   for (const option of VISIBILITY_OPTIONS) {
     if (config[option] !== void 0 && typeof config[option] !== "boolean") throw new Error(`${option} must be a boolean.`);
   }
+  if (config.name !== void 0 && typeof config.name !== "string") throw new Error("name must be a string.");
   return { ...config };
 }
 
@@ -605,6 +626,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
   inputConfig;
   currentHass;
   shell;
+  heading;
   status;
   body;
   native;
@@ -722,6 +744,10 @@ var NativeMoreInfoCard = class extends HTMLElement {
     if (this.shell) return;
     this.style.display = "block";
     this.shell = this.ownerDocument.createElement("ha-card");
+    this.heading = this.ownerDocument.createElement("h1");
+    this.heading.className = "card-header";
+    this.heading.style.paddingBlockEnd = "0";
+    this.heading.style.overflowWrap = "anywhere";
     this.status = this.ownerDocument.createElement("div");
     this.status.className = "card-content";
     this.status.hidden = true;
@@ -789,8 +815,12 @@ var NativeMoreInfoCard = class extends HTMLElement {
     const hass = this.currentHass;
     const id = this.config.entity;
     const entity = hass.states?.[id];
-    const title = this.config.show_name === true ? entity ? hass.formatEntityName?.(entity) ?? (typeof entity.attributes.friendly_name === "string" ? entity.attributes.friendly_name : id) : id : "";
-    if (this.shell.header !== title) this.shell.header = title;
+    const title = cardName(this.config, hass);
+    const heading = this.heading;
+    if (title) {
+      if (heading.textContent !== title) heading.textContent = title;
+      if (!heading.parentElement) this.shell.prepend(heading);
+    } else heading.remove();
     if (this.offline()) {
       if (!this.wasOffline) {
         this.registryGeneration++;

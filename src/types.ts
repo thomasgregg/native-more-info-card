@@ -22,6 +22,7 @@ export interface CardConfig {
   type?: string;
   entity: string;
   show_name?: boolean;
+  name?: string;
   show_state?: boolean;
   show_control?: boolean;
   show_buttons?: boolean;

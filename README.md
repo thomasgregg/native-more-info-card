@@ -17,7 +17,7 @@ type: custom:native-more-info-card
 entity: cover.example
 ```
 
-The card uses a native card shell. The optional card header is **hidden by default**; set `show_name: true` to display the entity name using the standard HA card header. `show_name: false` (or omitting the option) leaves the native More Info content without an extra title. The native-style card editor automatically offers relevant controls for the selected cover; the preview shows the same native content with all device interaction blocked. HACS packaging and additional entity domains are future work.
+The card uses a native card shell. The optional card header is **hidden by default**; set `show_name: true` to display the entity name using HA’s native card-header typography. With Show name enabled, the editor offers an optional **Name** field. Leave it empty to follow the entity name dynamically, or enter a card-specific title. Hiding the title preserves any explicit name. The title uses HA’s supported slotted header styling with only the redundant bottom padding removed, because the native More Info content already provides its own top padding. `show_name: false` (or omitting the option) leaves the native More Info content without an extra title. The native-style card editor automatically offers relevant controls for the selected cover; the preview shows the same native content with all device interaction blocked. HACS packaging and additional entity domains are future work.
 
 ## Layout and sizing
 
@@ -45,16 +45,19 @@ The name is off by default; all native content is on by default.
 | Option | Default | Availability |
 | --- | --- | --- |
 | `show_name` | `false` | All covers |
+| `name` | Entity name | Optional custom title; used only when `show_name: true` |
 | `show_state` | `true` | Native state and last changed |
 | `show_control` | `true` | Graphical control |
 | `show_buttons` | `true` | When action buttons exist (including Stop) |
 | `show_favorites` | `true` | Position or tilt support and entity registry entry |
 
-Example: a graphical gate without the action buttons or favorites.
+Example: a graphical gate with a custom title, without the action buttons or favorites.
 
 ```yaml
 type: custom:native-more-info-card
 entity: cover.example
+show_name: true
+name: Driveway gate
 show_buttons: false
 show_favorites: false
 ```

@@ -79,18 +79,24 @@ test('100 attach/detach cycles balance native instance lifetimes',async ({page})
 test('name is opt-in and toggling it preserves native control identity', async ({page})=>{
   await page.evaluate(()=>{const w=window as any;w.defineNative();w.card=w.cardFor();});
   await expect(page.locator('ha-more-info-info')).toHaveCount(1);
-  const card=page.locator('ha-card');
+  const heading=page.locator('ha-card > h1.card-header');
   const native=page.locator('ha-more-info-info');
   const original=await native.elementHandle();
-  await expect(card).toHaveJSProperty('header','');
+  await expect(heading).toHaveCount(0);
   await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.a',show_name:true});});
-  await expect(card).toHaveJSProperty('header','A');
+  await expect(heading).toHaveText('A');
   await page.evaluate(()=>{const w=window as any;const hass=w.hassFor();hass.states['cover.a'].attributes.friendly_name='Renamed';w.card.hass=hass;});
-  await expect(card).toHaveJSProperty('header','Renamed');
-  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.a',show_name:false});});
-  await expect(card).toHaveJSProperty('header','');
-  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.a',show_name:true});w.card.setConfig({entity:'cover.a'});});
-  await expect(card).toHaveJSProperty('header','');
+  await expect(heading).toHaveText('Renamed');
+  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.a',show_name:true,name:'My gate'});});
+  await expect(heading).toHaveText('My gate');
+  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.a',show_name:false,name:'My gate'});});
+  await expect(heading).toHaveCount(0);
+  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.a',show_name:true,name:'My gate'});});
+  await expect(heading).toHaveText('My gate');
+  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.a',show_name:true,name:'   '});});
+  await expect(heading).toHaveText('Renamed');
+  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.a'});});
+  await expect(heading).toHaveCount(0);
   expect(await native.evaluate((el,old)=>el===old,original)).toBeTruthy();
   expect(await page.evaluate(()=> (window as any).fixture.mounts)).toBe(1);
 });
@@ -256,4 +262,31 @@ test("theme metadata update remeasures row metrics without a native resize",asyn
   await page.evaluate(()=>{const w=window as any;w.card.style.setProperty("--row-height","40px");w.card.style.setProperty("--row-gap","5px");w.card.hass={...w.hassFor(),themes:{}};});
   await expect.poll(rows).toBe(5);
   expect(await page.locator("ha-card").evaluate(el=>el.getBoundingClientRect().height)).toBe(height);
+});
+
+test("editor name field follows visibility, preserves override, clears back to entity default",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;w.editor=document.createElement("native-more-info-card-editor");
+    w.editor.setConfig({entity:"cover.a"});w.editor.hass=w.hassFor();document.body.append(w.editor);
+    w.changes=[];w.editor.addEventListener("config-changed",(e:any)=>w.changes.push(e.detail.config));
+    w.edit=(update:any)=>{const f=w.editor.querySelector("ha-form");f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,...update}},bubbles:true}));};
+  });
+  const form=page.locator("ha-form");
+  const field=()=>form.evaluate((e:any)=>e.schema.find((s:any)=>s.name==="name")??null);
+  expect(await field()).toBeNull();
+  await page.evaluate(()=> (window as any).edit({show_name:true}));
+  expect(await field()).toEqual({name:"name",default:"A",selector:{text:{}}});
+  expect(await form.evaluate((e:any)=>e.data.name)).toBe("");
+  await page.evaluate(()=> (window as any).edit({name:"Custom name"}));
+  expect(await form.evaluate((e:any)=>e.data.name)).toBe("Custom name");
+  await page.evaluate(()=> (window as any).edit({show_name:false}));
+  expect(await field()).toBeNull();
+  await page.evaluate(()=> (window as any).edit({show_name:true}));
+  expect(await form.evaluate((e:any)=>e.data.name)).toBe("Custom name");
+  await page.evaluate(()=> (window as any).edit({entity:"cover.b"}));
+  expect(await field()).toEqual({name:"name",default:"B",selector:{text:{}}});
+  expect(await form.evaluate((e:any)=>e.data.name)).toBe("Custom name");
+  await page.evaluate(()=>{const w=window as any;const f=w.editor.querySelector("ha-form");const {name,...value}=f.data;f.dispatchEvent(new CustomEvent("value-changed",{detail:{value},bubbles:true}));});
+  expect(await page.evaluate(()=> (window as any).changes.at(-1))).toEqual({entity:"cover.b",show_name:true});
+  expect(await form.evaluate((e:any)=>e.data.name)).toBe("");
 });

@@ -10,5 +10,6 @@ export function validateConfig(input: unknown): CardConfig {
   for (const option of VISIBILITY_OPTIONS) {
     if (config[option] !== undefined && typeof config[option] !== "boolean") throw new Error(`${option} must be a boolean.`);
   }
+  if (config.name !== undefined && typeof config.name !== "string") throw new Error("name must be a string.");
   return { ...config };
 }

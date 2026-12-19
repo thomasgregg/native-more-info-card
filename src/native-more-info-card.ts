@@ -2,6 +2,7 @@ import { cardSize, gridOptions, measuredRows, fixedGridRows } from "./card-layou
 import { readPreviewRows, publishPreviewRows, releasePreviewRows, previewGridOptions, previewCardSize } from "./layout-preview-bridge.ts";
 import { NativeVisibility } from "./native-visibility.ts";
 import "./native-card-editor.ts";
+import { cardName } from "./card-name.ts";
 import { validateConfig } from "./config.ts";
 import { registryEntry } from "./entity-registry.ts";
 import { localize, type Message } from "./localize.ts";
@@ -18,7 +19,8 @@ class NativeMoreInfoCard extends HTMLElement {
   private config?: CardConfig;
   private inputConfig?: object;
   private currentHass?: Hass;
-  private shell?: HTMLElement & { header?: string };
+  private shell?: HTMLElement;
+  private heading?: HTMLElement;
   private status?: HTMLElement;
   private body?: HTMLElement;
   private native?: NativeInfo;
@@ -142,6 +144,13 @@ class NativeMoreInfoCard extends HTMLElement {
     // Light DOM preserves HA's actual event/context path and scoped registry.
     this.style.display = "block";
     this.shell = this.ownerDocument.createElement("ha-card");
+    // ha-card explicitly supports a slotted .card-header with its native
+    // typography, color and inline padding. Its ordinary bottom padding
+    // duplicates the native More Info content's own top padding.
+    this.heading = this.ownerDocument.createElement("h1");
+    this.heading.className = "card-header";
+    this.heading.style.paddingBlockEnd = "0";
+    this.heading.style.overflowWrap = "anywhere";
     this.status = this.ownerDocument.createElement("div");
     this.status.className = "card-content";
     this.status.hidden = true;
@@ -208,11 +217,12 @@ class NativeMoreInfoCard extends HTMLElement {
     const hass = this.currentHass;
     const id = this.config.entity;
     const entity = hass.states?.[id];
-    const title = this.config.show_name === true
-      ? (entity ? hass.formatEntityName?.(entity) ??
-        (typeof entity.attributes.friendly_name === "string" ? entity.attributes.friendly_name : id) : id)
-      : "";
-    if (this.shell!.header !== title) this.shell!.header = title;
+    const title = cardName(this.config,hass);
+    const heading=this.heading!;
+    if (title) {
+      if(heading.textContent!==title)heading.textContent=title;
+      if(!heading.parentElement)this.shell!.prepend(heading);
+    } else heading.remove();
 
     if (this.offline()) {
       if (!this.wasOffline) {

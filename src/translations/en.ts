@@ -1,5 +1,6 @@
 export default {
   entity: "Entity",
+  name: "Name",
   show_name: "Show name",
   show_state: "Show state",
   show_control: "Show graphical control",
