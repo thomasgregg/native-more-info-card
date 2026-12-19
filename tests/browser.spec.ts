@@ -1,0 +1,69 @@
+import {test, expect} from '@playwright/test';
+
+test.beforeEach(async ({page}) => {
+  await page.goto('http://127.0.0.1:8765');
+  await page.evaluate(() => customElements.whenDefined('native-more-info-card'));
+});
+test('cold start waits for native definition, then mounts inside HA context',async ({page})=>{
+  await page.evaluate(()=> (window as any).cardFor());
+  await expect(page.getByText('Loading native controls…')).toBeVisible();
+  await page.evaluate(()=> (window as any).defineNative());
+  await expect(page.locator('ha-more-info-info')).toHaveCount(1);
+  await expect(page.locator('ha-more-info-info button')).toHaveText('open');
+  expect(await page.evaluate(()=> (window as any).fixture.context)).toBe(1);
+});
+test('1000 state updates preserve native element identity and do not reload registry',async ({page})=>{
+  await page.evaluate(()=>{const w=window as any;w.defineNative();w.card=w.cardFor();});
+  await expect(page.locator('ha-more-info-info')).toHaveCount(1);
+  const result=await page.evaluate(()=>{const w=window as any;const node=w.card.querySelector('ha-more-info-info');for(let i=0;i<1000;i++)w.card.hass=w.hassFor(String(i));return {same:node===w.card.querySelector('ha-more-info-info'),mounts:w.fixture.mounts,registry:w.fixture.registry.length};});
+  expect(result).toEqual({same:true,mounts:1,registry:1});
+  await expect(page.locator('ha-more-info-info button')).toHaveText('999');
+});
+test('two cards have independent entity commands; same entity requests deduplicate',async ({page})=>{
+  await page.evaluate(()=>{const w=window as any;w.defineNative();w.cardFor('cover.a');w.cardFor('cover.b');w.cardFor('cover.a');});
+  await expect(page.locator('ha-more-info-info')).toHaveCount(3);
+  await page.locator('ha-more-info-info button').nth(1).click();await page.locator('ha-more-info-info button').nth(2).click();
+  expect(await page.evaluate(()=>{const f=(window as any).fixture;return {commands:f.commands,registry:f.registry};})).toEqual({commands:['cover.b','cover.a'],registry:['cover.a','cover.b']});
+});
+test('entity changes ignore stale registry responses and update only correct view',async ({page})=>{
+  await page.evaluate(()=>{const w=window as any;w.defineNative();w.card=w.cardFor();});
+  await expect(page.locator('ha-more-info-info button')).toHaveText('open');
+  await page.evaluate(()=>{const w=window as any;w.card.setConfig({entity:'cover.b'});});
+  await expect(page.locator('ha-more-info-info button')).toHaveText('closed');
+  await page.evaluate(()=>{const w=window as any;for(const waiter of w.fixture.waiters)waiter.resolve({entity_id:waiter.id});});
+  await expect.poll(()=>page.evaluate(()=> (window as any).card.querySelector('ha-more-info-info').entry?.entity_id)).toBe('cover.b');
+});
+test('removed while loading never mounts; reattachment initializes once',async ({page})=>{
+  await page.evaluate(()=>{const w=window as any;w.card=w.cardFor();w.card.remove();w.defineNative();});
+  await expect.poll(()=>page.evaluate(()=> (window as any).fixture.mounts)).toBe(0);
+  await page.evaluate(()=>document.body.append((window as any).card));
+  await expect(page.locator('ha-more-info-info')).toHaveCount(1);
+  expect(await page.evaluate(()=> (window as any).fixture.mounts)).toBe(1);
+});
+test('preview never mounts native controls or requests registry',async ({page})=>{
+  await page.evaluate(()=>{const w=window as any;w.defineNative();w.cardFor('cover.a',true);});
+  await expect(page.getByText('Native cover controls are available on the dashboard.')).toBeVisible();
+  await expect(page.locator('ha-more-info-info')).toHaveCount(0);
+  expect(await page.evaluate(()=> (window as any).fixture.registry)).toEqual([]);
+});
+test('missing entity and disconnect recover and offline body is inert',async ({page})=>{
+  await page.evaluate(()=>{const w=window as any;w.defineNative();w.card=w.cardFor();});
+  await expect(page.locator('ha-more-info-info')).toHaveCount(1);
+  await page.evaluate(()=>{const w=window as any;w.card.hass={...w.hassFor(),connected:false};});
+  await expect(page.getByText('Home Assistant is disconnected.')).toBeVisible();
+  expect(await page.locator('ha-more-info-info').evaluate(e=>(e.parentElement as HTMLElement).inert)).toBeTruthy();
+  await page.evaluate(()=>{const w=window as any;w.card.hass=w.hassFor();});
+  await expect(page.getByText('Home Assistant is disconnected.')).toHaveCount(0);
+  expect(await page.locator('ha-more-info-info').evaluate(e=>(e.parentElement as HTMLElement).inert)).toBeFalsy();
+  await page.evaluate(()=>{const w=window as any;w.card.hass={...w.hassFor(),states:{}};});
+  await expect(page.getByText('Entity not available.')).toBeVisible();
+  await expect(page.locator('ha-more-info-info')).toHaveCount(0);
+  await page.evaluate(()=>{const w=window as any;w.card.hass=w.hassFor();});
+  await expect(page.locator('ha-more-info-info')).toHaveCount(1);
+});
+test('100 attach/detach cycles balance native instance lifetimes',async ({page})=>{
+  await page.evaluate(()=>{const w=window as any;w.defineNative();w.card=w.cardFor();});
+  await expect(page.locator('ha-more-info-info')).toHaveCount(1);
+  const result=await page.evaluate(async()=>{const w=window as any;for(let i=0;i<100;i++){w.card.remove();document.body.append(w.card);await new Promise(r=>setTimeout(r,0));}w.card.remove();return {mounts:w.fixture.mounts,unmounts:w.fixture.unmounts};});
+  expect(result.mounts).toBe(101);expect(result.mounts).toBe(result.unmounts);
+});

@@ -2,28 +2,42 @@
 
 Home Assistant's native entity controls, directly on your dashboard.
 
-## Project goal
+**Status: experimental cover-only feasibility prototype. Not a release or a supported installation.**
 
-A lightweight, universal dashboard card that embeds Home Assistant's own native More Info entity content. The goal is to reuse native controls and behavior rather than implement separate controls for each domain.
+## Approach
 
-## Design principles
+Embed Home Assistant's own `ha-more-info-info` component, which selects and renders native entity controls. The card does not recreate controls, patch the HA frontend, open a hidden dialog, poll entity states, or create a backend integration.
 
-- Reuse Home Assistant's native frontend components, controls, typography, and theming.
-- Support responsive sizing in dashboard layouts.
-- Keep the implementation thin and independent of a backend integration.
-- Avoid custom control recreations, CSS overrides, and patches to Home Assistant Core.
+The first milestone is native animated cover controls. Other domains will be evaluated after the runtime feasibility gate.
 
-## Initial milestone
-
-Validate a proof of concept with animated cover controls, then evaluate the remaining entity domains, lifecycle handling, responsive layouts, and compatibility before expanding support.
-
-Planned card configuration:
+Planned configuration (cover prototype):
 
 ```yaml
 type: custom:native-more-info-card
 entity: cover.example
 ```
 
-## Status
+The card uses a native card shell and the existing entity title. Sections default to a full-width card with automatic height. No internal component styling is overridden. The editor, HACS packaging, and universal entity support are future work.
 
-Early development. The configuration above is proposed; no installable release is available yet.
+## Development
+
+Requires Node.js 24.
+
+```sh
+npm ci
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+npm run test:browser
+```
+
+The compiled module is generated in `dist/native-more-info-card.js`.
+
+For real frontend tests, see [architecture and test plan](docs/architecture.md). The test suite uses disposable simulated covers and never accesses a real home.
+
+## Compatibility
+
+The initial source baseline is Home Assistant 2026.12.2 (frontend 20261125.5). The native Information element is internal to HA and not a stable public custom-card API. Support must be established through real frontend testing before publishing a release.
+
+No license has been selected yet.

@@ -1,0 +1,55 @@
+name: Validate prototype
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wrapper:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+  native-ha:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: npm ci && npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Install exact Home Assistant test baseline
+        run: |
+          python -m pip install homeassistant==2026.12.2 home-assistant-frontend==20261125.5 pymicro-vad==1.0.1 pyspeex-noise==1.0.2
+      - name: Start disposable lab and run native tests
+        run: |
+          set -e
+          bash tests/ha/prepare.sh .ha-test
+          hass -c .ha-test > .ha-test/ha.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 120); do
+            if curl -sf http://127.0.0.1:8127/api/onboarding >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:8127/api/onboarding
+          npm run test:ha
+      - name: Lab logs
+        if: always()
+        run: tail -100 .ha-test/ha.log || true

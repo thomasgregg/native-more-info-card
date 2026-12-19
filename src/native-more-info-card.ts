@@ -1,0 +1,209 @@
+import { validateConfig } from "./config.ts";
+import { registryEntry } from "./entity-registry.ts";
+import { localize, type Message } from "./localize.ts";
+import { createNativeInfo, updateNativeInfo } from "./native-info-adapter.ts";
+import { NativeInfoLoader } from "./native-info-loader.ts";
+import type { CardConfig, CardHelpers, Hass, NativeInfo } from "./types.ts";
+
+const TAG = "native-more-info-card";
+const loader = new NativeInfoLoader(customElements, () =>
+  (window as Window & { loadCardHelpers?: () => Promise<CardHelpers> }).loadCardHelpers?.() ?? Promise.resolve(undefined),
+);
+
+class NativeMoreInfoCard extends HTMLElement {
+  private config?: CardConfig;
+  private currentHass?: Hass;
+  private shell?: HTMLElement & { header?: string };
+  private status?: HTMLElement;
+  private body?: HTMLElement;
+  private native?: NativeInfo;
+  private generation = 0;
+  private registryGeneration = 0;
+  private loading = false;
+  private failed = false;
+  private isPreview = false;
+  private connection?: object;
+  private wasOffline = false;
+  private statusKey?: Message;
+  private statusLanguage?: string;
+
+  public setConfig(input: unknown): void {
+    const config = validateConfig(input);
+    if (this.config?.entity !== config.entity) this.reset();
+    this.config = config;
+    this.render();
+  }
+
+  public set hass(hass: Hass) {
+    this.currentHass = hass;
+    this.render();
+  }
+  public get hass(): Hass | undefined { return this.currentHass; }
+
+  public set preview(value: boolean) {
+    const next = Boolean(value);
+    if (this.isPreview === next) return;
+    this.isPreview = next;
+    this.reset();
+    this.render();
+  }
+  public get preview(): boolean { return this.isPreview; }
+
+  public connectedCallback(): void { this.render(); }
+  public disconnectedCallback(): void { this.reset(); }
+
+  public getGridOptions() { return { columns: 12, min_columns: 6, rows: "auto" }; }
+  public getCardSize() {
+    return this.shell?.offsetHeight ? Math.max(1, Math.ceil(this.shell.offsetHeight / 50)) : 8;
+  }
+
+  private reset() {
+    this.generation++;
+    this.registryGeneration++;
+    this.loading = false;
+    this.failed = false;
+    this.wasOffline = false;
+    this.connection = undefined;
+    this.native?.remove();
+    this.native = undefined;
+    if (this.body) this.body.inert = false;
+    this.clearStatus();
+  }
+
+  private ensureShell() {
+    if (this.shell) return;
+    // Light DOM preserves HA's actual event/context path and scoped registry.
+    this.style.display = "block";
+    this.shell = this.ownerDocument.createElement("ha-card");
+    this.status = this.ownerDocument.createElement("div");
+    this.status.className = "card-content";
+    this.status.hidden = true;
+    this.body = this.ownerDocument.createElement("div");
+    this.shell.append(this.status, this.body);
+    this.append(this.shell);
+  }
+
+  private clearStatus() {
+    this.statusKey = undefined;
+    if (this.status) {
+      this.status.hidden = true;
+      this.status.replaceChildren();
+    }
+  }
+
+  private showStatus(key: Message) {
+    const status = this.status!;
+    const language = this.currentHass?.locale?.language ?? this.currentHass?.language;
+    if (this.statusKey === key && this.statusLanguage === language) return;
+    this.statusKey = key;
+    this.statusLanguage = language;
+    status.hidden = false;
+    status.replaceChildren();
+    const alert = this.ownerDocument.createElement("ha-alert");
+    alert.setAttribute("alert-type", key === "loading" || key === "preview" ? "info" : "warning");
+    alert.textContent = localize(this.currentHass, key);
+    status.append(alert);
+    if (key === "incompatible") {
+      const retry = this.ownerDocument.createElement("ha-button");
+      retry.textContent = localize(this.currentHass, "retry");
+      retry.addEventListener("click", () => { this.failed = false; this.render(); });
+      const more = this.ownerDocument.createElement("ha-button");
+      more.textContent = localize(this.currentHass, "open");
+      more.addEventListener("click", () => {
+        if (!this.isConnected || this.isPreview || !this.config || this.offline()) return;
+        this.dispatchEvent(new CustomEvent("hass-more-info", {
+          detail: { entityId: this.config.entity }, bubbles: true, composed: true,
+        }));
+      });
+      status.append(retry, more);
+    }
+  }
+
+  private offline() {
+    return this.currentHass?.connected === false || this.currentHass?.connection?.connected === false;
+  }
+
+  private render(): void {
+    if (!this.isConnected || !this.config || !this.currentHass) return;
+    this.ensureShell();
+    const hass = this.currentHass;
+    const id = this.config.entity;
+    const entity = hass.states?.[id];
+    const title = entity ? hass.formatEntityName?.(entity) ??
+      (typeof entity.attributes.friendly_name === "string" ? entity.attributes.friendly_name : id) : id;
+    if (this.shell!.header !== title) this.shell!.header = title;
+
+    if (this.isPreview) {
+      this.showStatus("preview");
+      return;
+    }
+    if (this.offline()) {
+      if (!this.wasOffline) {
+        this.registryGeneration++;
+        this.wasOffline = true;
+      }
+      this.body!.inert = true;
+      this.showStatus("offline");
+      return;
+    }
+    const reconnected = this.wasOffline;
+    this.wasOffline = false;
+    this.body!.inert = false;
+    if (!entity) {
+      if (this.native || this.loading || this.failed) this.reset();
+      this.showStatus("missing");
+      return;
+    }
+    if (this.native) {
+      updateNativeInfo(this.native, hass);
+      if (reconnected || this.connection !== hass.connection) this.fetchEntry(this.native, id);
+      this.clearStatus();
+      return;
+    }
+    if (this.loading) { this.showStatus("loading"); return; }
+    if (this.failed) { this.showStatus("incompatible"); return; }
+
+    this.loading = true;
+    this.showStatus("loading");
+    const generation = this.generation;
+    void loader.load().then(() => {
+      if (generation !== this.generation || !this.isConnected || this.isPreview) return;
+      this.loading = false;
+      if (this.offline() || !this.currentHass?.states?.[id]) { this.render(); return; }
+      const native = createNativeInfo(this.ownerDocument, id, this.currentHass);
+      // Do not mount unknown/scoped-registry mismatches as empty elements.
+      if (!("entityId" in Object.getPrototypeOf(native))) throw new Error("Native view not upgraded");
+      this.native = native;
+      this.body!.append(native);
+      this.clearStatus();
+      this.fetchEntry(native, id);
+    }).catch(() => {
+      if (generation !== this.generation || !this.isConnected) return;
+      this.loading = false;
+      this.failed = true;
+      this.native?.remove();
+      this.native = undefined;
+      this.render();
+    });
+  }
+
+  private fetchEntry(native: NativeInfo, id: string) {
+    const hass = this.currentHass!;
+    this.connection = hass.connection;
+    const generation = ++this.registryGeneration;
+    void registryEntry(hass, id).then(entry => {
+      if (generation === this.registryGeneration && this.native === native && this.isConnected && !this.offline()) {
+        native.entry = entry;
+      }
+    });
+  }
+}
+
+if (!customElements.get(TAG)) customElements.define(TAG, NativeMoreInfoCard);
+const catalog = window as Window & { customCards?: Array<{ type: string; name: string; description: string; preview?: boolean }> };
+catalog.customCards ??= [];
+if (!catalog.customCards.some(card => card.type === TAG)) catalog.customCards.push({
+  type: TAG, name: "Native More Info Card",
+  description: "Experimental native cover controls. YAML configuration only.",
+  preview: false,
+});

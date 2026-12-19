@@ -1,0 +1,84 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { validateConfig } from "../src/config.ts";
+import { NativeInfoLoader, INFO_TAG, COVER_TAG } from "../src/native-info-loader.ts";
+import { registryEntry } from "../src/entity-registry.ts";
+import { localize } from "../src/localize.ts";
+import type { Hass } from "../src/types.ts";
+
+function deferred<T>() {
+  let resolve!: (value: T) => void, reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+function registry() {
+  const tags = new Map<string, CustomElementConstructor>();
+  const waiters = new Map<string, ReturnType<typeof deferred<CustomElementConstructor>>>();
+  const getWaiter = (name: string) => {
+    if (!waiters.has(name)) waiters.set(name, deferred<CustomElementConstructor>());
+    return waiters.get(name)!;
+  };
+  return {
+    get: (name: string) => tags.get(name),
+    whenDefined: (name: string) => tags.has(name) ? Promise.resolve(tags.get(name)!) : getWaiter(name).promise,
+    define: (name: string) => {
+      const ctor = class {} as CustomElementConstructor;
+      tags.set(name, ctor); getWaiter(name).resolve(ctor);
+    },
+  };
+}
+
+test("config is cover-only, validates syntax and preserves HA layout fields", () => {
+  const input = {entity:"cover.gate", grid_options:{rows:"auto"}};
+  assert.deepEqual(validateConfig(input), input);
+  assert.notEqual(validateConfig(input), input);
+  for (const invalid of [null, {}, {entity:42}, {entity:"light.a"}, {entity:"cover."}, {entity:"cover.<html>"}]) {
+    assert.throws(() => validateConfig(invalid));
+  }
+});
+test("loader shares in-flight request and waits for both definitions", async () => {
+  const reg = registry(); let calls = 0;
+  const loader = new NativeInfoLoader(reg, async () => ({importMoreInfoControl: () => {calls++; reg.define(COVER_TAG);}}), 200);
+  const first = loader.load(), second = loader.load();
+  assert.equal(first, second);
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  reg.define(INFO_TAG); await first;
+  await loader.load(); assert.equal(calls, 1);
+});
+test("loader times out, then recovers on a subsequent request", async () => {
+  const reg = registry();
+  const loader = new NativeInfoLoader(reg, async () => undefined, 15);
+  await assert.rejects(loader.load(), /timed out/);
+  reg.define(INFO_TAG); reg.define(COVER_TAG); await loader.load();
+});
+test("loader recovers after rejected helper import", async () => {
+  const reg = registry(); let calls = 0;
+  const loader = new NativeInfoLoader(reg, async () => {if (++calls === 1) throw Error("load failed"); reg.define(COVER_TAG); return undefined;}, 100);
+  reg.define(INFO_TAG);
+  await assert.rejects(loader.load(), /load failed/); await loader.load();
+});
+test("registry deduplicates same entity but not different entities or connections", async () => {
+  const a = deferred<unknown>(); const requests: string[] = [];
+  const hass: Hass = {states:{}, connection:{}, callWS: async message => {requests.push(message.entity_id); return a.promise;}};
+  const first = registryEntry(hass,"cover.a");
+  const second = registryEntry({...hass},"cover.a");
+  assert.equal(first,second);
+  const other = registryEntry(hass,"cover.b");
+  const otherSession = registryEntry({...hass,connection:{}},"cover.a");
+  assert.notEqual(first,other); assert.notEqual(first,otherSession);
+  a.resolve({entity_id:"cover.a"}); await Promise.all([first,other,otherSession]);
+  assert.deepEqual(requests,["cover.a","cover.b","cover.a"]);
+  await registryEntry(hass,"cover.a"); assert.equal(requests.length,4);
+});
+test("registry distinguishes unregistered entity from transient error and allows retry", async () => {
+  let attempt = 0;
+  const hass: Hass = {states:{},connection:{},callWS:async () => {attempt++; if(attempt===1) throw {code:"not_found"}; if(attempt===2) throw Error("offline"); return {id:3};}};
+  assert.equal(await registryEntry(hass,"cover.a"),null);
+  assert.equal(await registryEntry(hass,"cover.a"),undefined);
+  assert.deepEqual(await registryEntry(hass,"cover.a"),{id:3});
+});
+test("German and English fallback", () => {
+  assert.equal(localize({states:{},language:"de-DE"},"retry"),"Erneut versuchen");
+  assert.equal(localize({states:{},language:"fr"},"retry"),"Retry");
+});
