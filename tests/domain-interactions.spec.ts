@@ -21,7 +21,12 @@ test("isolated native switch and helper commands, visibility and editor preview"
   const card=page.locator("native-more-info-card").first();
   await expect(card.locator("ha-state-control-cover")).toBeVisible({timeout:25000});
   const pendingHttp=page.getByRole("dialog",{name:"Confirm new HTTP server configuration"});
-  if(await pendingHttp.waitFor({state:"visible",timeout:3000}).then(()=>true,()=>false))await page.getByRole("button",{name:"Confirm",exact:true}).click();
+  if(await pendingHttp.waitFor({state:"visible",timeout:3000}).then(()=>true,()=>false)){
+    await page.getByRole("button",{name:"Confirm",exact:true}).click();
+    // Do not send a keyboard command while HA's onboarding modal still
+    // owns focus (the hosted runner can keep it open during its transition).
+    await expect(pendingHttp).toBeHidden();
+  }
   const all:any[]=await (await request.get(origin+"/api/states",{headers})).json();
   const entities=[all.find(s=>s.entity_id.startsWith("switch.")&&["on","off"].includes(s.state)&&!s.attributes.assumed_state),all.find(s=>s.entity_id==="input_boolean.garage_open")];
   for(const state of entities){
@@ -30,10 +35,19 @@ test("isolated native switch and helper commands, visibility and editor preview"
     const toggle=card.locator("ha-state-control-toggle").getByRole("switch");
     await expect(toggle).toBeVisible();
     const expected=state.state==="on"?"off":"on";
+    await expect(card.locator("ha-more-info-info")).toHaveJSProperty("entityId",state.entity_id);
+    await expect(card.locator("ha-more-info-info")).toHaveJSProperty("inert",false);
+    await expect(toggle).toHaveAttribute("aria-checked",String(state.state==="on"));
+    await toggle.focus();
+    await expect(toggle).toBeFocused();
     const count=calls.length;
+    console.log("Native command",state.entity_id,state.state,"→",expected);
     await toggle.press("Space");
-    await expect.poll(async()=> (await (await request.get(origin+"/api/states/"+state.entity_id,{headers})).json()).state).toBe(expected);
-    expect(calls.slice(count).map(c=>[c.domain,c.service,c.service_data?.entity_id])).toEqual([[state.entity_id.split(".")[0],"turn_"+expected,state.entity_id]]);
+    const command=()=>calls.slice(count).map(c=>[c.domain,c.service,c.service_data?.entity_id]);
+    // Distinguish a missing keyboard event from a delayed backend update.
+    await expect.poll(command,{timeout:15000,message:"Exactly one native command for "+state.entity_id}).toEqual([[state.entity_id.split(".")[0],"turn_"+expected,state.entity_id]]);
+    await expect.poll(async()=> (await (await request.get(origin+"/api/states/"+state.entity_id,{headers})).json()).state,{timeout:15000,message:state.entity_id}).toBe(expected);
+    expect(command()).toEqual([[state.entity_id.split(".")[0],"turn_"+expected,state.entity_id]]);
     await card.evaluate((el:any,id)=>el.setConfig({entity:id,show_control:false,show_state:false}),state.entity_id);
     await expect(toggle).toBeHidden();
     await expect(card.locator("ha-more-info-state-header")).toBeHidden();
