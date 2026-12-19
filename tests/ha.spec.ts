@@ -89,6 +89,22 @@ test('real HA: cold start, native controls, correct state and interaction',async
       const r=view.getBoundingClientRect();return r.width>0&&r.right<=window.innerWidth+2;
     }))).toBeTruthy();
   }
+  // Reproduce a narrow grid cell on a wide viewport; viewport-only checks
+  // miss overflow when the native control's preferred width is 300px.
+  for(const width of [480,320,246,180,480]){
+    await first.evaluate((el:HTMLElement,width)=>{el.style.width=width+"px";},width);
+    await expect.poll(async()=>first.evaluate((el:HTMLElement)=>{
+      const card=el.querySelector("ha-card")!.getBoundingClientRect();
+      const native=el.querySelector("ha-more-info-info")!;
+      const cover=native.shadowRoot!.querySelector("more-info-content")!.shadowRoot!.querySelector("more-info-cover")!;
+      const control=cover.shadowRoot!.querySelector("ha-state-control-cover")!.shadowRoot!.querySelector(".control")!;
+      const rect=control.getBoundingClientRect();
+      return rect.width>0 && rect.left>=card.left-1 && rect.right<=card.right+1 && Math.abs(rect.width-rect.height)<1;
+    }),{message:"native graphical control fits "+width+"px"}).toBeTruthy();
+    await expect(first.getByRole("button",{name:"Stop cover",exact:true})).toBeVisible();
+  }
+  await first.evaluate((el:HTMLElement)=>el.style.removeProperty("width"));
+  expect(await controls.first().evaluate((el,old)=>el===old,firstControl)).toBeTruthy();
   // Toggle visibility on actual native components, without recreating them.
   const gateCard=cards.nth(1);
   const oldGate=await gateCard.locator("ha-state-control-cover").elementHandle();

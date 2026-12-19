@@ -1,5 +1,4 @@
 import type { CardConfig, EntityState, NativeInfo } from "./types.ts";
-import { VISIBILITY_OPTIONS } from "./visibility.ts";
 import { visibilityProfile } from "./visibility-registry.ts";
 
 export class NativeVisibility {
@@ -7,7 +6,8 @@ export class NativeVisibility {
   private entity?: EntityState;
   private observer: MutationObserver;
   private watched = new Set<ShadowRoot>();
-  private hidden = new Map<HTMLElement, {display:string;priority:string}>();
+  private hidden = new Map<HTMLElement, {value:string;priority:string}>();
+  private constrained = new Map<HTMLElement, {value:string;priority:string}>();
   private active = true;
   private queued = false;
   constructor(private view: NativeInfo) {
@@ -24,14 +24,24 @@ export class NativeVisibility {
     this.watched.clear();
     this.restoreAll();
   }
-  private restore(el: HTMLElement) {
-    const old = this.hidden.get(el);
-    if (!old) return;
-    if (old.display) el.style.setProperty("display",old.display,old.priority);
-    else el.style.removeProperty("display");
-    this.hidden.delete(el);
+  private reconcile(
+    applied: Map<HTMLElement,{value:string;priority:string}>,
+    next: Set<HTMLElement>, property: string, value: string,
+  ) {
+    for(const [el,old] of applied) if(!next.has(el)) {
+      if(old.value) el.style.setProperty(property,old.value,old.priority);
+      else el.style.removeProperty(property);
+      applied.delete(el);
+    }
+    for(const el of next) if(!applied.has(el)) {
+      applied.set(el,{value:el.style.getPropertyValue(property),priority:el.style.getPropertyPriority(property)});
+      el.style.setProperty(property,value,"important");
+    }
   }
-  private restoreAll() { for (const el of [...this.hidden.keys()]) this.restore(el); }
+  private restoreAll() {
+    this.reconcile(this.hidden,new Set(),"display","none");
+    this.reconcile(this.constrained,new Set(),"max-width","100%");
+  }
   private schedule() {
     if (!this.active || this.queued) return;
     this.queued = true;
@@ -51,17 +61,14 @@ export class NativeVisibility {
     const entity = this.entity;
     const config = this.config;
     const profile=visibilityProfile(entity);
-    if(!profile || !VISIBILITY_OPTIONS.some(key=>key!=="show_name" && config[key]===false)){
+    if(!profile){
       this.watch([]);this.restoreAll();return;
     }
-    const {roots,hide}=profile.inspect(this.view,config,entity);
+    const {roots,hide,constrain}=profile.inspect(this.view,config,entity);
     this.watch(roots);
-    for (const el of [...this.hidden.keys()]) if (!hide.has(el)) this.restore(el);
-    for (const el of hide) if (!this.hidden.has(el)) {
-      this.hidden.set(el,{display:el.style.getPropertyValue("display"),priority:el.style.getPropertyPriority("display")});
-      // Scope visibility to our instance only. Preserve native components,
-      // bindings and state; no global CSS or state/feature manipulation.
-      el.style.setProperty("display","none","important");
-    }
+    // Scoped, reversible overrides. Native state, bindings and control
+    // geometry remain owned by HA. Layout is applied even with default config.
+    this.reconcile(this.hidden,hide,"display","none");
+    this.reconcile(this.constrained,constrain??new Set(),"max-width","100%");
   }
 }

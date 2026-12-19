@@ -96,7 +96,7 @@ var coverProfile = {
     }
     if (!v.buttons) hide.add(parts.buttons);
     if (!v.favorites && parts.favorites) hide.add(parts.favorites);
-    return { roots, hide };
+    return { roots, hide, constrain: /* @__PURE__ */ new Set([parts.main]) };
   }
 };
 
@@ -121,6 +121,7 @@ var NativeVisibility = class {
   observer;
   watched = /* @__PURE__ */ new Set();
   hidden = /* @__PURE__ */ new Map();
+  constrained = /* @__PURE__ */ new Map();
   active = true;
   queued = false;
   update(config, entity) {
@@ -134,15 +135,20 @@ var NativeVisibility = class {
     this.watched.clear();
     this.restoreAll();
   }
-  restore(el) {
-    const old = this.hidden.get(el);
-    if (!old) return;
-    if (old.display) el.style.setProperty("display", old.display, old.priority);
-    else el.style.removeProperty("display");
-    this.hidden.delete(el);
+  reconcile(applied, next, property, value) {
+    for (const [el, old] of applied) if (!next.has(el)) {
+      if (old.value) el.style.setProperty(property, old.value, old.priority);
+      else el.style.removeProperty(property);
+      applied.delete(el);
+    }
+    for (const el of next) if (!applied.has(el)) {
+      applied.set(el, { value: el.style.getPropertyValue(property), priority: el.style.getPropertyPriority(property) });
+      el.style.setProperty(property, value, "important");
+    }
   }
   restoreAll() {
-    for (const el of [...this.hidden.keys()]) this.restore(el);
+    this.reconcile(this.hidden, /* @__PURE__ */ new Set(), "display", "none");
+    this.reconcile(this.constrained, /* @__PURE__ */ new Set(), "max-width", "100%");
   }
   schedule() {
     if (!this.active || this.queued) return;
@@ -164,18 +170,15 @@ var NativeVisibility = class {
     const entity = this.entity;
     const config = this.config;
     const profile = visibilityProfile(entity);
-    if (!profile || !VISIBILITY_OPTIONS.some((key) => key !== "show_name" && config[key] === false)) {
+    if (!profile) {
       this.watch([]);
       this.restoreAll();
       return;
     }
-    const { roots, hide } = profile.inspect(this.view, config, entity);
+    const { roots, hide, constrain } = profile.inspect(this.view, config, entity);
     this.watch(roots);
-    for (const el of [...this.hidden.keys()]) if (!hide.has(el)) this.restore(el);
-    for (const el of hide) if (!this.hidden.has(el)) {
-      this.hidden.set(el, { display: el.style.getPropertyValue("display"), priority: el.style.getPropertyPriority("display") });
-      el.style.setProperty("display", "none", "important");
-    }
+    this.reconcile(this.hidden, hide, "display", "none");
+    this.reconcile(this.constrained, constrain ?? /* @__PURE__ */ new Set(), "max-width", "100%");
   }
 };
 

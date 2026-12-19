@@ -97,6 +97,9 @@ export const coverProfile: VisibilityProfile = {
     }
     if (!v.buttons) hide.add(parts.buttons);
     if (!v.favorites && parts.favorites) hide.add(parts.favorites);
-    return {roots,hide};
+    // The native dialog centers an intrinsically sized main wrapper. In a
+    // narrow dashboard card its child can overflow despite max-width:100%.
+    // Constrain the wrapper, preserving native SVG geometry and interaction.
+    return {roots,hide,constrain:new Set([parts.main])};
   },
 };

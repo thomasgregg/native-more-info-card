@@ -65,3 +65,5 @@ The first profile is covers. Future domains require profile-level mapping and ac
 This is deliberately hybrid discovery: capability and registry prediction in the editor (read only); actual native component discovery in the running dashboard. HA exposes no safe public dry-render/discovery API. An editor option predicted for a known HA layout may be a no-op on a future incompatible frontend. The default configuration does not observe or modify the native component tree at all.
 
 Additional test gates: adaptive editor option selection, preserving omitted/temporarily unsupported config, correct feature masks, Stop opt-out warning and restoration, native instance identity with visibility changes, and actual HA editor save flow.
+
+The same scoped native-component inspector constrains the cover main wrapper to the available content width, even with default visibility. The native slider retains its preferred size and aspect ratio when room is available, and shrinks with the card without scaling or clipping. Actual HA regression tests resize the card independently of the viewport. CI pins Ubuntu 24.04 for the locked Playwright version.

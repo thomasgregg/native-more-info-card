@@ -15,6 +15,8 @@ export function optionEnabled(config: CardConfig, option: VisibilityOption): boo
 export interface VisibilityScan {
   roots: (ShadowRoot | null | undefined)[];
   hide: Set<HTMLElement>;
+  /** Native wrappers that must not exceed the card content width. */
+  constrain?: Set<HTMLElement>;
 }
 export interface VisibilityProfile {
   options(entity:EntityState, registry?:unknown): VisibilityOption[];
