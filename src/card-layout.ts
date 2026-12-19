@@ -4,6 +4,13 @@ import type { CardConfig } from "./types.ts";
 // metadata for a detached/loading Masonry card, never applied to the DOM.
 const CARD_SIZE_UNIT=50;
 export const UNMEASURED_CARD_SIZE=6;
+// Native HA layout picker uses eight rows and translates card-size units
+// through its default 56px row / 8px gap formula. Project the measured row
+// count into that API's units rather than rounding a themed pixel height twice.
+export const PICKER_MAX_ROWS=8;
+export function pickerCardSize(rows:number):number {
+  return ((rows-0.5)*64-8)/CARD_SIZE_UNIT;
+}
 export function cardSize(height?:number):number {
   return height && height>0 ? Math.max(1,Math.ceil(height/CARD_SIZE_UNIT)) : UNMEASURED_CARD_SIZE;
 }

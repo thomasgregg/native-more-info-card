@@ -1,6 +1,10 @@
 // src/card-layout.ts
 var CARD_SIZE_UNIT = 50;
 var UNMEASURED_CARD_SIZE = 6;
+var PICKER_MAX_ROWS = 8;
+function pickerCardSize(rows) {
+  return ((rows - 0.5) * 64 - 8) / CARD_SIZE_UNIT;
+}
 function cardSize(height) {
   return height && height > 0 ? Math.max(1, Math.ceil(height / CARD_SIZE_UNIT)) : UNMEASURED_CARD_SIZE;
 }
@@ -21,6 +25,90 @@ function measuredRows(element, height) {
 function fixedGridRows(config) {
   const rows = config.grid_options?.rows ?? config.layout_options?.grid_rows;
   return typeof rows === "number" && Number.isFinite(rows) && rows > 0;
+}
+
+// src/layout-preview-bridge.ts
+var measurements = /* @__PURE__ */ new WeakMap();
+var probes = /* @__PURE__ */ new Set();
+var reports = /* @__PURE__ */ new WeakMap();
+var MAX_PROBES = 64;
+function parentConfig(card) {
+  const parent = card.parentElement;
+  const config = parent?.localName === "hui-card" ? parent.config : void 0;
+  return config && typeof config === "object" ? config : void 0;
+}
+function isProbe(card) {
+  return card.preview === true && !card.isConnected && !card.layout && card.parentElement?.localName === "hui-card" && !card.parentElement.isConnected;
+}
+function isDialogPreview(card) {
+  if (!card.isConnected || card.preview !== true || card.layout !== "grid") return false;
+  let element = card;
+  while (element) {
+    if (element.localName === "hui-dialog-edit-card") return true;
+    element = element.parentElement || (element.getRootNode().host ?? null);
+  }
+  return false;
+}
+function currentRows(key) {
+  const measurement = measurements.get(key);
+  const source = measurement?.source.deref();
+  if (!source || !isDialogPreview(source) || parentConfig(source) !== key) return void 0;
+  return measurement?.rows;
+}
+function track(card) {
+  let found = false;
+  for (const ref of probes) {
+    const probe = ref.deref();
+    if (!probe || !isProbe(probe)) probes.delete(ref);
+    else if (probe === card) found = true;
+  }
+  if (!found) {
+    if (probes.size >= MAX_PROBES) probes.delete(probes.values().next().value);
+    probes.add(new WeakRef(card));
+  }
+}
+function notify(key) {
+  const rows = currentRows(key);
+  for (const ref of probes) {
+    const probe = ref.deref();
+    if (!probe || !isProbe(probe)) {
+      probes.delete(ref);
+      continue;
+    }
+    if (parentConfig(probe) !== key) continue;
+    const previous = reports.get(probe);
+    if (previous?.key === key && previous.rows === rows) continue;
+    reports.set(probe, { key, rows });
+    probe.dispatchEvent(new CustomEvent("card-updated", { bubbles: true, composed: true }));
+  }
+}
+function readPreviewRows(card) {
+  if (typeof WeakRef === "undefined" || !isProbe(card)) return void 0;
+  const key = parentConfig(card);
+  if (!key) return void 0;
+  track(card);
+  const rows = currentRows(key);
+  reports.set(card, { key, rows });
+  return rows;
+}
+function publishPreviewRows(card, input, rows) {
+  if (typeof WeakRef === "undefined" || !input || !isDialogPreview(card) || parentConfig(card) !== input) return;
+  const current = measurements.get(input);
+  if (current?.source.deref() === card && current.rows === rows) return;
+  measurements.set(input, { source: new WeakRef(card), rows });
+  queueMicrotask(() => notify(input));
+  requestAnimationFrame(() => notify(input));
+}
+function releasePreviewRows(card, input) {
+  if (!input || measurements.get(input)?.source.deref() !== card) return;
+  measurements.delete(input);
+  queueMicrotask(() => notify(input));
+}
+function previewGridOptions(rows) {
+  return { ...gridOptions(Math.min(rows, PICKER_MAX_ROWS)), ...rows >= PICKER_MAX_ROWS ? { max_rows: PICKER_MAX_ROWS } : {} };
+}
+function previewCardSize(rows) {
+  return pickerCardSize(Math.min(rows, PICKER_MAX_ROWS));
 }
 
 // src/visibility.ts
@@ -470,6 +558,7 @@ var loader = new NativeInfoLoader(
 );
 var NativeMoreInfoCard = class extends HTMLElement {
   config;
+  inputConfig;
   currentHass;
   shell;
   status;
@@ -501,6 +590,12 @@ var NativeMoreInfoCard = class extends HTMLElement {
       this.reset();
       this.minRows = void 0;
     }
+    if (this.inputConfig !== input) {
+      releasePreviewRows(this, this.inputConfig);
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = void 0;
+    }
+    this.inputConfig = input;
     this.config = config;
     this.render();
   }
@@ -530,18 +625,21 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.reset();
   }
   getGridOptions() {
-    return gridOptions(this.minRows);
+    const rows = readPreviewRows(this);
+    return rows === void 0 ? gridOptions(this.minRows) : previewGridOptions(rows);
   }
   getCardSize() {
-    return cardSize(this.native ? this.shell?.offsetHeight : void 0);
+    const rows = readPreviewRows(this);
+    return rows === void 0 ? cardSize(this.native ? this.shell?.offsetHeight : void 0) : previewCardSize(rows);
   }
   observeSize() {
     if (this.resizeObserver || !this.shell) return;
     this.resizeObserver = new ResizeObserver(() => {
-      if (!this.native || !this.isConnected || !this.shell) return;
+      if (!this.native || !this.isConnected || !this.shell || !this.status?.hidden) return;
       const height = this.shell.getBoundingClientRect().height;
       if (height <= 0) return;
       const rows = measuredRows(this, height);
+      publishPreviewRows(this, this.inputConfig, rows);
       if (rows === this.minRows) return;
       this.minRows = rows;
       if (this.layout === "grid" && this.config && fixedGridRows(this.config)) {
@@ -551,6 +649,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.resizeObserver.observe(this.shell);
   }
   reset() {
+    releasePreviewRows(this, this.inputConfig);
     this.generation++;
     this.registryGeneration++;
     this.loading = false;
@@ -638,6 +737,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
       if (!this.wasOffline) {
         this.registryGeneration++;
         this.wasOffline = true;
+        releasePreviewRows(this, this.inputConfig);
       }
       this.body.inert = true;
       this.showStatus("offline");
@@ -645,6 +745,11 @@ var NativeMoreInfoCard = class extends HTMLElement {
     }
     const reconnected = this.wasOffline;
     this.wasOffline = false;
+    if (reconnected) {
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = void 0;
+      this.observeSize();
+    }
     this.body.inert = false;
     if (!entity) {
       if (this.native || this.loading || this.failed) this.reset();

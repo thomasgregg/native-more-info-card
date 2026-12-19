@@ -251,7 +251,37 @@ test('real HA: cold start, native controls, correct state and interaction',async
   const preview=sectionCards.first().locator("ha-more-info-info");
   await preview.locator("ha-more-info-cover-buttons ha-control-button").first().evaluate((el:HTMLElement)=>el.click());
   expect(commands).toHaveLength(3);
+  // Native Layout editor has a detached probe, so exercise actual picker
+  // constraints after its preview renders, width changes, and visibility changes.
+  const editCard=page.locator("hui-card-edit-mode").filter({has:sectionCards}).first();
+  await editCard.hover();
+  await editCard.getByRole("button",{name:"Edit card",exact:true}).click();
+  await page.getByRole("tab",{name:"Layout"}).click();
+  const picker=page.locator("ha-grid-size-picker");
+  const dialogCard=page.locator("hui-dialog-edit-card native-more-info-card");
+  const measured=()=>dialogCard.evaluate((el:any)=>el.getGridOptions().min_rows);
+  const pickerState=()=>picker.evaluate((el:any)=>({min:el.rowMin,rows:el.value?.rows,columns:el.value?.columns,autoRows:el.autoRows}));
+  await expect.poll(async()=>{const p=await pickerState(),m=await measured();return m>1&&p.min===Math.min(m,8)&&p.rows===p.min&&p.columns===6&&p.autoRows===p.min;}).toBeTruthy();
+  const narrowRows=await measured();
+  await picker.locator('td[data-column="12"][data-row="1"]').click();
+  await expect.poll(async()=>{const p=await pickerState(),m=await measured();return m>=narrowRows&&p.min===Math.min(m,8)&&p.rows===p.min&&p.columns===12&&p.autoRows===p.min;}).toBeTruthy();
+  const wideRows=await measured();
+  await page.getByRole("tab",{name:"Config"}).click();
+  await page.locator("native-more-info-card-editor ha-selector-boolean").filter({hasText:"Show graphical control"}).locator("ha-switch").click();
+  await page.getByRole("tab",{name:"Layout"}).click();
+  await expect.poll(async()=>{const p=await pickerState(),m=await measured();return m<wideRows&&p.min===Math.min(m,8)&&p.autoRows===p.min;}).toBeTruthy();
+  // Restore old visibility, then choose native fit-content (without saving
+  // the user test dashboard). No device command must be sent from preview.
+  await page.getByRole("tab",{name:"Config"}).click();
+  await page.locator("native-more-info-card-editor ha-selector-boolean").filter({hasText:"Show graphical control"}).locator("ha-switch").click();
+  await page.getByRole("tab",{name:"Layout"}).click();
+  await expect.poll(async()=>{const p=await pickerState(),m=await measured();return m===wideRows&&p.min===Math.min(m,8);}).toBeTruthy();
+  await page.getByText("Fit height to content",{exact:true}).click();
+  await expect.poll(async()=> (await pickerState()).rows).toBe("auto");
+  await page.getByRole("button",{name:"Cancel",exact:true}).click();
+  await expect(page.locator("hui-dialog-edit-card")).toBeHidden();
   await page.getByRole("button",{name:"Done",exact:true}).click();
-  await expect.poll(()=>sectionCards.locator("ha-more-info-info").evaluateAll(els=>els.every(el=>!(el as HTMLElement).inert))).toBeTruthy();
+  await expect.poll(()=>sectionCards.locator("ha-more-info-info").evaluateAll(els=>els.every(el=>(el as HTMLElement).inert===false))).toBeTruthy();
+  expect(commands).toHaveLength(3);
   expect({errors,rejections,failedCommands}).toEqual({errors:[],rejections:[],failedCommands:[]});
 });

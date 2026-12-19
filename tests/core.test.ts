@@ -1,4 +1,4 @@
-import { cardSize, contentRows, gridOptions } from "../src/card-layout.ts";
+import { cardSize, contentRows, gridOptions, pickerCardSize, PICKER_MAX_ROWS } from "../src/card-layout.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validateConfig } from "../src/config.ts";
@@ -135,4 +135,8 @@ test("layout uses measured content and native grid metrics, never estimates a mi
   assert.equal(contentRows(313),6);
   assert.equal(contentRows(334,72,12),5);
   assert.equal(contentRows(1),1);
+});
+
+test("picker metadata projects exactly the measured row count without double rounding",()=>{
+  for(let rows=1;rows<=PICKER_MAX_ROWS;rows++)assert.equal(contentRows(pickerCardSize(rows)*50),rows);
 });

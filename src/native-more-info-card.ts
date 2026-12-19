@@ -1,4 +1,5 @@
 import { cardSize, gridOptions, measuredRows, fixedGridRows } from "./card-layout.ts";
+import { readPreviewRows, publishPreviewRows, releasePreviewRows, previewGridOptions, previewCardSize } from "./layout-preview-bridge.ts";
 import { NativeVisibility } from "./native-visibility.ts";
 import "./native-card-editor.ts";
 import { validateConfig } from "./config.ts";
@@ -15,6 +16,7 @@ const loader = new NativeInfoLoader(customElements, () =>
 
 class NativeMoreInfoCard extends HTMLElement {
   private config?: CardConfig;
+  private inputConfig?: object;
   private currentHass?: Hass;
   private shell?: HTMLElement & { header?: string };
   private status?: HTMLElement;
@@ -43,6 +45,12 @@ class NativeMoreInfoCard extends HTMLElement {
   public setConfig(input: unknown): void {
     const config = validateConfig(input);
     if (this.config?.entity !== config.entity) { this.reset(); this.minRows = undefined; }
+    if (this.inputConfig !== input) {
+      releasePreviewRows(this,this.inputConfig);
+      this.resizeObserver?.disconnect();
+      this.resizeObserver = undefined;
+    }
+    this.inputConfig = input as object;
     this.config = config;
     this.render();
   }
@@ -69,9 +77,13 @@ class NativeMoreInfoCard extends HTMLElement {
     this.reset();
   }
 
-  public getGridOptions() { return gridOptions(this.minRows); }
+  public getGridOptions() {
+    const rows = readPreviewRows(this);
+    return rows===undefined ? gridOptions(this.minRows) : previewGridOptions(rows);
+  }
   public getCardSize() {
-    return cardSize(this.native ? this.shell?.offsetHeight : undefined);
+    const rows = readPreviewRows(this);
+    return rows===undefined ? cardSize(this.native ? this.shell?.offsetHeight : undefined) : previewCardSize(rows);
   }
 
   private observeSize() {
@@ -79,10 +91,11 @@ class NativeMoreInfoCard extends HTMLElement {
     this.resizeObserver = new ResizeObserver(() => {
       // Keep native content in its intrinsic flow. Only tell HA how many
       // rows it needs; never set a fixed height, clip or add a scrollbar.
-      if (!this.native || !this.isConnected || !this.shell) return;
+      if (!this.native || !this.isConnected || !this.shell || !this.status?.hidden) return;
       const height = this.shell.getBoundingClientRect().height;
       if (height <= 0) return;
       const rows = measuredRows(this, height);
+      publishPreviewRows(this,this.inputConfig,rows);
       if (rows === this.minRows) return;
       this.minRows = rows;
       // Auto rows already grow naturally. Masonry rebuilds its edit
@@ -95,6 +108,7 @@ class NativeMoreInfoCard extends HTMLElement {
   }
 
   private reset() {
+    releasePreviewRows(this,this.inputConfig);
     this.generation++;
     this.registryGeneration++;
     this.loading = false;
@@ -187,6 +201,7 @@ class NativeMoreInfoCard extends HTMLElement {
       if (!this.wasOffline) {
         this.registryGeneration++;
         this.wasOffline = true;
+        releasePreviewRows(this,this.inputConfig);
       }
       this.body!.inert = true;
       this.showStatus("offline");
@@ -194,6 +209,7 @@ class NativeMoreInfoCard extends HTMLElement {
     }
     const reconnected = this.wasOffline;
     this.wasOffline = false;
+    if (reconnected) { this.resizeObserver?.disconnect(); this.resizeObserver=undefined; this.observeSize(); }
     this.body!.inert = false;
     if (!entity) {
       if (this.native || this.loading || this.failed) this.reset();

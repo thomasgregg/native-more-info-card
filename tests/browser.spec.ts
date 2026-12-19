@@ -155,3 +155,53 @@ test("intrinsic size updates notify only a fixed Sections grid, never Masonry or
   await expect.poll(()=>page.evaluate(()=> (window as any).card.getGridOptions().min_rows)).toBe(8);
   expect(await page.evaluate(()=> (window as any).notifications)).toBe(1);
 });
+
+test("layout measurement bridge isolates exact configs and updates a detached probe across width changes",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;w.defineNative();
+    w.configA={entity:"cover.a",grid_options:{columns:6,rows:1}};
+    w.configB={...w.configA,grid_options:{columns:6,rows:1}};
+    const create=(config:any,rendered:boolean)=>{
+      const parent:any=document.createElement("hui-card");
+      parent.config=config;
+      const card:any=document.createElement("native-more-info-card");
+      card.setConfig(config);card.preview=true;card.hass=w.hassFor();
+      parent.append(card);
+      if(rendered){
+        card.layout="grid";
+        const dialog=document.createElement("hui-dialog-edit-card");dialog.append(parent);document.body.append(dialog);
+      }
+      return {parent,card};
+    };
+    w.a=create(w.configA,true);w.b=create(w.configB,true);
+    w.probeA=create(w.configA,false);w.probeB=create(w.configB,false);
+    w.eventsA=0;w.eventsB=0;
+    for(const key of ["A","B"]) {
+      const probe=w["probe"+key];
+      probe.parent.addEventListener("card-updated",()=>{w["events"+key]++;probe.card.getGridOptions();});
+      probe.card.getGridOptions();
+    }
+  });
+  const a=page.locator("hui-dialog-edit-card").first().locator("ha-more-info-info");
+  const b=page.locator("hui-dialog-edit-card").last().locator("ha-more-info-info");
+  await expect(a).toHaveCount(1);await expect(b).toHaveCount(1);
+  await a.evaluate((el:HTMLElement)=>el.style.height="180px");
+  await b.evaluate((el:HTMLElement)=>el.style.height="350px");
+  const minima=()=>page.evaluate(()=>{const w=window as any;return [w.probeA.card.getGridOptions().min_rows,w.probeB.card.getGridOptions().min_rows];});
+  await expect.poll(minima).toEqual([3,6]);
+  // HA changes parent.config without reconfiguring the detached child.
+  await page.evaluate(()=>{
+    const w=window as any;const next={...w.configA,grid_options:{columns:12,rows:1}};
+    w.probeA.parent.config=next;w.a.parent.config=next;w.a.card.setConfig(next);
+  });
+  await a.evaluate((el:HTMLElement)=>el.style.height="470px");
+  await expect.poll(minima).toEqual([8,6]);
+  expect(await page.evaluate(()=> (window as any).probeA.card.getGridOptions().max_rows)).toBe(8);
+  await a.evaluate((el:HTMLElement)=>el.style.height="700px");
+  await expect.poll(()=>page.evaluate(()=> (window as any).a.card.getGridOptions().min_rows)).toBe(12);
+  await expect.poll(minima).toEqual([8,6]); // native picker limit only
+  await page.evaluate(()=> (window as any).a.parent.parentElement.remove());
+  await expect.poll(minima).toEqual([undefined,6]);
+  const result=await page.evaluate(()=>{const w=window as any;return {eventsA:w.eventsA,eventsB:w.eventsB,commands:w.fixture.commands};});
+  expect(result.eventsA).toBeGreaterThan(0);expect(result.eventsB).toBeGreaterThan(0);expect(result.commands).toEqual([]);
+});
