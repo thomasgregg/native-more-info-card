@@ -17,7 +17,7 @@
 
 Instead of opening an entity’s More Info dialog every time, access its native Home Assistant controls directly on your dashboard. Native More Info Card uses Home Assistant’s own frontend components, so the controls look and behave just as they do in More Info.
 
-**All entity domains can be selected.** Home Assistant determines which native More Info components to display, including default state/history views and specialized controls for lights, climate, covers, switches, media players and many more. The card does not maintain a domain whitelist. See [compatibility](#compatibility) for the tested scope and native limitations.
+**All entity domains can be selected.** Home Assistant determines which native More Info components to display, including default state/history views and specialized controls for lights, climate, covers, switches, media players and many more. The card does not maintain a domain whitelist.
 
 ## Features
 
@@ -34,7 +34,7 @@ Instead of opening an entity’s More Info dialog every time, access its native 
 
 ## Installation
 
-Requires **Home Assistant 2026.12.2 or newer**. See [compatibility](#compatibility) for the tested configurations.
+Requires **Home Assistant 2026.12.2 or newer**.
 
 ### Marketplace (recommended)
 
