@@ -15,7 +15,7 @@
 
 </div>
 
-Dim a light, adjust the temperature or set a shutter’s position without opening the More Info dialog each time. Native More Info Card embeds Home Assistant’s own controls directly on your dashboard, complete with their gestures, animations and confirmation prompts.
+Instead of opening an entity’s More Info dialog every time, access its native Home Assistant controls directly on your dashboard. Native More Info Card uses Home Assistant’s own frontend components, so the controls look and behave just as they do in More Info.
 
 **All entity domains can be selected.** Home Assistant determines which native More Info components to display, including default state/history views and specialized controls for lights, climate, covers, switches, media players and many more. The card does not maintain a domain whitelist. See [compatibility](#compatibility) for the tested scope and native limitations.
 
@@ -349,13 +349,9 @@ Download analytics use public GitHub release-asset counters, not data collected 
 
 ## Comparing More Info cards
 
-| Project | How it works |
-| --- | --- |
-| **Native More Info Card** | Choose which control groups appear on a standalone card in the visual editor. Set [Details](#entity-details) to hidden, collapsed or expanded. |
-| [Thomas Lovén’s More Info Card](https://github.com/thomasloven/lovelace-more-info-card) | Select an entity in the editor to display its More Info view as a card. You can set a custom title in YAML. |
-| [UIX Forge’s More-info spark](https://uix.lf.technology/forge/sparks/more-info/) | Embed More Info in a UIX layout, add collapsible Details or show Details on its own. |
+[Compare Native More Info Card, Thomas Lovén’s More Info Card and UIX Forge](docs/comparison.md) side by side. The guide covers control visibility, Details, compatibility and how to migrate an existing `custom:more-info-card` configuration.
 
-The UIX More-info spark inspired the collapsible Details section in Native More Info Card.
+The [UIX More-info spark](https://uix.lf.technology/forge/sparks/more-info/) inspired the collapsible Details section in Native More Info Card.
 
 ## License
 
