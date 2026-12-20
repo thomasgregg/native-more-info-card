@@ -71,7 +71,7 @@ entity: cover.living_room
 
 Choose an entity to see the controls it supports. Here, **Show name** is on and the custom title is **Office shutter**. Setting **Details** to **Collapsed** adds a row below the favorite positions.
 
-<img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor with Details set to Collapsed and a closed Details row below the Office shutter controls." width="850">
+<img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor with Details set to Collapsed and a closed Details row below the Office shutter controls." width="100%">
 
 The preview cannot operate devices. Choose **Expanded** to preview the entity information. Camera and Assist cards show a placeholder in the editor. After saving, tap **Details** on the dashboard to open or close it.
 
@@ -103,7 +103,7 @@ Use **Details** to check a shutter’s position, see when it last changed or cop
 
 The left side shows the full card. The right side shows just the section that opens when you tap **Details**.
 
-<img src="docs/images/shutter-details.png" alt="Shutter controls with Details collapsed on the left. The expanded section on the right shows the same shutter’s entity ID, state, timestamps and attributes." width="780">
+<img src="docs/images/shutter-details.png" alt="Shutter controls with Details collapsed on the left. The expanded section on the right shows the same shutter’s entity ID, state, timestamps and attributes." width="100%">
 
 | Editor setting | YAML | When the card loads |
 | --- | --- | --- |

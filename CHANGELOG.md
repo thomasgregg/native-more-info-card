@@ -14,6 +14,8 @@ In the [visual editor](https://github.com/thomasgregg/native-more-info-card#conf
 
 Requires Home Assistant 2026.12.2 or newer. Refresh the dashboard after updating. See the [configuration example](https://github.com/thomasgregg/native-more-info-card#entity-details) and [compatibility notes](https://github.com/thomasgregg/native-more-info-card#compatibility).
 
+If you like Native More Info Card, please [give it a star on GitHub](https://github.com/thomasgregg/native-more-info-card). It helps other Home Assistant users find the card.
+
 ## 0.2.0-beta.3
 
 <!-- release-title: Match the native gap above Entity -->
