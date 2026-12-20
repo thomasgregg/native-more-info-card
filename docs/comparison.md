@@ -18,9 +18,9 @@ All three projects bring Home Assistant’s More Info content to a dashboard. Th
 | Details without controls | No dedicated Details-only mode. Hiding groups leaves unrecognized content visible. | No separate Details section. | Combine `info: false` and `details: true`. |
 | Entity data as YAML | Open Details and tap `{}` for read-only YAML. | No built-in YAML toggle. | Open Details and tap the code button for YAML. |
 
-## One shutter, three configurations
+## YAML examples
 
-Replace `cover.office` with your own entity ID. Each example uses a different card type.
+Replace `cover.office` with your shutter’s entity ID.
 
 ### Native More Info Card
 

@@ -127,8 +127,6 @@ Select an entity in the visual editor. The card detects the recognized native co
 
 <img src="docs/images/adaptive-visibility.webp" alt="The same simulated shutter with all native groups visible on the left and only its optional name and graphical control visible on the right. The annotated groups are name, state and last changed, graphical control, action buttons and favorite positions." width="100%">
 
-<em>One simulated cover, two configurations. The illustrated groups adapt to the selected entity and its supported features.</em>
-
 The full card shows the optional name and all available native controls:
 
 ```yaml
