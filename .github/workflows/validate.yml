@@ -67,7 +67,7 @@ jobs:
           .ha-venv/bin/python -m pip install -r tests/ha/requirements.txt
       - name: Start disposable lab and run native tests
         run: |
-          bash tests/ha/run.sh .ha-test/cover tests/ha.spec.ts
+          CAPTURE_EDITOR=1 bash tests/ha/run.sh .ha-test/cover tests/ha.spec.ts
           bash tests/ha/run.sh .ha-test/domains tests/domain-audit.spec.ts
           mkdir -p ci-evidence
           cp test-results/domain-audit.json ci-evidence/
@@ -79,7 +79,7 @@ jobs:
         with:
           name: native-ha-evidence
           path: |
-            ci-evidence/domain-audit.json
+            ci-evidence/
             test-results/readme/
           if-no-files-found: warn
       - name: Lab logs

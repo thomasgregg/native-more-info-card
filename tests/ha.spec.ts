@@ -257,11 +257,43 @@ test('real HA: cold start, native controls, correct state and interaction',async
   await nameInput.fill("");
   await expect(page.locator("hui-dialog-edit-card native-more-info-card").getByRole("heading",{name:"Lab Shutter",exact:true})).toBeVisible();
   await nameInput.fill("Office shutter");
-  if(process.env.CAPTURE_README === "1"){
+  if (process.env.CAPTURE_README === "1" || process.env.CAPTURE_EDITOR === "1") {
     const previous=page.viewportSize()!;
-    await page.setViewportSize({width:1440,height:1100});
-    await page.waitForTimeout(500);
-    await page.screenshot({path:"docs/images/card-editor.png",animations:"disabled"});
+    const output=process.env.CAPTURE_EDITOR === "1" ? "ci-evidence" : "docs/images";
+    const dialog=page.locator("hui-dialog-edit-card");
+    const previewCard=dialog.locator("native-more-info-card ha-card").first();
+    // Only the disposable lab is used here. Drive the editor through the same
+    // form event as the selectors, and capture the actual HA dialog and card.
+    const choose=async(details:string, showName=true, showState=true)=>{
+      await editor.locator("ha-form").evaluate((form:any,patch)=>{
+        form.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...form.data,...patch}}}));
+      },{details,show_name:showName,show_state:showState});
+    };
+    await page.setViewportSize({width:1440,height:1200});
+    await page.mouse.move(0,0);
+    await nameInput.blur();
+    await choose("collapsed");
+    await expect(previewCard.locator(".card-actions")).toBeVisible();
+    await expect(editor.locator("ha-selector-select")).toBeInViewport({ratio:1});
+    await expect(previewCard).toBeInViewport({ratio:1});
+    await page.evaluate(()=>document.fonts.ready.then(()=>true));
+    await page.screenshot({path:output+"/card-editor.png",animations:"disabled"});
+    const surface=dialog.locator("ha-dialog wa-dialog [part~=dialog]").first();
+    if (await surface.isVisible()) {
+      await surface.screenshot({path:output+"/card-editor-dialog.png",animations:"disabled"});
+    }
+    await page.setViewportSize({width:1440,height:1640});
+    await choose("collapsed",false,false);
+    await expect(previewCard.locator("h1.card-header")).toHaveCount(0);
+    await expect(previewCard.locator("ha-more-info-state-header")).toBeHidden();
+    await previewCard.screenshot({path:output+"/details-collapsed.png",animations:"disabled"});
+    await choose("expanded",false,false);
+    await expect(previewCard.locator("ha-more-info-details ha-grouped-list")).toHaveCount(2);
+    await expect(previewCard.getByText("cover.lab_shutter",{exact:true})).toBeVisible();
+    await previewCard.screenshot({path:output+"/details-expanded.png",animations:"disabled"});
+    await choose("hidden");
+    await expect(previewCard.locator(".card-actions")).toHaveCount(0);
+    await expect(nameInput).toHaveValue("Office shutter");
     await page.setViewportSize(previous);
   }
   const buttonSwitch=editor.locator("ha-selector-boolean").filter({hasText:"Show action buttons"});
