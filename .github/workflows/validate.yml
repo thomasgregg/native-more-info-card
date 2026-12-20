@@ -69,6 +69,8 @@ jobs:
         run: |
           bash tests/ha/run.sh .ha-test/cover tests/ha.spec.ts
           bash tests/ha/run.sh .ha-test/domains tests/domain-audit.spec.ts
+          mkdir -p ci-evidence
+          cp test-results/domain-audit.json ci-evidence/
           bash tests/ha/run.sh .ha-test/interactions tests/domain-interactions.spec.ts
           CAPTURE_README=1 bash tests/ha/run.sh .ha-test/functional tests/domain-functional.spec.ts
       - name: Native test screenshots and domain audit
@@ -77,7 +79,7 @@ jobs:
         with:
           name: native-ha-evidence
           path: |
-            test-results/domain-audit.json
+            ci-evidence/domain-audit.json
             test-results/readme/
           if-no-files-found: warn
       - name: Lab logs

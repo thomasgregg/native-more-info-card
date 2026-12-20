@@ -29,7 +29,7 @@ Instead of opening an entity's More Info dialog every time, put its real Home As
 - Responsive layout in Sections and Masonry dashboards; natural height without internal scrollbars.
 - Native light, dark, system and custom themes.
 - English, German and French card configuration, with Home Assistant's own translations for native controls.
-- Frontend-only: no integration, additional entities, polling, external service or backend configuration.
+- Frontend-only: no integration, additional entities, polling, external service, telemetry or backend configuration.
 
 ## Installation
 
@@ -255,7 +255,9 @@ If a native visibility layout changes unexpectedly, the card deliberately leaves
 
 When reporting an issue, include the HA version, card version, browser/Companion app, entity domain and device class, relevant YAML, and a screenshot with personal details removed.
 
-[Report an issue](https://github.com/thomasgregg/native-more-info-card/issues/new) · [Release history](https://github.com/thomasgregg/native-more-info-card/releases)
+[Report an issue](https://github.com/thomasgregg/native-more-info-card/issues/new) · [Release history](https://github.com/thomasgregg/native-more-info-card/releases) · [Download analytics](https://thomasgregg.github.io/hacs-downloads/?project=native-more-info-card)
+
+Download analytics use public GitHub release-asset counters, not data collected from your Home Assistant instance.
 
 ## Architecture and development
 

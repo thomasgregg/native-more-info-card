@@ -138,12 +138,19 @@ test("native commands, state-dependent controls and visibility across simulated 
 
   // Capture real simulated controls, without private household data.
   if(process.env.CAPTURE_README==="1"){
-    await page.setViewportSize({width:1500,height:1100});
+    await page.setViewportSize({width:1500,height:1850});
+    await page.emulateMedia({colorScheme:"light"});
     await card.evaluate((el:any,ids)=>{
+      // A test-only top-layer dialog stays within HA's context tree while
+      // preventing sticky dashboard navigation from covering the capture.
+      const surface=document.createElement("dialog");
+      surface.style.cssText="padding:0;border:0;max-width:none;max-height:none;overflow:visible;margin:auto;background:transparent";
       const gallery=document.createElement("div");
       gallery.id="readme-gallery";
       gallery.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:12px;padding:12px;background:var(--primary-background-color);width:1050px;box-sizing:border-box";
-      el.parentElement.append(gallery);
+      surface.append(gallery);
+      el.parentElement.append(surface);
+      surface.showModal();
       for(const [id,name] of ids){
         const copy:any=document.createElement("native-more-info-card");
         copy.setConfig({entity:id,show_name:true,name});copy.hass=el.hass;gallery.append(copy);
@@ -156,6 +163,11 @@ test("native commands, state-dependent controls and visibility across simulated 
     await expect(gallery.locator("ha-state-control-humidifier-humidity")).toBeVisible();
     await expect(gallery.locator("ha-state-control-vacuum-status")).toBeVisible();
     await expect(gallery.locator("ha-duration-input")).toBeVisible();
+    for(const name of ["Shutter","Light","Climate","Humidifier","Vacuum","Timer"])await expect(gallery.getByRole("heading",{name,exact:true})).toBeVisible();
+    await expect.poll(()=>gallery.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return r.top >=0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+    })).toBe(true);
     mkdirSync("test-results/readme",{recursive:true});
     await gallery.screenshot({path:"test-results/readme/domain-gallery.png",animations:"disabled",timeout:30000});
   }
