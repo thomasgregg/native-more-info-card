@@ -11,7 +11,7 @@
 
 [Features](#features) · [Installation](#installation) · [Configuration](#configuration) · [Examples](#examples) · [Compatibility](#compatibility)
 
-<img src="docs/images/hero.webp" alt="The Home Assistant visual configuration editor alongside overlapping native shutter, light, climate and vacuum controls on a soft blue background." width="100%">
+<img src="docs/images/hero.webp" alt="An annotated native shutter showing configurable groups, alongside overlapping light, climate, vacuum, timer and humidifier cards." width="100%">
 
 <em>Actual Home Assistant controls using simulated entities in the test lab.</em>
 
