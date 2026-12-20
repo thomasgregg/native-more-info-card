@@ -11,7 +11,7 @@
 
 [Features](#features) · [Installation](#installation) · [Configuration](#configuration) · [Examples](#examples) · [Compatibility](#compatibility)
 
-<img src="docs/images/domain-gallery.png" alt="Six real Native More Info Cards in Home Assistant: shutter with position and tilt controls, light with brightness and favorite colors, climate with temperature, humidifier with humidity, vacuum with commands, and timer with duration and start button." width="850">
+<img src="docs/images/hero.webp" alt="Overlapping Home Assistant native entity controls with shutter, light, climate, humidifier and vacuum on a soft blue background." width="100%">
 
 <em>Actual Home Assistant controls using simulated entities in the test lab.</em>
 
@@ -91,6 +91,11 @@ The editor discovers recognized component roles from the actual native preview; 
 > Hiding action buttons can also hide Stop, Pause, Return home or other important actions. The cover editor warns about Stop; actions remain available in Home Assistant's normal More Info dialog. Keep all relevant recovery actions visible.
 
 ## Examples
+
+<p align="center">
+  <img src="docs/images/domain-gallery.png" alt="Six real Native More Info Cards in Home Assistant: shutter with position and tilt controls, light with brightness and favorite colors, climate with temperature, humidifier with humidity, vacuum with commands, and timer with duration and start button." width="100%">
+  <br><em>Real controls from six example domains, using simulated entities in the test lab.</em>
+</p>
 
 The same configuration is valid across entity domains:
 
