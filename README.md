@@ -41,6 +41,10 @@ The card is distributed as a custom dashboard resource. Home Assistant **2026.12
 
 Pre-releases are available as a custom repository, not yet in the default Marketplace catalog.
 
+[![Open Native More Info Card in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=thomasgregg&repository=native-more-info-card&category=plugin)
+
+Open the repository with the button above, or add it manually:
+
 1. Open **Settings → Marketplace** and select **Add from link**.
 2. Enter `https://github.com/thomasgregg/native-more-info-card` and select **Dashboard** if prompted.
 3. Open **Native More Info Card** and install it. To select a beta or release candidate, include pre-releases in the repository's version selection if necessary.
@@ -68,7 +72,7 @@ entity: cover.living_room
 
 The card editor uses Home Assistant's own form controls. Available options depend on the selected entity and its capabilities.
 
-<img src="docs/images/card-editor.png" alt="Home Assistant's visual card configuration dialog with cover entity selector, name override, visibility switches and native card preview." width="850">
+<img src="docs/images/card-editor-dialog.png" alt="Home Assistant's visual card configuration dialog with cover entity selector, name override, visibility switches and native card preview." width="850">
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -225,15 +229,11 @@ A card can still grow beyond eight rows without clipping or internal scrolling. 
 
 ## Themes and languages
 
-<img src="docs/images/dark-mode.png" alt="Native shutter control in Home Assistant dark mode" width="320" align="right">
-
 The card inherits the active Home Assistant theme, including custom themes and automatic system dark mode. It uses native typography, colors and card surfaces, without an independent theme or color scheme.
 
 The configuration editor and card-specific messages are translated into **English, German and French**. Home Assistant provides the translations for the embedded controls, state values and timestamps. Other languages use native translations where available, with English fallback for card-specific messages. Right-to-left direction is inherited from Home Assistant.
 
 Theme and language changes update the existing native controls without remounting them.
-
-<br clear="all">
 
 ## Compatibility
 
