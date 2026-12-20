@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.3.0
+
+<!-- release-title: Smarter card suggestions and interactive previews -->
+
+Adding Native More Info Card to your dashboard just got a little easier.
+
+### Start with an entity
+
+Select an entity under **Add card → By entity** and Native More Info Card now appears alongside Home Assistant’s other card suggestions. Choose it to add the card with the selected entity already configured.
+
+### Start with a card
+
+Under **Add card → By card**, you’ll now see a preview using an actual entity from your Home Assistant installation.
+
+The card automatically looks for a suitable dimmable light, adjustable cover, thermostat or speed-controlled fan, prioritising entities you haven’t yet used on your dashboard.
+
+You can still choose any supported entity in the visual editor.
+
+### Improved editor previews
+
+- Expand and collapse **Details** directly in the preview.
+- Switch between the graphical and read-only YAML views using the **{}** button.
+- Preview cameras using a still image without starting a live stream.
+- Preview Assist conversations in read-only mode.
+
+Device controls remain disabled during editing to prevent accidental actions.
+
+### Fixes and refinements
+
+- Corrected excessive spacing below fan controls, including when action buttons are hidden.
+- The visual editor now hides the **Show additional controls** option when the entity has no additional controls.
+- Improved spacing when optional control groups are hidden.
+
+### Updating
+
+Existing cards and configurations continue to work without changes. Refresh your dashboard after updating.
+
+Requires Home Assistant 2026.12.2 or newer.
+
+[Documentation](https://github.com/thomasgregg/native-more-info-card#readme) · [Report an issue](https://github.com/thomasgregg/native-more-info-card/issues)
+
+---
+
+⭐ **Enjoying Native More Info Card?** Please [give it a star on GitHub](https://github.com/thomasgregg/native-more-info-card). It helps other Home Assistant users discover the project and is a great way to show your support.
+
 ## 0.3.0-beta.2
 
 <!-- release-title: Preview native controls and explore Details in the editor -->
