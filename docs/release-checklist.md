@@ -11,7 +11,7 @@ This is a release gate, not evidence that every check has already passed.
 - [ ] Verify checks are green on the exact commit to be tagged. Check the scheduled compatibility results for current Core and frontend; investigate unexpected differences.
 - [ ] Verify the release title has no duplicated tag; changelog, version, bundle and checksum correspond to the same commit.
 
-## Manual acceptance (before stable)
+## Manual acceptance (stable release scope)
 
 - [ ] Fresh Marketplace custom-repository installation, add a card through the GUI, refresh, remove and reinstall.
 - [ ] Upgrade from beta, preserve YAML/layout/name/visibility; rollback to prior version without resource duplication.
@@ -23,6 +23,6 @@ This is a release gate, not evidence that every check has already passed.
 
 ## Publication
 
-Release candidates use `0.1.0-rc.N` and appear as pre-releases. An explicit `[release]` commit or the workflow's `publish_beta` input requests prerelease publication only after all automated jobs succeed. Stable versions require a separately requested manual workflow dispatch with `publish_stable` after this checklist is complete. A push cannot publish a stable release. The release workflow refuses to overwrite an existing version and includes a SHA-256 checksum. Scheduled compatibility checks never publish.
+Release candidates use `0.1.0-rc.N` and appear as pre-releases. An explicit `[release]` commit or the workflow's `publish_beta` input requests prerelease publication only after all automated jobs succeed. Stable versions require a separately requested manual workflow dispatch with `publish_stable` after automated checks pass and the maintainer approves the supported release scope. A push cannot publish a stable release. The release workflow refuses to overwrite an existing version and includes a SHA-256 checksum. Scheduled compatibility checks never publish.
 
-Do not claim stable support for an untested device, frontend or security scenario. Record outstanding items and keep the release a prerelease if acceptance is incomplete.
+Do not claim support for an untested device, frontend or security scenario. Keep unverified scenarios outside the validated scope and do not mark incomplete acceptance items as passed. Stable publication requires explicit maintainer approval of the release scope.

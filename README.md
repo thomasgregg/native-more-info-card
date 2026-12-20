@@ -37,7 +37,7 @@ The card is distributed as a custom dashboard resource. Home Assistant **2026.12
 
 ### Marketplace (recommended)
 
-Pre-releases are available as a custom repository, not yet in the default Marketplace catalog.
+Native More Info Card is available as a custom repository. Default Marketplace catalog inclusion requires review.
 
 [![Open Native More Info Card in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=thomasgregg&repository=native-more-info-card&category=plugin)
 

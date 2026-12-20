@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.0
+
+<!-- release-title: First stable release -->
+
+Native Home Assistant More Info controls, directly on your dashboard.
+
+- **Universal entity support:** select any Home Assistant entity domain and let the native frontend choose the appropriate controls, state information and history.
+- **Adaptive configuration:** the visual editor discovers recognized control groups from the selected entity, with independent visibility options and an optional custom name.
+- **Native experience:** real animations, actions, dialogs, confirmation behavior, themes and translations; no recreated control UI.
+- **Responsive dashboards:** intrinsic card height, Sections and Masonry support, and no card-level scrollbars.
+- **Integrated navigation:** native child views open from the dashboard, with context-aware Back navigation and scoped Assist scrolling.
+- **Frontend-only:** no integration installation, extra entities, polling or telemetry.
+- **Quality and maintenance:** automated Chromium, Firefox and WebKit validation, native rendering parity across 55 domains, representative command tests and recurring Home Assistant compatibility checks.
+
+Requires Home Assistant 2026.12.2 or newer. Install via Marketplace as a custom repository, or use the standalone JavaScript release asset.
+
+See the [README](https://github.com/thomasgregg/native-more-info-card#readme) for installation, configuration, architecture and compatibility.
+
 ## 0.1.0-rc.1
 
 <!-- release-title: Universal native controls release candidate -->
