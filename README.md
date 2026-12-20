@@ -24,6 +24,7 @@ Instead of opening an entity's More Info dialog every time, put its real Home As
 - Real native controls for any entity domain, including animated covers, light dimming, climate, fan, switches, sensors and more.
 - Native actions and confirmation behavior, adapted to the entity’s supported features.
 - Native state, last-changed information, history, activity and favorites where available.
+- Optional [Details](#entity-details) below the controls for the entity ID, timestamps, attributes and read-only YAML.
 - Configurable visibility for each logical group, plus an optional entity name or custom title.
 - A visual card editor that adapts to the selected entity; previews cannot operate devices.
 - Responsive layout in Sections and Masonry dashboards; natural height without internal scrollbars.
@@ -68,9 +69,13 @@ entity: cover.living_room
 
 ## Configuration
 
-The card editor uses Home Assistant's own form controls. Available options depend on the selected entity and its capabilities.
+Choose an entity to see the controls it supports. Here, **Show name** is on and the custom title is **Office shutter**. Setting **Details** to **Collapsed** adds a row below the favorite positions.
 
-<img src="docs/images/card-editor-dialog.png" alt="Home Assistant's visual card configuration dialog with cover entity selector, name override, visibility switches and native card preview." width="850">
+<img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor with Details set to Collapsed and a closed Details row below the Office shutter controls." width="850">
+
+The preview cannot operate devices. Choose **Expanded** to preview the entity information. After saving, tap **Details** on the dashboard to open or close it.
+
+The asterisk next to **Details** means the editor always keeps a selection. **Hidden** is the default. Choosing it removes `details` from the card YAML.
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -84,27 +89,38 @@ The card editor uses Home Assistant's own form controls. Available options depen
 | `show_secondary_controls` | `true` | Recognized additional native controls |
 | `show_history` | `true` | Native history when available |
 | `show_logbook` | `true` | Native activity when available |
-| `details` | `hidden` | Initial state of the native Details section. Choose `hidden`, `collapsed` or `expanded`. |
+| `details` | `hidden` | Initial display of [Details](#entity-details). Choose `hidden`, `collapsed` or `expanded`. |
 
 Leaving the name blank follows the entity's current friendly name. A custom name is local to the card and never renames the entity. Turning off Show name preserves the custom name for later use.
 
-The editor discovers recognized component roles from the actual native preview; cover-specific controls retain their capability-aware logic. Camera and Assist previews do not instantiate live components. Hidden or temporarily unavailable options are preserved. The card inspects the actual rendered native components before applying visibility settings.
-
-Turning off **Show action buttons** hides the entire row, including actions such as Stop or Pause. They remain available in Home Assistant’s More Info dialog.
+Turning off **Show action buttons** hides the entire row, including actions such as Stop or Pause. They remain available in Home Assistant’s More Info dialog. If a control is temporarily unavailable, the editor keeps its saved setting.
 
 ## Examples
 
 ### Entity details
 
-Choose **Details** in the visual editor. **Collapsed** adds a row below the controls. Open it to see Home Assistant’s entity ID, state, timestamps and attributes. The braces button switches to read-only YAML. **Expanded** opens the section when the card loads. **Hidden** removes the section entirely.
+Use **Details** to check a shutter’s position, see when it last changed or copy its entity ID without leaving the dashboard. This option is available from [v0.2.0-beta.1](https://github.com/thomasgregg/native-more-info-card/releases/tag/v0.2.0-beta.1) onward.
+
+The left side shows the full card. The right side shows just the section that opens when you tap **Details**.
+
+<img src="docs/images/shutter-details.png" alt="Shutter controls with Details collapsed on the left. The expanded section on the right shows the same shutter’s entity ID, state, timestamps and attributes." width="780">
+
+| Editor setting | YAML | When the card loads |
+| --- | --- | --- |
+| **Hidden** (default) | Omit `details` or use `details: hidden` | The card has no Details row. |
+| **Collapsed** | `details: collapsed` | Tap **Details** to see the entity information. |
+| **Expanded** | `details: expanded` | The information is already visible. Tap **Details** to close it. |
+
+To reproduce the example, replace `cover.lab_shutter` with your own entity ID.
 
 ```yaml
 type: custom:native-more-info-card
-entity: cover.living_room
+entity: cover.lab_shutter
+show_state: false
 details: collapsed
 ```
 
-The section follows the entity as it updates. Each card expands independently. Long values can wrap on narrow cards. Home Assistant controls the formatting and spacing. Visibility options for the main controls do not filter the entity data in Details.
+Here, `show_state: false` hides the state above the controls. The expanded section still shows the live state and attributes. Tap the braces button (`{}`) to switch between the grouped rows and read-only YAML for the entity. Each card opens and closes independently.
 
 ### Full cover control
 
@@ -268,7 +284,9 @@ flowchart TD
     Inspect -->|No| Keep["Leave native content unchanged"]
     Editor --> Config["Visibility configuration<br/>UI or YAML"]
     Config --> Adapter
+    Config --> Details["Optional Details"]
     Adapter --> Dashboard["Native dashboard card<br/>Same controls, intrinsic sizing"]
+    Details --> Dashboard
     Keep --> Dashboard
 ```
 
@@ -278,6 +296,7 @@ flowchart TD
 | --- | --- |
 | **Entity data** | The card receives Home Assistant's existing live `hass` context, including entity state, attributes, device class and supported features; it reads extended entity registry metadata as needed. No independent polling or backend integration. |
 | **Native rendering** | The card mounts HA's [`ha-more-info-info`](https://github.com/home-assistant/frontend/blob/20261125.5/src/dialogs/more-info/ha-more-info-info.ts) component and passes it the entity ID and unchanged HA context. Home Assistant's own router chooses and lazy-loads the appropriate More Info view. The same native controls handle actions, permissions, gestures, animation and localization. |
+| **Details** | [NativeDetails](src/native-details.ts) mounts Home Assistant’s `ha-more-info-details` only while the section is open. It uses the same entity and live state as the controls. |
 | **Role discovery** | The [shared inspector](src/native-roles.ts) recognizes logical groups (state, graphical control, action buttons, favorites, secondary controls and others) from the rendered native component hosts. An audited cover profile handles cover-specific layout and capabilities. There is no domain whitelist for rendering. |
 | **Adaptive editor** | A safe, inert native edit preview reports the recognized roles for that entity to HA's `ha-form` editor via a [dialog-scoped bridge](src/visibility-preview-bridge.ts). Before discovery completes, or where no safe preview can be mounted, the editor uses conservative capability-based options. Changing entities does not discard stored visibility preferences. |
 | **Visibility and layout** | The [shared adapter](src/native-visibility.ts) applies scoped, reversible visibility changes to recognized native groups, without replacing their components or actions. A size observer reports intrinsic card height to the HA dashboard, with targeted compatibility handling for native width, padding and orphaned margins. |
@@ -290,7 +309,7 @@ flowchart TD
 - Dialog-only child views use Home Assistant's real dialog navigation; camera and Assist editor previews use inert placeholders to avoid triggering side effects.
 - If the internal Information view cannot be loaded, the card offers retry and access to the ordinary More Info dialog instead of inventing a substitute.
 
-The native Information view is an **internal frontend component, not a public custom-card API**. This architecture minimizes duplication and centralizes compatibility changes, but cannot guarantee immunity from future HA frontend changes.
+The native Information and Details views are **internal Home Assistant frontend components**. Changes to them in a future release may require a card update.
 
 ### Development and validation
 
@@ -321,7 +340,8 @@ If a native visibility layout changes unexpectedly, the card deliberately leaves
 | Custom element doesn't exist | Check the resource URL, refresh the frontend and make sure only one card resource is loaded. |
 | No card in the card picker | Verify the Marketplace installation or manual resource and reload the dashboard. |
 | A visibility option is missing | The selected entity may not expose a recognized component for that capability. Check its normal More Info dialog. |
-| Stop is missing | Enable Show action buttons; the cover itself must advertise Stop. |
+| Details is missing | In the editor, change **Details** from **Hidden** to **Collapsed** or **Expanded**. If the selector is missing, check the installed [version](#entity-details) and refresh the frontend. |
+| Stop is missing | Enable **Show action buttons** on a cover that supports Stop. |
 | The row picker shows fewer rows than the card needs | Enable Fit height to content. See the eight-row limitation above. |
 | Controls look different after an HA update | Compare the entity's normal More Info dialog; report any card-specific regression. |
 

@@ -58,6 +58,14 @@ The CI workflow runs unit, fixture, native cover, multi-domain rendering and nat
 - This is a feasibility checkpoint, not a release gate completion: touch/pointer drag and animation fidelity, tilt actions, dialog coexistence, Masonry clipping, least-privilege accounts and wider compatibility remain open.
 
 
+## Optional entity details
+
+The editor supplies `hidden` when `details` is absent and removes the key when the user selects **Hidden**. The selector always has a value. Home Assistant’s required-field marker applies to the editor field only. Existing YAML needs no changes.
+
+Each card owns its expansion state. [NativeDetails](../src/native-details.ts) mounts `ha-more-info-details` with the current entity ID and HA context on expansion. Collapsing removes that view and its YAML toggle. Reopening starts with the grouped rows. The primary controls stay mounted throughout. A change of entity or a disconnect discards the old view.
+
+The header and Details view are siblings inside `ha-card`. While open, the header sets `padding-block-end: 0` so the view supplies the full gap above Entity. On collapse the header returns to the theme default. The native view controls both horizontal insets, the grouped rows and their spacing. If the expansion panel is unavailable, the header uses a native HA button.
+
 ## Adaptive visibility and editor
 
 The universal configuration contract (`visibility.ts`) is separate from semantic role discovery. The shared inspector (`native-roles.ts`) recognizes audited native component hosts and narrowly matched native action rows across domains; the profile registry (`visibility-registry.ts`) supplies cover-specific capability checks, layout handling and safeguards. Neither is a routing allowlist: HA's native Information view chooses the domain content.
@@ -98,7 +106,7 @@ The card title defaults to the live HA entity display name; an explicit `name` i
 
 The beta suite includes 15 unit tests, 15 mocked Chromium tests and two real-HA end-to-end scenarios, using three simulated covers (shutter with position, tilt and Stop; gate with position but no Stop; garage without position or Stop). Real-frontend tests exercise native keyboard position and tilt, Stop and binary Open/Close service commands, live state identity, isolation between cards, the original More Info dialog, visibility and native spacing, actual edit and Layout dialogs, intrinsic sizing, inert edit previews, system/custom theme and locale changes. The workflow also checks the built bundle is reproducible and validates HACS packaging.
 
-To regenerate the README screenshots in the disposable lab, run `CAPTURE_README=1 npm run test:ha` from the repository root with a fresh test configuration. The images use simulated devices and contain no real-home details.
+The `native-ha` job in **Validate card** saves the editor and both shutter states in the `native-ha-evidence` artifact under `ci-evidence/`. The lab uses simulated entities. Run `CAPTURE_EDITOR=1 bash tests/ha/run.sh .ha-test/cover tests/ha.spec.ts` with the lab dependencies installed to reproduce these captures locally. Review the dialog crop and use the same shutter for the collapsed card and the expanded section.
 
 Publication is explicitly gated on all CI jobs passing for the exact main-branch commit. A maintainer can request a beta release using the workflow dispatch option or an explicitly marked main commit. The workflow rejects non-beta version strings and existing version tags.
 
