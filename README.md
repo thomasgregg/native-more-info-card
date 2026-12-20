@@ -13,8 +13,6 @@
 
 <img src="docs/images/hero.webp" alt="An annotated native shutter showing configurable groups, alongside overlapping light, climate, vacuum, timer and humidifier cards." width="100%">
 
-<em>Actual Home Assistant controls using simulated entities in the test lab.</em>
-
 </div>
 
 Instead of opening an entity's More Info dialog every time, put its real Home Assistant controls directly on a dashboard. Native More Info Card embeds the existing frontend components rather than drawing a second version of them.
