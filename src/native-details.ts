@@ -24,7 +24,7 @@ export class NativeDetails {
   private hass: Hass;
   private expanded = false;
 
-  constructor(card: HTMLElement, hass: Hass, id: string, mode: DetailsMode, preview: boolean) {
+  constructor(card: HTMLElement, hass: Hass, id: string, mode: DetailsMode, passive: boolean) {
     this.card = card;
     this.hass = hass;
     this.id = id;
@@ -63,7 +63,7 @@ export class NativeDetails {
       this.header.append(this.toggle);
     }
     this.header.className = "card-actions";
-    this.header.inert = preview;
+    this.header.inert = passive;
     card.append(this.header);
     this.update(hass);
     this.show(mode === "expanded");

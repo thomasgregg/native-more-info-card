@@ -65,9 +65,16 @@ export function inspectNativeRoles(view: NativeInfo, config: CardConfig, entity:
           Array.from(children[0].children).every(child => child.localName === "ha-control-button")) return "show_buttons";
     }
   }
+  const trimMargins = new Set<HTMLElement>();
   function consider(el: Element) {
     const role = roles[el.localName] ?? actionRow(el);
     if(!role) return;
+    // HA creates this slot even for devices with no menus. Lit leaves
+    // comment nodes inside it. A later childList mutation reruns the scan.
+    if (role === "show_secondary_controls" && !el.childElementCount && !el.textContent?.trim()) {
+      hide.add(el as HTMLElement);
+      return;
+    }
     if(role==="show_state" && ["unknown","unavailable"].includes(entity.state)) return;
     available.add(role);
     if(!optionEnabled(config,role))hide.add(el as HTMLElement);
@@ -82,5 +89,31 @@ export function inspectNativeRoles(view: NativeInfo, config: CardConfig, entity:
     }
   }
   if(routed?.shadowRoot)visit(routed.shadowRoot);
-  return {roots,hide,available};
+  const controls = direct(routed?.shadowRoot, "div.controls");
+  if (controls) {
+    // HA uses :not(:last-child) even if the last menu has no content.
+    // Match direct menu hosts and the light view's single unlabelled wrapper.
+    const next = controls.nextElementSibling;
+    const menu = next?.matches("div:not([class])") && next.childElementCount === 1 &&
+      !next.textContent?.trim() ? next.firstElementChild : next;
+    const endsWithHiddenMenu = !!next && !next.nextElementSibling &&
+      menu?.localName === "ha-more-info-control-select-container" && hide.has(menu as HTMLElement);
+    if (endsWithHiddenMenu) trimMargins.add(controls);
+
+    const last = Array.from(controls.children).reverse().find(el => !hide.has(el as HTMLElement)) as HTMLElement | undefined;
+    if (last?.nextElementSibling && last.matches(
+      "ha-state-control-fan-speed, ha-duration-input, ha-icon-button-group, div.actions"
+    )) {
+      // Avoid resetting intentional status margins on vacuum/mower controls.
+      trimMargins.add(last);
+    }
+    // A terminal standalone power button has two extra native gutters
+    // before the menu. Preserve top and side spacing and all active menus.
+    if (last && endsWithHiddenMenu && last.matches("div.buttons") &&
+        actionRow(last) === "show_buttons" && last.firstElementChild?.localName === "ha-outlined-icon-button") {
+      trimMargins.add(last);
+      trimMargins.add(last.firstElementChild as HTMLElement);
+    }
+  }
+  return {roots,hide,available,trimMargins};
 }

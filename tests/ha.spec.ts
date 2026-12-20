@@ -282,6 +282,20 @@ test('real HA: cold start, native controls, correct state and interaction',async
     if (await surface.isVisible()) {
       await surface.screenshot({path:output+"/card-editor-dialog.png",animations:"disabled"});
     }
+    const toggle=previewCard.locator("ha-expansion-panel.card-actions #summary, div.card-actions > ha-button");
+    const yaml=previewCard.locator(".card-actions ha-icon-button[aria-pressed]");
+    const lists=previewCard.locator("ha-more-info-details ha-grouped-list");
+    await toggle.click();
+    await expect(lists).toHaveCount(2);
+    await yaml.click();
+    await expect(previewCard.locator("ha-yaml-editor")).toHaveJSProperty("readOnly",true);
+    await yaml.click();
+    await expect(lists).toHaveCount(2);
+    expect(await editor.locator("ha-form").evaluate((f:any)=>f.data.details)).toBe("collapsed");
+    await expect(previewCard.locator("ha-more-info-info")).toHaveJSProperty("inert",true);
+    await toggle.click();
+    await expect(previewCard.locator("ha-more-info-details")).toHaveCount(0);
+    expect(commands).toHaveLength(3);
     await page.setViewportSize({width:1440,height:1640});
     await choose("collapsed",false,false);
     await expect(previewCard.locator("h1.card-header")).toHaveCount(0);

@@ -61,6 +61,50 @@ test("isolated native switch and helper commands, visibility and editor preview"
     expect(calls.length).toBe(before);
     await card.evaluate((el:any)=>el.preview=false);
   }
+  // Reproduce a speed-only fan and then enable oscillation in this disposable HA.
+  const fan="fan.nmic_test_fan";
+  const setFan=async(oscillation:boolean)=>{
+    const features=oscillation?51:49;
+    const response=await request.post(origin+"/api/states/"+fan,{headers,data:{state:"on",
+      attributes:{friendly_name:"NMIC Test Fan",percentage:80,percentage_step:10,
+        supported_features:features,...(oscillation?{oscillating:false}:{})}}});
+    expect(response.ok()).toBeTruthy();
+    await expect.poll(()=>card.evaluate((el:any,id)=>el.hass.states[id]?.attributes.supported_features,fan)).toBe(features);
+  };
+  const configureFan=(buttons:boolean,menus=true)=>card.evaluate((el:any,config)=>el.setConfig(config),
+    {entity:fan,show_state:false,details:"collapsed",show_buttons:buttons,show_secondary_controls:menus});
+  const gap=async(buttons:boolean)=>{
+    const control=card.locator(buttons?"more-info-fan .buttons ha-outlined-icon-button":"ha-state-control-fan-speed");
+    const header=card.locator("ha-card > .card-actions");
+    await expect(control).toBeVisible();
+    await expect(header).toBeVisible();
+    const padding=await card.locator("ha-more-info-info").evaluate(el=>
+      parseFloat(getComputedStyle(el.shadowRoot!.querySelector(".content")!).paddingBottom));
+    expect(padding).toBeGreaterThan(0);
+    const measure=async()=>Math.round(await header.evaluate(el=>el.getBoundingClientRect().top) -
+      await control.evaluate(el=>el.getBoundingClientRect().bottom));
+    await expect.poll(measure).toBe(padding);
+    console.log("Fan gap",buttons?"power":"slider",await measure(),"native padding",padding);
+  };
+  const beforeFan=calls.length;
+  await setFan(false);
+  for(const buttons of [true,false,true]){
+    await configureFan(buttons);
+    await expect(card.locator("more-info-fan .buttons")).toBeVisible({visible:buttons});
+    await gap(buttons);
+  }
+  await setFan(true);
+  const menu=card.locator("more-info-fan ha-control-select-menu").first();
+  const margin=()=>card.locator("more-info-fan .controls").evaluate((el:HTMLElement)=>el.style.marginBottom);
+  await expect(menu).toBeVisible();
+  await expect.poll(margin).toBe("");
+  await configureFan(true,false);
+  await expect(menu).toBeHidden();
+  await gap(true);
+  await configureFan(true);
+  await expect(menu).toBeVisible();
+  await expect.poll(margin).toBe("");
+  expect(calls.length).toBe(beforeFan);
   // The actual native camera wrapper has no top padding. The card must
   // preserve the unmodified HA header, unlike a padded controls view.
   const camera=all.find(s=>s.entity_id.startsWith("camera."));

@@ -20,6 +20,8 @@ export interface VisibilityScan {
   constrain?: Set<HTMLElement>;
   /** Native sibling-margin stacks where a hidden tail must not leave a gap. */
   trimStacks?: Set<HTMLElement>;
+  /** Extra terminal margins owned by a known, empty trailing control group. */
+  trimMargins?: Set<HTMLElement>;
 }
 export interface VisibilityProfile {
   options(entity:EntityState, registry?:unknown): VisibilityOption[];

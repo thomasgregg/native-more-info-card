@@ -3,7 +3,7 @@ import { defaultEntity, entitySuggestion } from "./entity-suggestion.ts";
 import { minimumColumns } from "./native-exceptions.ts";
 import { cardSize, gridOptions, measuredRows, fixedGridRows } from "./card-layout.ts";
 import { readPreviewRows, publishPreviewRows, releasePreviewRows, previewGridOptions, previewCardSize } from "./layout-preview-bridge.ts";
-import { publishVisibility, clearVisibility } from "./visibility-preview-bridge.ts";
+import { cardHost, publishVisibility, clearVisibility } from "./visibility-preview-bridge.ts";
 import { NativeDetails } from "./native-details.ts";
 import { NativeVisibility } from "./native-visibility.ts";
 import "./native-card-editor.ts";
@@ -46,7 +46,9 @@ class NativeMoreInfoCard extends HTMLElement {
   private registryGeneration = 0;
   private loading = false;
   private failed = false;
-  private isPreview = false;
+  private previewRequested = false;
+  private inPicker = false;
+  private get isPreview() { return this.previewRequested || this.inPicker; }
   private connection?: object;
   private wasOffline = false;
   private statusKey?: Message;
@@ -84,15 +86,20 @@ class NativeMoreInfoCard extends HTMLElement {
 
   public set preview(value: boolean) {
     const next = Boolean(value);
-    if (this.isPreview === next) return;
-    this.isPreview = next;
+    if (this.previewRequested === next) return;
+    this.previewRequested = next;
     this.reset();
     this.render();
   }
   public get preview(): boolean { return this.isPreview; }
 
-  public connectedCallback(): void { this.render(); }
+  public connectedCallback(): void {
+    // By card creates a bare element, without setting hui-card.preview.
+    this.inPicker = !!cardHost(this, "hui-card-picker");
+    this.render();
+  }
   public disconnectedCallback(): void {
+    this.inPicker = false;
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
     if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);
@@ -152,7 +159,12 @@ class NativeMoreInfoCard extends HTMLElement {
     if (this.details?.mode !== details) this.clearDetails();
     if (details === "hidden") return;
     if (this.details) this.details.update(hass);
-    else this.details = new NativeDetails(this.shell!, hass, entity, details, this.isPreview);
+    else {
+      // Only the edit dialog may toggle local Details in a preview. The
+      // picker, suggestions and dashboard layout previews stay inert.
+      const passive = this.isPreview && (this.inPicker || !cardHost(this, "hui-dialog-edit-card"));
+      this.details = new NativeDetails(this.shell!, hass, entity, details, passive);
+    }
   }
 
   private clearCamera() {
@@ -393,6 +405,6 @@ catalog.customCards ??= [];
 if (!catalog.customCards.some(card => card.type === TAG)) catalog.customCards.push({
   type: TAG, name: "Native More Info Card",
   description: "Home Assistant’s native entity controls, directly on your dashboard.",
-  preview: false,
+  preview: true,
   getEntitySuggestion: entitySuggestion,
 });

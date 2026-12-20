@@ -40,6 +40,35 @@ test('removed while loading never mounts; reattachment initializes once',async (
   await expect(page.locator('ha-more-info-info')).toHaveCount(1);
   expect(await page.evaluate(()=> (window as any).fixture.mounts)).toBe(1);
 });
+test("By card mounts an inert preview even without the preview property",async({page})=>{
+  const registered=await page.evaluate(()=>{
+    const w=window as any;
+    w.defineNative();
+    const picker=document.createElement("hui-card-picker");
+    const root=picker.attachShadow({mode:"open"});
+    document.body.append(picker);
+    const hass=w.hassFor();
+    hass.states["cover.a"].attributes={device_class:"shutter",supported_features:15};
+    const card=w.card=document.createElement("native-more-info-card") as any;
+    card.setConfig(card.constructor.getStubConfig(hass,["cover.a"],[]));
+    card.hass=hass;
+    root.append(card);
+    return w.customCards.find((c:any)=>c.type==="native-more-info-card").preview;
+  });
+  expect(registered).toBe(true);
+  const native=page.locator("hui-card-picker ha-more-info-info");
+  await expect(native).toHaveJSProperty("inert",true);
+  await expect(native.locator("button")).toHaveText("open");
+  await native.locator("button").evaluate((el:HTMLElement)=>el.click());
+  expect(await page.evaluate(()=>(window as any).fixture.commands)).toEqual([]);
+  await page.evaluate(()=>{
+    const card=(window as any).card;
+    card.setConfig(card.constructor.getStubConfig(card.hass,[],[]));
+  });
+  await expect(native).toHaveCount(0);
+  await expect(page.locator("hui-card-picker .card-content")).toBeVisible();
+});
+
 test('preview uses native content but blocks interaction, then returns to live mode',async ({page})=>{
   await page.evaluate(()=>{const w=window as any;w.defineNative();w.card=w.cardFor('cover.a',true);});
   const native=page.locator('ha-more-info-info');
@@ -315,7 +344,7 @@ test("native visibility detects lazy domain controls, scopes discovery to its ed
   await page.evaluate(()=>{
     customElements.define("more-info-light",class extends HTMLElement{
       connectedCallback(){
-        this.attachShadow({mode:"open"}).innerHTML='<div><ha-more-info-state-header>On</ha-more-info-state-header><ha-state-control-light-brightness>Brightness</ha-state-control-light-brightness><ha-future-control>Future</ha-future-control><ha-other-entity></ha-other-entity></div>';
+        this.attachShadow({mode:"open"}).innerHTML='<div><ha-more-info-state-header>On</ha-more-info-state-header><ha-state-control-light-brightness>Brightness</ha-state-control-light-brightness><ha-more-info-control-select-container><!-- empty --></ha-more-info-control-select-container><ha-future-control>Future</ha-future-control><ha-other-entity></ha-other-entity></div>';
         this.shadowRoot!.querySelector("ha-other-entity")!.attachShadow({mode:"open"}).innerHTML='<ha-state-control-toggle>Other entity</ha-state-control-toggle>';
       }
     });
@@ -324,6 +353,14 @@ test("native visibility detects lazy domain controls, scopes discovery to its ed
   await expect(page.locator("ha-future-control")).toBeVisible();
   await expect(page.locator("ha-state-control-toggle")).toBeVisible();
   await expect.poll(()=>page.evaluate(()=> (window as any).editor.querySelector("ha-form").schema.map((s:any)=>s.name))).toEqual(["entity","show_name","show_state","show_control","show_history","details"]);
+  const menus=page.locator("ha-more-info-control-select-container");
+  const fields=()=>page.evaluate(()=>(window as any).editor.querySelector("ha-form").schema.map((s:any)=>s.name));
+  await expect(menus).toBeHidden();
+  await menus.evaluate(el=>el.innerHTML="<ha-control-select-menu>Mode</ha-control-select-menu>");
+  await expect(menus).toBeVisible();
+  await expect.poll(fields).toContain("show_secondary_controls");
+  await menus.evaluate(el=>el.replaceChildren());
+  await expect.poll(fields).not.toContain("show_secondary_controls");
   await page.evaluate(()=> (window as any).card.setConfig({entity:"light.audit"}));
   await expect(control).toBeVisible();
   await expect(page.locator("ha-more-info-history")).toBeVisible();

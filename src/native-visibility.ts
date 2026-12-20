@@ -89,7 +89,7 @@ export class NativeVisibility {
     // HA uses :not(:last-child) margins. display:none does not change
     // sibling selectors. Neutralize ONLY the former inter-control margin
     // of a visible item followed exclusively by explicitly hidden items.
-    const trim = new Set<HTMLElement>();
+    const trim = scan.trimMargins ?? new Set<HTMLElement>();
     for(const stack of trimStacks??[]) {
       const children = Array.from(stack.children) as HTMLElement[];
       let lastVisible = children.length-1;

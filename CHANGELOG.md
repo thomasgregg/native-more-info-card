@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0-beta.2
+
+<!-- release-title: Preview native controls and explore Details in the editor -->
+
+**Add card → By card** now shows a native preview when a suitable entity is available. In the editor you can expand or collapse **Details** and switch to read-only YAML without changing the saved default. Device controls remain disabled in previews.
+
+Fans with no additional controls no longer show an empty option in the editor. The last visible control keeps Home Assistant's normal bottom padding whether the power button is shown or hidden.
+
+Existing cards need no changes. To roll back, reinstall [v0.2.0](https://github.com/thomasgregg/native-more-info-card/releases/tag/v0.2.0) and refresh the frontend.
+
 ## 0.3.0-beta.1
 
 <!-- release-title: Choose an entity or start with a card -->

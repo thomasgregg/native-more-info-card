@@ -2,13 +2,14 @@ import { VISIBILITY_OPTIONS, type VisibilityOption } from "./visibility.ts";
 
 type Report = {source: WeakRef<HTMLElement>; entity: string; options: VisibilityOption[]};
 const reports = new WeakMap<Element,Report>();
-function dialogOf(node: Element): Element | undefined {
+export function cardHost(node: Element, tag: "hui-dialog-edit-card" | "hui-card-picker"): Element | undefined {
   let el: Element | null = node;
   while(el) {
-    if(el.localName==="hui-dialog-edit-card")return el;
+    if(el.localName===tag)return el;
     el = el.parentElement || ((el.getRootNode() as ShadowRoot).host ?? null);
   }
 }
+const dialogOf = (node: Element) => cardHost(node, "hui-dialog-edit-card");
 const eventName = "native-more-info-visibility-changed";
 export function publishVisibility(card: HTMLElement, entity: string, roles: Set<VisibilityOption>) {
   const dialog=dialogOf(card);

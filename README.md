@@ -62,7 +62,7 @@ Use either Marketplace or manual installation, not both. If migrating from a man
 
 **0.3 beta** — Select an entity first to see the card under community suggestions. Choosing the suggestion adds it directly. Missing, unavailable, unknown or restored entities and custom More Info overrides receive no suggestion.
 
-If you start with the card, the beta suggests the first suitable dimmable light, position-adjustable blind, shade, shutter or curtain, thermostat or speed-controlled fan. It checks unused entities first and skips hidden, diagnostic, configuration and identifiable group entities. If the field is empty, choose an entity before saving. The initial suggestion never limits the entity picker.
+Under **By card**, the beta shows a native preview using the first suitable dimmable light, position-adjustable blind, shade, shutter or curtain, thermostat or speed-controlled fan. It checks unused entities first and skips hidden, diagnostic, configuration and identifiable group entities. If the field is empty, choose an entity before saving. The initial suggestion never limits the entity picker.
 
 Edit your dashboard, select **Add card**, search for **Native More Info**, and choose an entity. You can also use the Manual card editor:
 
@@ -77,7 +77,7 @@ Choose an entity to see the controls it supports. Here, **Show name** is on and 
 
 <img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor with Details set to Collapsed and a closed Details row below the Office shutter controls." width="100%">
 
-The preview cannot operate devices. Choose **Expanded** to preview the entity information. In 0.2, camera and Assist cards show a placeholder. The 0.3 beta shows one camera still or the read-only Assist chat. After saving, tap **Details** on the dashboard to open or close it.
+The preview cannot operate devices. In the beta editor, tap **Details** to expand or collapse it and **{}** to view read-only YAML. These actions leave the selected starting position unchanged. In 0.2, camera and Assist cards show a placeholder. The 0.3 beta shows one camera still or the read-only Assist chat. After saving, tap **Details** on the dashboard to open or close it.
 
 The asterisk next to **Details** means the editor always keeps a selection. **Hidden** is the default. Choosing it removes `details` from the card YAML.
 
@@ -295,7 +295,7 @@ flowchart TD
 | **Native rendering** | The card mounts HA's [`ha-more-info-info`](https://github.com/home-assistant/frontend/blob/20261125.5/src/dialogs/more-info/ha-more-info-info.ts) component and passes it the entity ID and unchanged HA context. Home Assistant's own router chooses and lazy-loads the appropriate More Info view. The same native controls handle actions, permissions, gestures, animation and localization. |
 | **Details** | [NativeDetails](src/native-details.ts) mounts Home Assistant’s `ha-more-info-details` only while the section is open. It uses the same entity and live state as the controls. |
 | **Role discovery** | The [shared inspector](src/native-roles.ts) recognizes logical groups (state, graphical control, action buttons, favorites, secondary controls and others) from the rendered native component hosts. An audited cover profile handles cover-specific layout and capabilities. There is no domain whitelist for rendering. |
-| **Adaptive editor** | A safe, inert native edit preview reports the recognized roles for that entity to HA's `ha-form` editor via a [dialog-scoped bridge](src/visibility-preview-bridge.ts). Before discovery completes, or where no safe preview can be mounted, the editor uses conservative capability-based options. Changing entities does not discard stored visibility preferences. |
+| **Adaptive editor** | The native controls in the edit preview stay inert and report the recognized roles for that entity to HA's `ha-form` editor via a [dialog-scoped bridge](src/visibility-preview-bridge.ts). Before discovery completes, or where no safe preview can be mounted, the editor uses conservative capability-based options. Changing entities does not discard stored visibility preferences. |
 | **Visibility and layout** | The [shared adapter](src/native-visibility.ts) applies scoped, reversible visibility changes to recognized native groups, without replacing their components or actions. A size observer reports intrinsic card height to the HA dashboard, with targeted compatibility handling for native width, padding and orphaned margins. |
 
 ### Designed to accommodate Home Assistant changes

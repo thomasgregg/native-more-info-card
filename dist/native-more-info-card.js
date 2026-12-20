@@ -241,13 +241,14 @@ function previewCardSize(rows) {
 
 // src/visibility-preview-bridge.ts
 var reports2 = /* @__PURE__ */ new WeakMap();
-function dialogOf(node) {
+function cardHost(node, tag) {
   let el = node;
   while (el) {
-    if (el.localName === "hui-dialog-edit-card") return el;
+    if (el.localName === tag) return el;
     el = el.parentElement || (el.getRootNode().host ?? null);
   }
 }
+var dialogOf = (node) => cardHost(node, "hui-dialog-edit-card");
 var eventName = "native-more-info-visibility-changed";
 function publishVisibility(card, entity, roles2) {
   const dialog = dialogOf(card);
@@ -406,7 +407,7 @@ var NativeDetails = class {
   view;
   hass;
   expanded = false;
-  constructor(card, hass, id, mode, preview) {
+  constructor(card, hass, id, mode, passive) {
     this.card = card;
     this.hass = hass;
     this.id = id;
@@ -442,7 +443,7 @@ var NativeDetails = class {
       this.header.append(this.toggle);
     }
     this.header.className = "card-actions";
-    this.header.inert = preview;
+    this.header.inert = passive;
     card.append(this.header);
     this.update(hass);
     this.show(mode === "expanded");
@@ -548,9 +549,14 @@ function inspectNativeRoles(view, config, entity) {
       if (["more-info-vacuum", "more-info-lawn_mower"].includes(routed?.localName ?? "") && children[0].localName === "ha-control-button-group" && children[0].children.length && Array.from(children[0].children).every((child2) => child2.localName === "ha-control-button")) return "show_buttons";
     }
   }
+  const trimMargins = /* @__PURE__ */ new Set();
   function consider(el) {
     const role = roles[el.localName] ?? actionRow(el);
     if (!role) return;
+    if (role === "show_secondary_controls" && !el.childElementCount && !el.textContent?.trim()) {
+      hide.add(el);
+      return;
+    }
     if (role === "show_state" && ["unknown", "unavailable"].includes(entity.state)) return;
     available2.add(role);
     if (!optionEnabled(config, role)) hide.add(el);
@@ -563,7 +569,24 @@ function inspectNativeRoles(view, config, entity) {
     }
   }
   if (routed?.shadowRoot) visit(routed.shadowRoot);
-  return { roots, hide, available: available2 };
+  const controls = direct(routed?.shadowRoot, "div.controls");
+  if (controls) {
+    const next = controls.nextElementSibling;
+    const menu = next?.matches("div:not([class])") && next.childElementCount === 1 && !next.textContent?.trim() ? next.firstElementChild : next;
+    const endsWithHiddenMenu = !!next && !next.nextElementSibling && menu?.localName === "ha-more-info-control-select-container" && hide.has(menu);
+    if (endsWithHiddenMenu) trimMargins.add(controls);
+    const last = Array.from(controls.children).reverse().find((el) => !hide.has(el));
+    if (last?.nextElementSibling && last.matches(
+      "ha-state-control-fan-speed, ha-duration-input, ha-icon-button-group, div.actions"
+    )) {
+      trimMargins.add(last);
+    }
+    if (last && endsWithHiddenMenu && last.matches("div.buttons") && actionRow(last) === "show_buttons" && last.firstElementChild?.localName === "ha-outlined-icon-button") {
+      trimMargins.add(last);
+      trimMargins.add(last.firstElementChild);
+    }
+  }
+  return { roots, hide, available: available2, trimMargins };
 }
 
 // src/native-scroll-boundary.ts
@@ -813,7 +836,7 @@ var NativeVisibility = class {
     this.watch(roots);
     this.reconcile(this.hidden, hide, "display", "none");
     this.reconcile(this.constrained, constrain ?? /* @__PURE__ */ new Set(), "max-width", "100%");
-    const trim = /* @__PURE__ */ new Set();
+    const trim = scan.trimMargins ?? /* @__PURE__ */ new Set();
     for (const stack of trimStacks ?? []) {
       const children = Array.from(stack.children);
       let lastVisible = children.length - 1;
@@ -1162,7 +1185,11 @@ var NativeMoreInfoCard = class extends HTMLElement {
   registryGeneration = 0;
   loading = false;
   failed = false;
-  isPreview = false;
+  previewRequested = false;
+  inPicker = false;
+  get isPreview() {
+    return this.previewRequested || this.inPicker;
+  }
   connection;
   wasOffline = false;
   statusKey;
@@ -1198,8 +1225,8 @@ var NativeMoreInfoCard = class extends HTMLElement {
   }
   set preview(value) {
     const next = Boolean(value);
-    if (this.isPreview === next) return;
-    this.isPreview = next;
+    if (this.previewRequested === next) return;
+    this.previewRequested = next;
     this.reset();
     this.render();
   }
@@ -1207,9 +1234,11 @@ var NativeMoreInfoCard = class extends HTMLElement {
     return this.isPreview;
   }
   connectedCallback() {
+    this.inPicker = !!cardHost(this, "hui-card-picker");
     this.render();
   }
   disconnectedCallback() {
+    this.inPicker = false;
     this.resizeObserver?.disconnect();
     this.resizeObserver = void 0;
     if (this.measurementFrame !== void 0) cancelAnimationFrame(this.measurementFrame);
@@ -1257,7 +1286,10 @@ var NativeMoreInfoCard = class extends HTMLElement {
     if (this.details?.mode !== details) this.clearDetails();
     if (details === "hidden") return;
     if (this.details) this.details.update(hass);
-    else this.details = new NativeDetails(this.shell, hass, entity, details, this.isPreview);
+    else {
+      const passive = this.isPreview && (this.inPicker || !cardHost(this, "hui-dialog-edit-card"));
+      this.details = new NativeDetails(this.shell, hass, entity, details, passive);
+    }
   }
   clearCamera() {
     this.camera?.disconnect();
@@ -1501,6 +1533,6 @@ if (!catalog.customCards.some((card) => card.type === TAG)) catalog.customCards.
   type: TAG,
   name: "Native More Info Card",
   description: "Home Assistant\u2019s native entity controls, directly on your dashboard.",
-  preview: false,
+  preview: true,
   getEntitySuggestion: entitySuggestion
 });
