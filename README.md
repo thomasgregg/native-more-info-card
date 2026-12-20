@@ -11,7 +11,7 @@
 
 [Features](#features) · [Installation](#installation) · [Configuration](#configuration) · [Examples](#examples) · [Compatibility](#compatibility)
 
-<img src="docs/images/hero.webp" alt="Overlapping Home Assistant native entity controls with shutter, light, climate, humidifier and vacuum on a soft blue background." width="100%">
+<img src="docs/images/hero.webp" alt="The Home Assistant visual configuration editor alongside overlapping native shutter, light, climate and vacuum controls on a soft blue background." width="100%">
 
 <em>Actual Home Assistant controls using simulated entities in the test lab.</em>
 
@@ -96,10 +96,53 @@ The editor discovers recognized component roles from the actual native preview; 
 
 ## Examples
 
-<p align="center">
-  <img src="docs/images/domain-gallery.png" alt="Six real Native More Info Cards in Home Assistant: shutter with position and tilt controls, light with brightness and favorite colors, climate with temperature, humidifier with humidity, vacuum with commands, and timer with duration and start button." width="100%">
-  <br><em>Real controls from six example domains, using simulated entities in the test lab.</em>
-</p>
+### Full cover control
+
+Select an entity in the visual editor. The card detects the recognized native component groups available for that entity and exposes the corresponding visibility switches. The native groups are visible by default; the optional card name is off by default.
+
+<img src="docs/images/adaptive-visibility.webp" alt="The same simulated shutter with all native groups visible on the left and only its optional name and graphical control visible on the right. The annotated groups are name, state and last changed, graphical control, action buttons and favorite positions." width="100%">
+
+<em>One simulated cover, two configurations. The illustrated groups adapt to the selected entity and its supported features.</em>
+
+The full card shows the optional name and all available native controls:
+
+```yaml
+type: custom:native-more-info-card
+entity: cover.living_room
+show_name: true
+name: Shutter
+```
+
+### Compact graphical control
+
+Using the same entity, turn off **Show state**, **Show action buttons**, and **Show favorite positions** in the visual editor. The native graphical control and optional name remain visible, and the card fits its remaining content.
+
+```yaml
+type: custom:native-more-info-card
+entity: cover.living_room
+show_name: true
+name: Shutter
+show_state: false
+show_buttons: false
+show_favorites: false
+```
+
+No custom CSS or separate control implementation is needed. The underlying entity is unchanged.
+
+### Gate with action buttons
+
+Hide state and favorites while retaining the graphical gate and its action buttons.
+
+```yaml
+type: custom:native-more-info-card
+entity: cover.driveway_gate
+show_name: true
+name: Driveway gate
+show_state: false
+show_favorites: false
+```
+
+### Visibility beyond covers
 
 The same configuration is valid across entity domains:
 
@@ -122,8 +165,6 @@ Visibility switches appear when their recognized component is rendered. The same
 | Sensor / binary sensor | State and native history or activity |
 | Camera / media player | Native media controls and content, subject to the entity's capabilities |
 
-### Visibility beyond covers
-
 For a vacuum, hide its command row while retaining the status and the native secondary selector:
 
 ```yaml
@@ -143,45 +184,6 @@ show_control: false
 ```
 
 This does not hide the native mode switcher or power action. Visibility is deliberately limited to recognized component groups, not individual buttons, security prompts or arbitrary CSS selectors.
-
-### Full cover control
-
-Show the entity name together with the complete native cover interface.
-
-<img src="docs/images/cover-gallery.png" alt="A shutter with state, tilt and buttons, a gate with native animation and buttons, and a compact shutter with state and action buttons hidden." width="100%">
-
-```yaml
-type: custom:native-more-info-card
-entity: cover.living_room
-show_name: true
-```
-
-### Compact graphical control
-
-Show only the graphical interface and a custom title. Useful for a dashboard with several covers.
-
-```yaml
-type: custom:native-more-info-card
-entity: cover.bedroom
-show_name: true
-name: Bedroom
-show_state: false
-show_buttons: false
-show_favorites: false
-```
-
-### Gate with action buttons
-
-Hide state and favorites while retaining the graphical gate and its action buttons.
-
-```yaml
-type: custom:native-more-info-card
-entity: cover.driveway_gate
-show_name: true
-name: Driveway gate
-show_state: false
-show_favorites: false
-```
 
 ### Half-width Sections card
 
