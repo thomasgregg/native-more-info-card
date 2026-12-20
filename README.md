@@ -11,7 +11,9 @@
 
 [Features](#features) · [Installation](#installation) · [Configuration](#configuration) · [Examples](#examples) · [Compatibility](#compatibility)
 
-<img src="docs/images/cover-gallery.png" alt="Three Native More Info Cards in Home Assistant: a shutter with state, tilt and buttons; a gate with its native animation and buttons; a compact shutter with state and action buttons hidden." width="100%">
+<img src="docs/images/domain-gallery.png" alt="Six real Native More Info Cards in Home Assistant: shutter with position and tilt controls, light with brightness and favorite colors, climate with temperature, humidifier with humidity, vacuum with commands, and timer with duration and start button." width="850">
+
+<em>Actual Home Assistant controls using simulated entities in the test lab.</em>
 
 </div>
 
@@ -136,6 +138,8 @@ This does not hide the native mode switcher or power action. Visibility is delib
 ### Full cover control
 
 Show the entity name together with the complete native cover interface.
+
+<img src="docs/images/cover-gallery.png" alt="A shutter with state, tilt and buttons, a gate with native animation and buttons, and a compact shutter with state and action buttons hidden." width="100%">
 
 ```yaml
 type: custom:native-more-info-card
