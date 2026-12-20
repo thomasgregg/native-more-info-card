@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0
+
+<!-- release-title: Entity details on your dashboard -->
+
+Open **Details** below the controls to copy an entity ID, check when the state last changed, or inspect live attributes. Tap the **{}** button to switch to Home Assistant’s read-only YAML view.
+
+![Shutter controls with Details collapsed and the expanded entity information](https://raw.githubusercontent.com/thomasgregg/native-more-info-card/v0.2.0/docs/images/shutter-details.png)
+
+In the [visual editor](https://github.com/thomasgregg/native-more-info-card#configuration), choose **Collapsed** to open Details on demand or **Expanded** to show it when the card loads. For YAML, add `details: collapsed` or `details: expanded`. Each card opens independently.
+
+**Hidden** remains the default. Existing cards keep their layout, and settings from the 0.2.0 betas carry over. No migration is required.
+
+Requires Home Assistant 2026.12.2 or newer. Refresh the dashboard after updating. See the [configuration example](https://github.com/thomasgregg/native-more-info-card#entity-details) and [compatibility notes](https://github.com/thomasgregg/native-more-info-card#compatibility).
+
 ## 0.2.0-beta.3
 
 <!-- release-title: Match the native gap above Entity -->

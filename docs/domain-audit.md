@@ -1,6 +1,6 @@
 # Universal domain support — validation
 
-This document records the beta validation scope; rendering parity is not exhaustive interaction coverage.
+The structural audit compares the card with the native dialog. Separate functional tests exercise selected commands.
 
 ## Architecture
 
@@ -26,7 +26,7 @@ responses in both native dialog and card.
 
 The configurator, image and timer-list views use real Home Assistant backend fixtures: a configurator request (deprecated in HA, planned removal in 2027.10), a local image entity, and a real in-memory timer-list entity with a running countdown. Domain/device capabilities not represented by these fixtures still need dedicated validation.
 
-Release-candidate CI adds command/state-transition checks for timers, counters, lights, fans, media players, climate and humidifiers; native action-row visibility tests; and automated Firefox/WebKit wrapper and native functionality checks. See the [CI runs](https://github.com/thomasgregg/native-more-info-card/actions/workflows/validate.yml) for actual results. These are additions to the 55-domain Chromium structural audit, not a claim that all 55 domains have exhaustive functional coverage.
+CI checks commands and state changes for timers, counters, lights, fans, media players, climate entities and humidifiers. It also tests action-row visibility and runs browser and native interaction tests in Firefox and WebKit. See the [CI runs](https://github.com/thomasgregg/native-more-info-card/actions/workflows/validate.yml) for actual results. These are additions to the 55-domain Chromium structural audit, not a claim that all 55 domains have exhaustive functional coverage.
 
 ## Native exceptions and limitations
 

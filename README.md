@@ -4,7 +4,7 @@
 
 **Home Assistant's native entity controls, directly on your dashboard.**
 
-[![Release](https://img.shields.io/github/v/release/thomasgregg/native-more-info-card?include_prereleases&label=release)](https://github.com/thomasgregg/native-more-info-card/releases)
+[![Release](https://img.shields.io/github/v/release/thomasgregg/native-more-info-card?label=release)](https://github.com/thomasgregg/native-more-info-card/releases)
 [![Validation](https://github.com/thomasgregg/native-more-info-card/actions/workflows/validate.yml/badge.svg)](https://github.com/thomasgregg/native-more-info-card/actions/workflows/validate.yml)
 [![License](https://img.shields.io/github/license/thomasgregg/native-more-info-card)](LICENSE)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.12.2%2B-03a9f4)](#compatibility)
@@ -15,7 +15,7 @@
 
 </div>
 
-Instead of opening an entity's More Info dialog every time, put its real Home Assistant controls directly on a dashboard. Native More Info Card embeds the existing frontend components rather than drawing a second version of them.
+Native More Info Card puts the controls from an entity’s More Info dialog on your dashboard. Add an optional [Details section](#entity-details) to inspect its state and attributes alongside the controls.
 
 **All entity domains can be selected.** Home Assistant determines which native More Info components to display, including default state/history views and specialized controls for lights, climate, covers, switches, media players and many more. The card does not maintain a domain whitelist. See [compatibility](#compatibility) for the tested scope and native limitations.
 
@@ -34,7 +34,7 @@ Instead of opening an entity's More Info dialog every time, put its real Home As
 
 ## Installation
 
-The card is distributed as a custom dashboard resource. Home Assistant **2026.12.2** is the initial tested baseline; see [compatibility](#compatibility) before installing.
+Requires **Home Assistant 2026.12.2 or newer**. See [compatibility](#compatibility) for the tested configurations.
 
 ### Marketplace (recommended)
 
@@ -46,12 +46,12 @@ Open the repository with the button above, or add it manually:
 
 1. Open **Settings → Marketplace** and select **Add from link**.
 2. Enter `https://github.com/thomasgregg/native-more-info-card` and select **Dashboard** if prompted.
-3. Open **Native More Info Card** and install it. To select a beta or release candidate, include pre-releases in the repository's version selection if necessary.
+3. Open **Native More Info Card** and install the latest stable version.
 4. Refresh the browser or Companion app frontend after installation.
 
 ### Manual installation
 
-1. Download `native-more-info-card.js` from the chosen version on the [Releases page](https://github.com/thomasgregg/native-more-info-card/releases).
+1. Download [native-more-info-card.js](https://github.com/thomasgregg/native-more-info-card/releases/latest/download/native-more-info-card.js) from the latest stable release.
 2. Place the file in `/config/www/`.
 3. Under **Settings → Dashboards → Resources**, add `/local/native-more-info-card.js` with type **JavaScript module**. Enable Advanced Mode in your profile if Resources is not visible.
 4. Refresh the frontend.
@@ -73,7 +73,7 @@ Choose an entity to see the controls it supports. Here, **Show name** is on and 
 
 <img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor with Details set to Collapsed and a closed Details row below the Office shutter controls." width="850">
 
-The preview cannot operate devices. Choose **Expanded** to preview the entity information. After saving, tap **Details** on the dashboard to open or close it.
+The preview cannot operate devices. Choose **Expanded** to preview the entity information. Camera and Assist cards show a placeholder in the editor. After saving, tap **Details** on the dashboard to open or close it.
 
 The asterisk next to **Details** means the editor always keeps a selection. **Hidden** is the default. Choosing it removes `details` from the card YAML.
 
@@ -99,7 +99,7 @@ Turning off **Show action buttons** hides the entire row, including actions such
 
 ### Entity details
 
-Use **Details** to check a shutter’s position, see when it last changed or copy its entity ID without leaving the dashboard. This option is available from [v0.2.0-beta.1](https://github.com/thomasgregg/native-more-info-card/releases/tag/v0.2.0-beta.1) onward.
+Use **Details** to check a shutter’s position, see when it last changed or copy its entity ID without leaving the dashboard. This option is included in stable releases from **v0.2.0**. Existing cards keep their layout until you enable it.
 
 The left side shows the full card. The right side shows just the section that opens when you tap **Details**.
 
@@ -120,7 +120,7 @@ show_state: false
 details: collapsed
 ```
 
-Here, `show_state: false` hides the state above the controls. The expanded section still shows the live state and attributes. Tap the braces button (`{}`) to switch between the grouped rows and read-only YAML for the entity. Each card opens and closes independently.
+Here, `show_state: false` hides the state above the controls. The expanded section still shows the live state and attributes. Tap the braces button (`{}`) to switch between the grouped rows and read-only YAML for the entity. Each card opens and closes independently. Closing Details resets the view to the grouped rows.
 
 ### Full cover control
 
@@ -325,11 +325,11 @@ See [architecture and test plan](docs/architecture.md) for design details and te
 | Domains | All selectable; see [domain audit](docs/domain-audit.md) for lab coverage |
 | Cover characteristics | Position, tilt, Stop, binary open/close, feature-dependent buttons and favorites |
 | Dashboard | Sections and Masonry tested |
-| Browser | Chromium desktop/mobile viewport baseline; Firefox and WebKit CI checks added for the release candidate |
+| Browser | Chromium at desktop and mobile viewport sizes, plus automated Firefox and WebKit checks |
 | Themes | Default light/dark, system and custom themes |
 | Languages | English, German, French; native translations and English fallback |
 
-**Compatibility limitations:** The underlying More Info component is an internal Home Assistant frontend component, not a public custom-card API. Future frontend updates may require compatibility changes. Rendering parity does not guarantee every integration-specific feature or service has been exercised. Previous HA releases, all entity capability combinations, physical mobile devices and non-Chromium browsers have not yet been comprehensively validated. The card is not a replacement for a physical emergency stop or safety mechanism.
+The [domain audit](docs/domain-audit.md) compares rendering across 55 domains. Automated command tests cover selected entities. Physical iOS and Android devices, desktop Safari, non-admin permissions and integration-specific camera or media behavior still need separate testing. Keep a physical emergency stop available wherever one is required.
 
 If a native visibility layout changes unexpectedly, the card deliberately leaves those controls visible rather than hiding an unrecognized component. Unsupported entities are not rendered as cover controls.
 
@@ -340,7 +340,7 @@ If a native visibility layout changes unexpectedly, the card deliberately leaves
 | Custom element doesn't exist | Check the resource URL, refresh the frontend and make sure only one card resource is loaded. |
 | No card in the card picker | Verify the Marketplace installation or manual resource and reload the dashboard. |
 | A visibility option is missing | The selected entity may not expose a recognized component for that capability. Check its normal More Info dialog. |
-| Details is missing | In the editor, change **Details** from **Hidden** to **Collapsed** or **Expanded**. If the selector is missing, check the installed [version](#entity-details) and refresh the frontend. |
+| Details is missing | In the editor, change **Details** from **Hidden** to **Collapsed** or **Expanded**. If the selector is missing, update to v0.2.0 or later and refresh the frontend. |
 | Stop is missing | Enable **Show action buttons** on a cover that supports Stop. |
 | The row picker shows fewer rows than the card needs | Enable Fit height to content. See the eight-row limitation above. |
 | Controls look different after an HA update | Compare the entity's normal More Info dialog; report any card-specific regression. |

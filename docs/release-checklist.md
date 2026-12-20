@@ -23,6 +23,6 @@ This is a release gate, not evidence that every check has already passed.
 
 ## Publication
 
-Release candidates use `0.1.0-rc.N` and appear as pre-releases. An explicit `[release]` commit or the workflow's `publish_beta` input requests prerelease publication only after all automated jobs succeed. Stable versions require a separately requested manual workflow dispatch with `publish_stable` after automated checks pass and the maintainer approves the supported release scope. A push cannot publish a stable release. The release workflow refuses to overwrite an existing version and includes a SHA-256 checksum. Scheduled compatibility checks never publish.
+Release candidates use `MAJOR.MINOR.PATCH-rc.N` and appear as pre-releases. An explicit `[release]` commit or the workflow's `publish_beta` input requests prerelease publication only after all automated jobs succeed. Stable versions require a separately requested manual workflow dispatch with `publish_stable` after automated checks pass and the maintainer approves the supported release scope. A push cannot publish a stable release. The release workflow refuses to overwrite an existing version and includes a SHA-256 checksum. Scheduled compatibility checks never publish.
 
 Do not claim support for an untested device, frontend or security scenario. Keep unverified scenarios outside the validated scope and do not mark incomplete acceptance items as passed. Stable publication requires explicit maintainer approval of the release scope.

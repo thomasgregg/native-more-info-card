@@ -1,8 +1,8 @@
-# Architecture and feasibility gate
+# Architecture and validation
 
 ## Decision
 
-Use the complete native Information view rather than a per-domain implementation. Home Assistant owns state rendering, capability detection, gestures, animation, service calls, localization, and control semantics. The wrapper owns configuration, the native card shell, component readiness, lifecycle, extended registry lookup, and fail-safe messaging.
+The card embeds Home Assistant’s native Information view and optionally its Details view. Home Assistant owns state rendering, capability detection, gestures, animation, service calls, localization, and control semantics. The wrapper owns configuration, the native card shell, component readiness, lifecycle, extended registry lookup, and fail-safe messaging.
 
 Source baseline: [HA Core 2026.12.2 frontend manifest](https://github.com/home-assistant/core/blob/2026.12.2/homeassistant/components/frontend/manifest.json) and [frontend 20261125.5 Information component](https://github.com/home-assistant/frontend/blob/20261125.5/src/dialogs/more-info/ha-more-info-info.ts). Its native cover widget is [more-info-cover](https://github.com/home-assistant/frontend/blob/20261125.5/src/dialogs/more-info/controls/more-info-cover.ts).
 
@@ -31,23 +31,24 @@ The `native-scroll-boundary` adapter recognizes the native Assist chat message a
 - Unit: configuration, lazy loading, bounded failure and recovery, request deduplication, session isolation and translation fallback.
 - Browser fixture: deferred definition, state updates, context event ancestry, independent cards, stale registry responses, preview, offline recovery, navigation cleanup. These tests use a **test double**, not Home Assistant's actual native controls.
 - Real HA: isolated server with three template covers tied to input numbers and a boolean; no physical devices, same and different entity card instances, cold load, native keyboard command, state identity, narrow/wide layouts.
-- Before stable: verify touch/pointer drag and animation fidelity, wider device-class and viewport matrix, real frontend reconnect, least-privileged users, favorite changes, Firefox/WebKit, and additional HA versions.
+- Manual checks cover touch gestures, physical devices, integration-specific capabilities and non-admin access. See the [release checklist](release-checklist.md).
 
 ## Run the isolated HA test
 
 Use a fresh disposable configuration directory. The provided `prepare.sh` refuses to overwrite a HA configuration and precompletes non-user onboarding steps to avoid configuring online services. The tests create a throwaway local user and bind to loopback only. Never point them at an actual home.
 
+Use Node.js 24 and Python 3.14. Run these commands from the repository root.
+
 ```sh
+npm ci
 npm run build
-bash tests/ha/prepare.sh .ha-test
-# In an isolated Python 3.14 environment:
-python -m pip install homeassistant==2026.12.2 home-assistant-frontend==20261125.5 pymicro-vad==1.0.1 pyspeex-noise==1.0.2
-hass -c .ha-test
-# Once the server is ready, in a second terminal:
-npm run test:ha
+npx playwright install --with-deps chromium
+python3.14 -m venv .ha-venv
+.ha-venv/bin/python -m pip install -r tests/ha/requirements.txt
+bash tests/ha/run.sh .ha-test/cover tests/ha.spec.ts
 ```
 
-The CI workflow runs unit, fixture, native cover, multi-domain rendering and native interaction suites, using a fresh lab per onboarding scenario. The extended lab includes real image, in-memory timer-list and configurator fixtures. See [domain audit](domain-audit.md). Neither passing mocks nor merely rendering a component establishes actual native parity; the real HA suite must pass before any beta is published.
+The CI workflow runs unit, fixture, native cover, multi-domain rendering and native interaction suites, using a fresh lab per onboarding scenario. The extended lab includes real image, in-memory timer-list and configurator fixtures. See [domain audit](domain-audit.md). The real HA suite must pass before publication.
 
 ## Historical feasibility checkpoint (2026-12-19)
 
@@ -102,12 +103,10 @@ Use HA’s theme context and CSS custom properties without a separate dark/light
 The card title defaults to the live HA entity display name; an explicit `name` is card-local and used only when `show_name` is true. Clearing the editor’s native text field restores automatic naming. Hiding the name preserves the override. Entity names are resolved through the same shared helper for both display and editor placeholder. The header uses HA’s supported slotted `h1.card-header` styling, retaining native theme typography, color and inline/top padding. Its bottom padding is zero because the native Information content already has a top padding; no internal native element is restyled. Long unbroken titles wrap rather than overflow; natural height is measured by the existing layout observer.
 
 
-## Initial beta validation
+## Release validation
 
-The beta suite includes 15 unit tests, 15 mocked Chromium tests and two real-HA end-to-end scenarios, using three simulated covers (shutter with position, tilt and Stop; gate with position but no Stop; garage without position or Stop). Real-frontend tests exercise native keyboard position and tilt, Stop and binary Open/Close service commands, live state identity, isolation between cards, the original More Info dialog, visibility and native spacing, actual edit and Layout dialogs, intrinsic sizing, inert edit previews, system/custom theme and locale changes. The workflow also checks the built bundle is reproducible and validates HACS packaging.
+The cover suite uses a shutter with position, tilt and Stop, a gate with position control but no Stop, and a garage door with open and close actions. The Details test checks native spacing, read-only YAML, collapse and expansion, and preservation of the mounted controls. Real-frontend tests exercise native keyboard position and tilt, Stop and binary Open/Close service commands, live state identity, isolation between cards, the original More Info dialog, visibility and native spacing, actual edit and Layout dialogs, intrinsic sizing, inert edit previews, system/custom theme and locale changes. The workflow also checks the built bundle is reproducible and validates HACS packaging.
 
-The `native-ha` job in **Validate card** saves the editor and both shutter states in the `native-ha-evidence` artifact under `ci-evidence/`. The lab uses simulated entities. Run `CAPTURE_EDITOR=1 bash tests/ha/run.sh .ha-test/cover tests/ha.spec.ts` with the lab dependencies installed to reproduce these captures locally. Review the dialog crop and use the same shutter for the collapsed card and the expanded section.
+The `native-ha` job in **Validate card** saves the editor and both shutter states in the `native-ha-evidence` artifact under `ci-evidence/`. The lab uses simulated entities. Run `CAPTURE_EDITOR=1 bash tests/ha/run.sh .ha-test/cover tests/ha.spec.ts` with the lab dependencies installed to reproduce these captures locally. For the README, frame the dialog with a 16 px light gray margin and a thin outline. Pair the full collapsed card with the expanded section of the same shutter.
 
-Publication is explicitly gated on all CI jobs passing for the exact main-branch commit. A maintainer can request a beta release using the workflow dispatch option or an explicitly marked main commit. The workflow rejects non-beta version strings and existing version tags.
-
-A beta is not a declaration of full native parity. Physical touch devices, older/newer HA releases, non-Chromium browsers, non-admin users, and the full device-class and favorite-position matrix remain stable-release validation tasks.
+The [release checklist](release-checklist.md) distinguishes automated coverage from manual acceptance. The release workflow checks the exact commit, rebuilds the bundle and publishes the JavaScript file with a SHA-256 checksum. Stable releases require a manual workflow run with `publish_stable` selected. The separate compatibility workflow exercises current Core and its matching frontend without publishing.
