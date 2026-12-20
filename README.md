@@ -9,7 +9,7 @@
 [![License](https://img.shields.io/github/license/thomasgregg/native-more-info-card)](LICENSE)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.12.2%2B-03a9f4)](#compatibility)
 
-[Features](#features) · [Installation](#installation) · [Configuration](#configuration) · [Examples](#examples) · [Compatibility](#compatibility) · [Architecture](#architecture-and-development)
+[Features](#features) · [Installation](#installation) · [Configuration](#configuration) · [Examples](#examples) · [Architecture](#architecture-and-development) · [Compatibility](#compatibility)
 
 <img src="docs/images/hero.webp" alt="An annotated native shutter showing configurable groups, alongside overlapping light, climate, vacuum, timer and humidifier cards." width="100%">
 
@@ -235,6 +235,57 @@ The configuration editor and card-specific messages are translated into **Englis
 
 Theme and language changes update the existing native controls without remounting them.
 
+## Architecture and development
+
+### Native-first design
+
+Home Assistant already knows which controls an entity supports, how to render them, and how to execute their actions. Reimplementing that logic independently for each domain would duplicate feature detection, device-class behavior, animations, confirmations, translations and service handling. It would also require the card to track every change to those controls in new Home Assistant releases.
+
+Instead, Native More Info Card **embeds the real native Information view** and adds a small, shared layer for dashboard layout and configurable visibility.
+
+```mermaid
+flowchart TD
+    Entity["Selected entity"] --> Native
+    Hass["HA frontend (hass)<br/>State, attributes, supported features"] --> Native
+    Registry["Entity registry<br/>Read-only metadata"] --> Native
+    Native["HA native Information view<br/>ha-more-info-info → more-info-content"] --> Controls["Native entity controls"]
+    Controls -->|Native actions| Services["Home Assistant services"]
+    Controls --> Inspect{"Recognized native component group?"}
+    Inspect -->|Yes: edit preview| Editor["ha-form editor<br/>Available visibility options"]
+    Inspect -->|Yes: rendering| Adapter["Shared visibility adapter<br/>Reversible show / hide"]
+    Inspect -->|No| Keep["Leave native content unchanged"]
+    Editor --> Config["Visibility configuration<br/>UI or YAML"]
+    Config --> Adapter
+    Adapter --> Dashboard["Native dashboard card<br/>Same controls, intrinsic sizing"]
+    Keep --> Dashboard
+```
+
+### How it works
+
+| Layer | Responsibility |
+| --- | --- |
+| **Entity data** | The card receives Home Assistant's existing live `hass` context, including entity state, attributes, device class and supported features; it reads extended entity registry metadata as needed. No independent polling or backend integration. |
+| **Native rendering** | The card mounts HA's [`ha-more-info-info`](https://github.com/home-assistant/frontend/blob/20261125.5/src/dialogs/more-info/ha-more-info-info.ts) component and passes it the entity ID and unchanged HA context. Home Assistant's own router chooses and lazy-loads the appropriate More Info view. The same native controls handle actions, permissions, gestures, animation and localization. |
+| **Role discovery** | The [shared inspector](src/native-roles.ts) recognizes logical groups (state, graphical control, action buttons, favorites, secondary controls and others) from the rendered native component hosts. An audited cover profile handles cover-specific layout and capabilities. There is no domain whitelist for rendering. |
+| **Adaptive editor** | A safe, inert native edit preview reports the recognized roles for that entity to HA's `ha-form` editor via a [dialog-scoped bridge](src/visibility-preview-bridge.ts). Before discovery completes, or where no safe preview can be mounted, the editor uses conservative capability-based options. Changing entities does not discard stored visibility preferences. |
+| **Visibility and layout** | The [shared adapter](src/native-visibility.ts) applies scoped, reversible visibility changes to recognized native groups, without replacing their components or actions. A size observer reports intrinsic card height to the HA dashboard, with targeted compatibility handling for native width, padding and orphaned margins. |
+
+### Designed to accommodate Home Assistant changes
+
+- New native entity controls are rendered by Home Assistant itself; they do not require a separate card implementation.
+- Existing native component roles can be recognized across domains. New or unrecognized structures remain visible rather than being hidden speculatively.
+- The mounted native instance is retained across ordinary state, configuration and theme changes, preserving interactions.
+- Dialog-only child views use Home Assistant's real dialog navigation; camera and Assist editor previews use inert placeholders to avoid triggering side effects.
+- If the internal Information view cannot be loaded, the card offers retry and access to the ordinary More Info dialog instead of inventing a substitute.
+
+The native Information view is an **internal frontend component, not a public custom-card API**. This architecture minimizes duplication and centralizes compatibility changes, but cannot guarantee immunity from future HA frontend changes.
+
+### Development and validation
+
+The repository includes unit tests, mocked browser regressions and integration tests against an isolated real Home Assistant instance with demo integrations and additional isolated backend fixtures. Tests never connect to or operate real household devices.
+
+See [architecture and test plan](docs/architecture.md) for design details and test execution, the [domain audit](docs/domain-audit.md) for coverage, and [contributing](CONTRIBUTING.md) for issue reporting and development. The [release checklist](docs/release-checklist.md) distinguishes automated checks from physical-device and Marketplace testing. Scheduled [compatibility checks](https://github.com/thomasgregg/native-more-info-card/actions/workflows/compatibility.yml) exercise current Core and its matching frontend without publishing a release. Contributions, translations and reproducible compatibility reports are welcome.
+
 ## Compatibility
 
 | Area | Validation scope |
@@ -267,71 +318,6 @@ When reporting an issue, include the HA version, card version, browser/Companion
 [Report an issue](https://github.com/thomasgregg/native-more-info-card/issues/new) · [Release history](https://github.com/thomasgregg/native-more-info-card/releases) · [Download analytics](https://thomasgregg.github.io/hacs-downloads/?project=native-more-info-card)
 
 Download analytics use public GitHub release-asset counters, not data collected from your Home Assistant instance.
-
-## Architecture and development
-
-### Why reuse the native More Info view?
-
-Home Assistant already knows which controls an entity supports, how to render them, and how to execute their actions. Reimplementing that logic independently for each domain would duplicate feature detection, device-class behavior, animations, confirmations, translations and service handling. It would also require the card to track every change to those controls in new Home Assistant releases.
-
-Instead, Native More Info Card **embeds the real native Information view** and adds a small, shared layer for dashboard layout and configurable visibility.
-
-```text
-Home Assistant Core / integrations
-        | live entity state, attributes, supported features,
-        | read-only entity registry metadata
-        v
-Home Assistant frontend (hass) <---------------- native actions
-        |                                             ^
-        v                                             |
-Native More Info Card                                  |
-  +-- native ha-card                                   |
-      +-- ha-more-info-info  (HA's Information view)    |
-          +-- more-info-content  (HA's native router)   |
-              +-- native entity controls --------------+
-                          |
-                          | actual rendered components
-                          v
-                  Semantic role discovery
-                    /                  \
-                   v                    v
-        Native configuration      Visibility adapter
-        editor (ha-form)           (recognized groups only)
-                   |                    ^
-                   +-- card config -----+
-                       (YAML / UI)       |
-                                        v
-                              Existing native controls
-                                        |
-                                        v
-                              Intrinsic dashboard layout
-```
-
-### How it works
-
-| Layer | Responsibility |
-| --- | --- |
-| **Entity data** | The card receives Home Assistant's existing live `hass` context, including entity state, attributes, device class and supported features; it reads extended entity registry metadata as needed. No independent polling or backend integration. |
-| **Native rendering** | The card mounts HA's [`ha-more-info-info`](https://github.com/home-assistant/frontend/blob/20261125.5/src/dialogs/more-info/ha-more-info-info.ts) component and passes it the entity ID and unchanged HA context. Home Assistant's own router chooses and lazy-loads the appropriate More Info view. The same native controls handle actions, permissions, gestures, animation and localization. |
-| **Role discovery** | The [shared inspector](src/native-roles.ts) recognizes logical groups (state, graphical control, action buttons, favorites, secondary controls and others) from the rendered native component hosts. An audited cover profile handles cover-specific layout and capabilities. There is no domain whitelist for rendering. |
-| **Adaptive editor** | A safe, inert native edit preview reports the recognized roles for that entity to HA's `ha-form` editor via a [dialog-scoped bridge](src/visibility-preview-bridge.ts). Before discovery completes, or where no safe preview can be mounted, the editor uses conservative capability-based options. Changing entities does not discard stored visibility preferences. |
-| **Visibility and layout** | The [shared adapter](src/native-visibility.ts) applies scoped, reversible visibility changes to recognized native groups, without replacing their components or actions. A size observer reports intrinsic card height to the HA dashboard, with targeted compatibility handling for native width, padding and orphaned margins. |
-
-### Designed to accommodate Home Assistant changes
-
-- New native entity controls are rendered by Home Assistant itself; they do not require a separate card implementation.
-- Existing native component roles can be recognized across domains. New or unrecognized structures remain visible rather than being hidden speculatively.
-- The mounted native instance is retained across ordinary state, configuration and theme changes, preserving interactions.
-- Dialog-only child views use Home Assistant's real dialog navigation; camera and Assist editor previews use inert placeholders to avoid triggering side effects.
-- If the internal Information view cannot be loaded, the card offers retry and access to the ordinary More Info dialog instead of inventing a substitute.
-
-The native Information view is an **internal frontend component, not a public custom-card API**. This architecture minimizes duplication and centralizes compatibility changes, but cannot guarantee immunity from future HA frontend changes.
-
-### Development and validation
-
-The repository includes unit tests, mocked browser regressions and integration tests against an isolated real Home Assistant instance with demo integrations and additional isolated backend fixtures. Tests never connect to or operate real household devices.
-
-See [architecture and test plan](docs/architecture.md) for design details and test execution, the [domain audit](docs/domain-audit.md) for coverage, and [contributing](CONTRIBUTING.md) for issue reporting and development. The [release checklist](docs/release-checklist.md) distinguishes automated checks from physical-device and Marketplace testing. Scheduled [compatibility checks](https://github.com/thomasgregg/native-more-info-card/actions/workflows/compatibility.yml) exercise current Core and its matching frontend without publishing a release. Contributions, translations and reproducible compatibility reports are welcome.
 
 ## License
 
