@@ -1,6 +1,6 @@
-<div align="center">
+<h1 align="center">Native More Info Card</h1>
 
-# Native More Info Card
+<div align="center">
 
 **Home Assistant's native entity controls, directly on your dashboard.**
 
@@ -15,7 +15,7 @@
 
 </div>
 
-Native More Info Card puts the controls from an entity’s More Info dialog on your dashboard. Add an optional [Details section](#entity-details) to inspect its state and attributes alongside the controls.
+Instead of opening an entity's More Info dialog every time, put its real Home Assistant controls directly on a dashboard. Native More Info Card uses Home Assistant’s own frontend components, so the controls look and behave just as they do in More Info.
 
 **All entity domains can be selected.** Home Assistant determines which native More Info components to display, including default state/history views and specialized controls for lights, climate, covers, switches, media players and many more. The card does not maintain a domain whitelist. See [compatibility](#compatibility) for the tested scope and native limitations.
 
@@ -273,21 +273,18 @@ Instead, Native More Info Card **embeds the real native Information view** and a
 
 ```mermaid
 flowchart TD
-    Entity["Selected entity"] --> Native
-    Hass["HA frontend (hass)<br/>State, attributes, supported features"] --> Native
-    Registry["Entity registry<br/>Read-only metadata"] --> Native
-    Native["HA native Information view<br/>ha-more-info-info → more-info-content"] --> Controls["Native entity controls"]
+    Preview["Edit preview<br/>Recognized control groups"] -.->|Available visibility toggles| Editor["Visual editor<br/>ha-form"]
+    Editor --> Config["Card configuration<br/>Entity, name, visibility and Details"]
+    YAML["YAML"] --> Config
+    Config --> Card["Native More Info Card"]
+    Hass["Home Assistant frontend<br/>Live state and attributes"] --> Card
+    Registry["Entity registry<br/>Read-only metadata"] --> Card
+    Card -->|Entity ID and hass| Controls["Native controls<br/>ha-more-info-info → more-info-content"]
+    Card -->|Same entity ID and hass| Details["Optional Details<br/>ha-more-info-details when expanded"]
     Controls -->|Native actions| Services["Home Assistant services"]
-    Controls --> Inspect{"Recognized native component group?"}
-    Inspect -->|Yes: edit preview| Editor["ha-form editor<br/>Available visibility options"]
-    Inspect -->|Yes: rendering| Adapter["Shared visibility adapter<br/>Reversible show / hide"]
-    Inspect -->|No| Keep["Leave native content unchanged"]
-    Editor --> Config["Visibility configuration<br/>UI or YAML"]
-    Config --> Adapter
-    Config --> Details["Optional Details"]
-    Adapter --> Dashboard["Native dashboard card<br/>Same controls, intrinsic sizing"]
+    Controls --> Adapter["Visibility adapter<br/>Show or hide recognized groups<br/>Leave other controls unchanged"]
+    Adapter --> Dashboard["Dashboard card"]
     Details --> Dashboard
-    Keep --> Dashboard
 ```
 
 ### How it works
