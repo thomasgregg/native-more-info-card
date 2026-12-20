@@ -549,6 +549,14 @@ test("cold dashboard Details stays local, follows live state, and clears on reco
   await expect(view).toHaveCount(0);
   await header.evaluate((el:HTMLElement)=>el.click());
   await expect(page.locator("ha-more-info-details")).toHaveCount(1);
+  const actions=first.locator(".card-actions");
+  const endPadding=()=>actions.evaluate((el:HTMLElement)=>el.style.paddingBlockEnd);
+  expect(await endPadding()).toBe("0px");
+  await expect(page.locator("native-more-info-card").last().locator(".card-actions")).not.toHaveAttribute("style",/padding/);
+  await header.evaluate((el:HTMLElement)=>el.click());
+  expect(await endPadding()).toBe("");
+  await header.evaluate((el:HTMLElement)=>el.click());
+  expect(await endPadding()).toBe("0px");
   const old=await view.elementHandle();
   await page.evaluate(()=>{
     const w=window as any;

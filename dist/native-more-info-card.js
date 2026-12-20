@@ -354,6 +354,7 @@ var NativeDetails = class {
   }
   show(expanded) {
     this.expanded = expanded;
+    this.header.style.paddingBlockEnd = expanded ? "0px" : "";
     this.toggle?.setAttribute("aria-expanded", String(expanded));
     this.arrow?.setAttribute("icon", expanded ? "mdi:chevron-up" : "mdi:chevron-down");
     if (!expanded) {

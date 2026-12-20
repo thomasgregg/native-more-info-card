@@ -482,6 +482,8 @@ test("real HA: Details inherits dialog spacing and toggles read-only YAML withou
     nativeInset:getComputedStyle(el).paddingInlineStart===getComputedStyle(el).getPropertyValue("--ha-space-2").trim(),
   }))).toEqual({inline:false,nativeInset:true});
   await expect(view).toHaveCount(0);
+  const collapsedPadding=await header.evaluate(el=>getComputedStyle(el).paddingBlockEnd);
+  expect(parseFloat(collapsedPadding)).toBeGreaterThan(0);
   const toggle=first.locator("ha-card > ha-expansion-panel.card-actions #summary, ha-card > div.card-actions > ha-button");
   await toggle.click();
   await expect(view.locator("ha-grouped-list")).toHaveCount(2);
@@ -492,17 +494,26 @@ test("real HA: Details inherits dialog spacing and toggles read-only YAML withou
     const group=content.querySelector("ha-grouped-list")!;
     const box=group.getBoundingClientRect();
     const card=shell.getBoundingClientRect();
+    const actions=shell.querySelector<HTMLElement>(".card-actions")!;
+    const summary=actions.shadowRoot?.querySelector("#summary") ?? actions;
     return {
+      top:Math.round(box.top-summary.getBoundingClientRect().bottom),
+      nativeTop:parseFloat(getComputedStyle(content).paddingBlockStart),
       left:Math.round(box.left-card.left-parseFloat(getComputedStyle(shell).borderLeftWidth)),
       right:Math.round(card.right-box.right-parseFloat(getComputedStyle(shell).borderRightWidth)),
       native:parseFloat(getComputedStyle(content).paddingInlineStart),
-      overrides:el.hasAttribute("style") || shell.querySelector(".card-actions")!.hasAttribute("style"),
+      viewStyled:el.hasAttribute("style"),
+      headerStyles:Array.from(actions.style),
     };
   });
   expect(spacing.native).toBeGreaterThan(0);
   expect(spacing.left).toBe(spacing.native);
   expect(spacing.right).toBe(spacing.native);
-  expect(spacing.overrides).toBe(false);
+  expect(spacing.nativeTop).toBeGreaterThan(0);
+  expect(spacing.top).toBe(spacing.nativeTop);
+  expect(spacing.viewStyled).toBe(false);
+  expect(spacing.headerStyles).toEqual(["padding-block-end"]);
+  await expect(header).toHaveCSS("padding-block-end","0px");
   const yaml=header.locator("ha-icon-button[aria-pressed]");
   await yaml.click();
   await expect(view.locator("ha-yaml-editor")).toHaveJSProperty("readOnly",true);
@@ -511,8 +522,10 @@ test("real HA: Details inherits dialog spacing and toggles read-only YAML withou
   await expect(view.locator("ha-grouped-list")).toHaveCount(2);
   await toggle.click();
   await expect(view).toHaveCount(0);
+  await expect(header).toHaveCSS("padding-block-end",collapsedPadding);
   await first.evaluate((el:any)=>el.setConfig({entity:"cover.lab_shutter",details:"expanded"}));
   await expect(view).toBeVisible();
+  await expect(header).toHaveCSS("padding-block-end","0px");
   await first.evaluate((el:any)=>el.setConfig({entity:"cover.lab_shutter"}));
   await expect(header).toHaveCount(0);
   await expect(view).toHaveCount(0);

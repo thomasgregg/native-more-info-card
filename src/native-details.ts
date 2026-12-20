@@ -83,6 +83,9 @@ export class NativeDetails {
 
   private show(expanded: boolean) {
     this.expanded = expanded;
+    // The Details view supplies its own top inset. Avoid stacking the
+    // card-actions bottom inset on top of it. Restore HA's rule on collapse.
+    this.header.style.paddingBlockEnd = expanded ? "0px" : "";
     this.toggle?.setAttribute("aria-expanded", String(expanded));
     this.arrow?.setAttribute("icon", expanded ? "mdi:chevron-up" : "mdi:chevron-down");
     if (!expanded) {

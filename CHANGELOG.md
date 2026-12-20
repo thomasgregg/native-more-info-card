@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0-beta.3
+
+<!-- release-title: Match the native gap above Entity -->
+
+Opening **Details** now leaves the same space above **Entity** as Home Assistant’s own Details view. The side padding, collapsed header and controls are unchanged. Refresh the dashboard after updating.
+
 ## 0.2.0-beta.2
 
 <!-- release-title: Simpler Details and cover settings -->
