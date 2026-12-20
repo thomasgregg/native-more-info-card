@@ -30,8 +30,7 @@ CI checks commands and state changes for timers, counters, lights, fans, media p
 
 ## Native exceptions and limitations
 
-- Camera and Assist preview mounting can have native lifecycle side effects.
-  Inert interaction does not disable native subscriptions or stream startup. These previews now use an informational alert without mounting the native view.
+- The camera preview requests an authenticated still. Assist mounts the native chat with interaction disabled. The lab checks both paths separately from normal dashboard rendering.
 - Native actions that rely on the More Info dialog's child-view navigation
   (e.g. vacuum area selection) open the requested native child directly. The card-originated first child returns to the dashboard; nested child views and ordinary More Info dialogs retain native navigation. Siren advanced controls use the standard native dialog directly. No private child stack access or bypass of confirmation.
 - Assist and media player recommend a full-width Sections card. Preserve native layout and use sufficient width; no new width overrides, clipping or card scrollbars.

@@ -60,6 +60,10 @@ Use either Marketplace or manual installation, not both. If migrating from a man
 
 ### Add a card
 
+**0.3 beta** — Select an entity first to see the card under community suggestions. Choosing the suggestion adds it directly. Missing, unavailable, unknown or restored entities and custom More Info overrides receive no suggestion.
+
+If you start with the card, the beta suggests the first suitable dimmable light, position-adjustable blind, shade, shutter or curtain, thermostat or speed-controlled fan. It checks unused entities first and skips hidden, diagnostic, configuration and identifiable group entities. If the field is empty, choose an entity before saving. The initial suggestion never limits the entity picker.
+
 Edit your dashboard, select **Add card**, search for **Native More Info**, and choose an entity. You can also use the Manual card editor:
 
 ```yaml
@@ -73,7 +77,7 @@ Choose an entity to see the controls it supports. Here, **Show name** is on and 
 
 <img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor with Details set to Collapsed and a closed Details row below the Office shutter controls." width="100%">
 
-The preview cannot operate devices. Choose **Expanded** to preview the entity information. Camera and Assist cards show a placeholder in the editor. After saving, tap **Details** on the dashboard to open or close it.
+The preview cannot operate devices. Choose **Expanded** to preview the entity information. In 0.2, camera and Assist cards show a placeholder. The 0.3 beta shows one camera still or the read-only Assist chat. After saving, tap **Details** on the dashboard to open or close it.
 
 The asterisk next to **Details** means the editor always keeps a selection. **Hidden** is the default. Choosing it removes `details` from the card YAML.
 
@@ -233,8 +237,7 @@ Their native controls fit the tested 420 px width but can overflow at 246 px.
 Use a wider card where possible; smaller mobile screens may still be constrained.
 The card does not clip the native content, scale it down or add scrollbars.
 
-Camera and Assist use an informational editor preview so editing does not
-start live streams or Assist sessions. They render normally on the dashboard.
+The beta requests a camera snapshot through Home Assistant without opening a live player. A snapshot can wake the camera depending on its integration. Assist loads the native chat without accepting input. Both render normally on the dashboard.
 Native child-view actions such as vacuum room selection open the original
 More Info dialog directly at the requested native child view. Back from that first child returns to the dashboard, while deeper child views retain HA’s native Back navigation. Ordinary More Info dialogs are unchanged. If the dialog is dirty, protected by another modal, or a future HA version changes its structure, standard HA navigation remains the fallback. Standard dialogs such
 as Siren advanced controls open normally.
@@ -300,7 +303,7 @@ flowchart TD
 - New native entity controls are rendered by Home Assistant itself; they do not require a separate card implementation.
 - Existing native component roles can be recognized across domains. New or unrecognized structures remain visible rather than being hidden speculatively.
 - The mounted native instance is retained across ordinary state, configuration and theme changes, preserving interactions.
-- Dialog-only child views use Home Assistant's real dialog navigation; camera and Assist editor previews use inert placeholders to avoid triggering side effects.
+- Dialog-only child views use Home Assistant's real dialog navigation; the beta uses a still image for camera previews and an inert native view for Assist.
 - If the internal Information view cannot be loaded, the card offers retry and access to the ordinary More Info dialog instead of inventing a substitute.
 
 The native Information and Details views are **internal Home Assistant frontend components**. Changes to them in a future release may require a card update.

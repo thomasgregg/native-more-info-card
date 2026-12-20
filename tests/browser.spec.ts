@@ -577,3 +577,57 @@ test("cold dashboard Details stays local, follows live state, and clears on reco
   await expect(first.locator(".card-actions, ha-more-info-details")).toHaveCount(0);
   expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual([]);
 });
+
+test('empty default waits for an explicit choice and the editor accepts every domain',async ({page})=>{
+  const result=await page.evaluate(()=>{
+    const w=window as any;
+    const cls=customElements.get("native-more-info-card") as any;
+    const hass=w.hassFor();
+    hass.states["cover.a"].attributes={device_class:"shutter",supported_features:4};
+    const draft=cls.getStubConfig(hass,[],[]);
+    const card=w.cardFor("",true);
+    card.hass=hass;
+    const editor=cls.getConfigElement();
+    editor.setConfig(draft);editor.hass=hass;document.body.append(editor);
+    const form=editor.querySelector("ha-form");
+    const fields=form.schema;
+    let updated;
+    editor.addEventListener("config-changed",(e:any)=>updated=e.detail.config);
+    form.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{entity:"custom.future"}}}));
+    return {draft,fields,updated,example:cls.getStubConfig(hass,[],["cover.a"]),requests:w.fixture.registry};
+  });
+  expect(result).toEqual({draft:{entity:""},fields:[{name:"entity",required:true,selector:{entity:{}}}],
+    updated:{entity:"custom.future"},example:{entity:"cover.a"},requests:[]});
+  await expect(page.getByText("Select an entity in the card editor.")).toBeVisible();
+});
+
+test('one camera still per preview, failed and obsolete requests never mount a stream',async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;
+    const hass=w.hassFor();
+    w.requests=[];
+    hass.callApiRaw=(method:string,path:string,_a:unknown,_b:unknown,signal:AbortSignal)=>
+      new Promise(resolve=>w.requests.push({method,path,signal,resolve}));
+    for(const id of ["camera.a","camera.b","camera.c"])hass.states[id]={entity_id:id,state:"idle",attributes:{}};
+    const card:any=w.card=document.createElement("native-more-info-card");
+    card.hass=hass;card.preview=true;card.setConfig({entity:"camera.a"});document.body.append(card);
+    card.hass={...hass};
+    card.setConfig({entity:"camera.b"});
+    w.requests[0].resolve(new Response(null,{status:404}));
+    w.requests[1].resolve(new Response(null,{status:503}));
+  });
+  await expect(page.getByText("No camera snapshot available.")).toBeVisible();
+  expect(await page.evaluate(()=>{
+    const w=window as any;
+    w.card.hass={...w.card.hass};
+    w.card.setConfig({entity:"camera.c"});
+    const png=document.createElement("canvas").toDataURL().split(",")[1];
+    w.requests[2].resolve(new Response(Uint8Array.from(atob(png),c=>c.charCodeAt(0)),{headers:{"Content-Type":"image/png"}}));
+    return w.requests.map((r:any)=>[r.method,r.path,r.signal.aborted]);
+  })).toEqual([["GET","camera_proxy/camera.a",true],["GET","camera_proxy/camera.b",true],["GET","camera_proxy/camera.c",false]]);
+  await expect(page.locator("img")).toBeVisible();
+  await expect(page.locator("ha-more-info-info, ha-camera-player, ha-camera-stream, video, ha-alert")).toHaveCount(0);
+  await page.evaluate(()=>{const w=window as any;w.defineNative();w.card.preview=false;});
+  await expect(page.locator("img")).toHaveCount(0);
+  await expect(page.locator("ha-more-info-info")).toBeVisible();
+});

@@ -22,5 +22,6 @@ export default {
   incompatible: "Impossible de charger les commandes natives. Ouvrez la fenêtre Plus d’informations ou réessayez.",
   retry: "Réessayer",
   open: "Afficher plus d’informations",
-  preview: "Les commandes natives sont disponibles sur le tableau de bord. L’aperçu ne démarre pas de caméra ni de session Assist.",
+  select_entity: "Sélectionnez une entité dans l’éditeur de carte.",
+  no_still: "Aucun instantané disponible pour cette caméra.",
 };

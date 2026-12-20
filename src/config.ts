@@ -10,10 +10,10 @@ export function isDetailsMode(value: unknown): value is DetailsMode {
 export function isEntityId(value: unknown): value is string {
   return typeof value === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(value);
 }
-export function validateConfig(input: unknown): CardConfig {
+export function validateConfig(input: unknown, allowPickerDraft = false): CardConfig {
   if (!input || typeof input !== "object") throw new Error("Specify an entity.");
   const config = input as CardConfig;
-  if (!isEntityId(config.entity)) throw new Error("Specify a valid entity ID.");
+  if (!isEntityId(config.entity) && !(allowPickerDraft && config.entity === "")) throw new Error("Specify a valid entity ID.");
   for (const option of VISIBILITY_OPTIONS) {
     if (config[option] !== undefined && typeof config[option] !== "boolean") throw new Error(`${option} must be a boolean.`);
   }

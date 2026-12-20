@@ -128,15 +128,33 @@ test("isolated native domain matrix",async({page,request})=>{
     if(domain==="image")await expect.poll(()=>card.locator(selector).evaluate((el:any)=>el.naturalWidth)).toBeGreaterThan(0);
     if(domain==="timer_list")await expect(card.getByText("Audit countdown",{exact:true})).toBeVisible();
   }
+  const previewCalls=calls.length;
   for(const domain of ["camera","conversation"]){
-    const id=byDomain.get(domain)![0].entity_id;
-    await card.evaluate((el:any,id)=>{el.preview=true;el.setConfig({entity:id});},id);
-    await expect(card.locator("ha-more-info-info")).toHaveCount(0);
-    await expect(card.getByText("Native controls are available on the dashboard.",{exact:false})).toBeVisible();
+    // A fresh Assist agent reports unknown until the first conversation.
+    // In that case the editor can still select it manually.
+    const states=byDomain.get(domain)!;
+    const id=(states.find(s=>!["unknown","unavailable"].includes(s.state))??states[0]).entity_id;
+    const selection=await card.evaluate((el:any,id)=>{
+      const entry=(window as any).customCards.find((c:any)=>c.type==="native-more-info-card");
+      const suggestion=entry.getEntitySuggestion(el.hass,id);
+      el.preview=true;el.setConfig(suggestion?.config??{entity:id});
+      return {id:suggestion?.config.entity,state:el.hass.states[id].state};
+    },id);
+    expect(selection.id).toBe(["unknown","unavailable"].includes(selection.state)?undefined:id);
+    if(domain==="camera"){
+      await expect(card.locator("ha-more-info-info, ha-camera-player, ha-camera-stream, video")).toHaveCount(0);
+      await expect.poll(()=>card.locator("img").evaluateAll(els=>els.some(e=>(e as HTMLImageElement).naturalWidth>0)),{timeout:15000}).toBe(true);
+    }else{
+      await expect(card.locator("ha-more-info-info")).toHaveJSProperty("inert",true);
+      await expect(card.locator("ha-assist-chat")).toBeVisible({timeout:15000});
+      await expect(card.locator("ha-assist-chat .message.user")).toHaveCount(0);
+    }
     expect(await card.evaluate((el:any)=>el.getGridOptions().min_columns)).toBe(domain==="conversation"?12:6);
     await card.evaluate((el:any)=>el.preview=false);
     await expect(card.locator("ha-more-info-info")).toBeVisible();
+    await expect(card.locator("ha-more-info-info")).toHaveJSProperty("inert",false);
   }
+  expect(calls).toHaveLength(previewCalls);
   const vacuum=byDomain.get("vacuum")!.find(s=>s.entity_id.includes("ground_floor"));
   expect(vacuum).toBeTruthy();
   await card.evaluate((el:any,id)=>{el.style.width="420px";el.setConfig({entity:id});},vacuum.entity_id);

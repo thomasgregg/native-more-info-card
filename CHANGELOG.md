@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0-beta.1
+
+<!-- release-title: Choose an entity or start with a card -->
+
+Select an entity under **Add card → By entity** and look for **Native More Info Card** in the community suggestions. Selecting it adds the card for that exact entity.
+
+Under **By card**, the editor starts with an available dimmable light, adjustable blind, thermostat or speed-controlled fan when possible. It prefers entities you have yet to use on this dashboard. You can still choose any domain.
+
+Camera previews request one still image from Home Assistant. Assist shows the native chat in read-only mode. Please check both previews and the entity picker on your setup.
+
+Existing cards need no changes. To roll back, reinstall [v0.2.0](https://github.com/thomasgregg/native-more-info-card/releases/tag/v0.2.0) and refresh the frontend. Select an entity before saving a new card.
+
+If you like Native More Info Card, please [give it a star on GitHub](https://github.com/thomasgregg/native-more-info-card).
+
 ## 0.2.0
 
 <!-- release-title: Entity details on your dashboard -->

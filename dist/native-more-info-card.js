@@ -1,8 +1,126 @@
-// src/native-exceptions.ts
-function previewRequiresPlaceholder(entityId) {
-  const domain = entityId?.split(".")[0];
-  return domain === "camera" || domain === "conversation";
+// src/card-name.ts
+function entityName(hass, id) {
+  const entity = hass.states[id];
+  return entity ? hass.formatEntityName?.(entity) || (typeof entity.attributes.friendly_name === "string" && entity.attributes.friendly_name || id) : id;
 }
+function cardName(config, hass) {
+  return config.show_name === true ? config.name?.trim() || entityName(hass, config.entity) : "";
+}
+
+// src/camera-preview.ts
+var CameraPreview = class {
+  request = new AbortController();
+  url;
+  image;
+  constructor(parent, hass, id, unavailable) {
+    this.image = parent.ownerDocument.createElement("img");
+    this.image.alt = entityName(hass, id);
+    this.image.setAttribute("width", "100%");
+    this.image.hidden = true;
+    parent.append(this.image);
+    const signal = this.request.signal;
+    this.image.onload = () => {
+      if (!signal.aborted) this.image.hidden = false;
+    };
+    this.image.onerror = () => {
+      if (!signal.aborted) unavailable();
+    };
+    void this.load(hass, id, signal).catch(() => {
+      if (!signal.aborted) unavailable();
+    });
+  }
+  async load(hass, id, signal) {
+    const response = await hass.callApiRaw?.("GET", "camera_proxy/" + id, void 0, void 0, signal);
+    if (!response?.ok) throw new Error("No camera image");
+    const still = await response.blob();
+    if (signal.aborted) return;
+    if (!still.size || !still.type.startsWith("image/")) throw new Error("Invalid camera image");
+    this.url = URL.createObjectURL(still);
+    this.image.src = this.url;
+  }
+  disconnect() {
+    this.request.abort();
+    this.image.onload = this.image.onerror = null;
+    this.image.remove();
+    this.image.removeAttribute("src");
+    if (this.url) URL.revokeObjectURL(this.url);
+  }
+};
+
+// src/visibility.ts
+var VISIBILITY_OPTIONS = [
+  "show_name",
+  "show_state",
+  "show_control",
+  "show_buttons",
+  "show_favorites",
+  "show_secondary_controls",
+  "show_history",
+  "show_logbook"
+];
+function optionEnabled(config, option) {
+  return config[option] ?? option !== "show_name";
+}
+
+// src/config.ts
+var DETAILS_MODES = ["hidden", "collapsed", "expanded"];
+function isDetailsMode(value) {
+  return DETAILS_MODES.some((mode) => mode === value);
+}
+function isEntityId(value) {
+  return typeof value === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(value);
+}
+function validateConfig(input, allowPickerDraft = false) {
+  if (!input || typeof input !== "object") throw new Error("Specify an entity.");
+  const config = input;
+  if (!isEntityId(config.entity) && !(allowPickerDraft && config.entity === "")) throw new Error("Specify a valid entity ID.");
+  for (const option of VISIBILITY_OPTIONS) {
+    if (config[option] !== void 0 && typeof config[option] !== "boolean") throw new Error(`${option} must be a boolean.`);
+  }
+  if (config.name !== void 0 && typeof config.name !== "string") throw new Error("name must be a string.");
+  if (config.details !== void 0 && !isDetailsMode(config.details)) {
+    throw new Error("details must be hidden, collapsed or expanded.");
+  }
+  return { ...config };
+}
+
+// src/entity-suggestion.ts
+var dimmable = /* @__PURE__ */ new Set(["brightness", "color_temp", "white", "hs", "xy", "rgb", "rgbw", "rgbww"]);
+var shades = /* @__PURE__ */ new Set(["blind", "shade", "shutter", "curtain"]);
+function available(hass, id) {
+  const state = hass.states[id];
+  if (!isEntityId(id) || !state || state.entity_id !== id || !state.state || state.state === "unknown" || state.state === "unavailable" || !state.attributes || state.attributes.restored || "custom_ui_more_info" in state.attributes)
+    return void 0;
+  return state;
+}
+function entitySuggestion(hass, id) {
+  return available(hass, id) ? { config: { type: "custom:native-more-info-card", entity: id } } : null;
+}
+function suitableExample(hass, id) {
+  const domain = id.split(".", 1)[0];
+  if (!["light", "cover", "climate", "fan"].includes(domain)) return false;
+  const state = available(hass, id);
+  if (!state) return false;
+  const entry = hass.entities?.[id];
+  const a = state.attributes;
+  if (entry?.hidden || entry?.entity_category || entry?.platform === "group" || Array.isArray(entry?.capabilities?.group_entities) || Array.isArray(a.group_entities) || Array.isArray(a.entity_id)) return false;
+  if (domain === "light") {
+    return Array.isArray(a.supported_color_modes) && a.supported_color_modes.some((mode) => dimmable.has(mode));
+  }
+  const flags = a.supported_features;
+  if (typeof flags !== "number" || !Number.isSafeInteger(flags) || flags <= 0) return false;
+  if (domain === "cover") return typeof a.device_class === "string" && shades.has(a.device_class) && (flags & 4) !== 0;
+  if (domain === "climate") return (flags & 3) !== 0;
+  return domain === "fan" && (flags & 1) !== 0;
+}
+function defaultEntity(hass, unused, used) {
+  if (!hass) return "";
+  const first = unused ?? (used === void 0 ? Object.keys(hass.states) : []);
+  const matches = (id) => suitableExample(hass, id);
+  return first.find(matches) ?? used?.find(matches) ?? "";
+}
+
+// src/native-exceptions.ts
 function minimumColumns(entityId) {
   const domain = entityId?.split(".")[0];
   return domain === "conversation" || domain === "media_player" ? 12 : 6;
@@ -121,21 +239,6 @@ function previewCardSize(rows) {
   return pickerCardSize(Math.min(rows, PICKER_MAX_ROWS));
 }
 
-// src/visibility.ts
-var VISIBILITY_OPTIONS = [
-  "show_name",
-  "show_state",
-  "show_control",
-  "show_buttons",
-  "show_favorites",
-  "show_secondary_controls",
-  "show_history",
-  "show_logbook"
-];
-function optionEnabled(config, option) {
-  return config[option] ?? option !== "show_name";
-}
-
 // src/visibility-preview-bridge.ts
 var reports2 = /* @__PURE__ */ new WeakMap();
 function dialogOf(node) {
@@ -198,7 +301,8 @@ var en_default = {
   incompatible: "Native controls could not be loaded. Open More Info or retry.",
   retry: "Retry",
   open: "Show more information",
-  preview: "Native controls are available on the dashboard. The preview does not start a camera or Assist session."
+  select_entity: "Select an entity in the card editor.",
+  no_still: "No camera snapshot available."
 };
 
 // src/translations/de.ts
@@ -226,7 +330,8 @@ var de_default = {
   incompatible: "Native Steuerung konnte nicht geladen werden. \xD6ffne Detailansicht oder versuche es erneut.",
   retry: "Erneut versuchen",
   open: "Weitere Informationen anzeigen",
-  preview: "Die native Steuerung ist auf dem Dashboard verf\xFCgbar. Die Vorschau startet keine Kamera- oder Assist-Sitzung."
+  select_entity: "W\xE4hle im Karteneditor eine Entit\xE4t aus.",
+  no_still: "Kein Kamerabild verf\xFCgbar."
 };
 
 // src/translations/fr.ts
@@ -254,7 +359,8 @@ var fr_default = {
   incompatible: "Impossible de charger les commandes natives. Ouvrez la fen\xEAtre Plus d\u2019informations ou r\xE9essayez.",
   retry: "R\xE9essayer",
   open: "Afficher plus d\u2019informations",
-  preview: "Les commandes natives sont disponibles sur le tableau de bord. L\u2019aper\xE7u ne d\xE9marre pas de cam\xE9ra ni de session Assist."
+  select_entity: "S\xE9lectionnez une entit\xE9 dans l\u2019\xE9diteur de carte.",
+  no_still: "Aucun instantan\xE9 disponible pour cette cam\xE9ra."
 };
 
 // src/localize.ts
@@ -429,8 +535,8 @@ function inspectNativeRoles(view, config, entity) {
   const routed = routedElement(view);
   const roots = [root, router?.shadowRoot, routed?.shadowRoot];
   const hide = /* @__PURE__ */ new Set();
-  const available = /* @__PURE__ */ new Set(["show_name"]);
-  if (entity.attributes.custom_ui_more_info) return { roots, hide, available };
+  const available2 = /* @__PURE__ */ new Set(["show_name"]);
+  if (entity.attributes.custom_ui_more_info) return { roots, hide, available: available2 };
   function actionRow(el) {
     if (el.localName !== "div") return;
     const children = Array.from(el.children);
@@ -446,7 +552,7 @@ function inspectNativeRoles(view, config, entity) {
     const role = roles[el.localName] ?? actionRow(el);
     if (!role) return;
     if (role === "show_state" && ["unknown", "unavailable"].includes(entity.state)) return;
-    available.add(role);
+    available2.add(role);
     if (!optionEnabled(config, role)) hide.add(el);
   }
   for (const el of Array.from(content?.children ?? [])) consider(el);
@@ -457,7 +563,7 @@ function inspectNativeRoles(view, config, entity) {
     }
   }
   if (routed?.shadowRoot) visit(routed.shadowRoot);
-  return { roots, hide, available };
+  return { roots, hide, available: available2 };
 }
 
 // src/native-scroll-boundary.ts
@@ -702,8 +808,8 @@ var NativeVisibility = class {
       void customElements.whenDefined(routed.localName).then(() => ref.deref()?.schedule());
     }
     const scan = profile ? profile.inspect(this.view, config, entity) : inspectNativeRoles(this.view, config, entity);
-    const { roots, hide, constrain, trimStacks, available } = scan;
-    if (available) this.discovered?.(available);
+    const { roots, hide, constrain, trimStacks, available: available2 } = scan;
+    if (available2) this.discovered?.(available2);
     this.watch(roots);
     this.reconcile(this.hidden, hide, "display", "none");
     this.reconcile(this.constrained, constrain ?? /* @__PURE__ */ new Set(), "max-width", "100%");
@@ -717,37 +823,6 @@ var NativeVisibility = class {
     this.reconcile(this.trimmed, trim, "margin-bottom", "0");
   }
 };
-
-// src/config.ts
-var DETAILS_MODES = ["hidden", "collapsed", "expanded"];
-function isDetailsMode(value) {
-  return DETAILS_MODES.some((mode) => mode === value);
-}
-function isEntityId(value) {
-  return typeof value === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(value);
-}
-function validateConfig(input) {
-  if (!input || typeof input !== "object") throw new Error("Specify an entity.");
-  const config = input;
-  if (!isEntityId(config.entity)) throw new Error("Specify a valid entity ID.");
-  for (const option of VISIBILITY_OPTIONS) {
-    if (config[option] !== void 0 && typeof config[option] !== "boolean") throw new Error(`${option} must be a boolean.`);
-  }
-  if (config.name !== void 0 && typeof config.name !== "string") throw new Error("name must be a string.");
-  if (config.details !== void 0 && !isDetailsMode(config.details)) {
-    throw new Error("details must be hidden, collapsed or expanded.");
-  }
-  return { ...config };
-}
-
-// src/card-name.ts
-function entityName(hass, id) {
-  const entity = hass.states[id];
-  return entity ? hass.formatEntityName?.(entity) || (typeof entity.attributes.friendly_name === "string" && entity.attributes.friendly_name || id) : id;
-}
-function cardName(config, hass) {
-  return config.show_name === true ? config.name?.trim() || entityName(hass, config.entity) : "";
-}
 
 // src/async.ts
 async function bounded(promise, ms) {
@@ -851,7 +926,7 @@ var NativeCardEditor = class extends HTMLElement {
     const entity = hass.states[config.entity];
     this.available = readVisibility(this, config.entity) ?? discoverOptions(entity, this.registry);
     const showName = optionEnabled(config, "show_name");
-    const names = ["entity", ...this.available.flatMap((key) => key === "show_name" && showName ? [key, "name"] : [key])];
+    const names = ["entity", ...(config.entity ? this.available : []).flatMap((key) => key === "show_name" && showName ? [key, "name"] : [key])];
     const labels = Object.fromEntries(names.map((name) => [name, localize(hass, name === "entity" ? "entity" : name === "name" ? "name" : config.entity.startsWith("cover.") && name === "show_control" ? "show_cover_control" : config.entity.startsWith("cover.") && name === "show_favorites" ? "show_cover_favorites" : optionLabels[name])]));
     labels.details = localize(hass, "details");
     const options = DETAILS_MODES.map((value) => ({ value, label: localize(hass, value) }));
@@ -861,8 +936,8 @@ var NativeCardEditor = class extends HTMLElement {
     if (this.schemaKey !== schemaKey) {
       this.schemaKey = schemaKey;
       this.form.computeLabel = (field) => labels[field.name];
-      const schema = names.map((name) => name === "entity" ? { name, selector: { entity: {} } } : name === "name" ? { name, default: placeholder, selector: { text: {} } } : { name, selector: { boolean: {} } });
-      schema.push({ name: "details", required: true, selector: { select: { mode: "dropdown", options } } });
+      const schema = names.map((name) => name === "entity" ? { name, required: true, selector: { entity: {} } } : name === "name" ? { name, default: placeholder, selector: { text: {} } } : { name, selector: { boolean: {} } });
+      if (config.entity) schema.push({ name: "details", required: true, selector: { select: { mode: "dropdown", options } } });
       this.form.schema = schema;
     }
     const data = { entity: config.entity, details: config.details ?? "hidden", ...Object.fromEntries(this.available.map((key) => [key, optionEnabled(config, key)])), ...showName ? { name: config.name ?? "" } : {} };
@@ -1068,6 +1143,8 @@ var NativeMoreInfoCard = class extends HTMLElement {
   status;
   body;
   native;
+  camera;
+  cameraFailed = false;
   visibility;
   details;
   resizeObserver;
@@ -1078,9 +1155,8 @@ var NativeMoreInfoCard = class extends HTMLElement {
   static getConfigElement() {
     return document.createElement("native-more-info-card-editor");
   }
-  static getStubConfig(hass) {
-    const entity = Object.keys(hass?.states ?? {})[0];
-    return { entity: entity ?? "sensor.example" };
+  static getStubConfig(hass, entities, entitiesFallback) {
+    return { entity: defaultEntity(hass, entities, entitiesFallback) };
   }
   generation = 0;
   registryGeneration = 0;
@@ -1092,7 +1168,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
   statusKey;
   statusTextKey;
   setConfig(input) {
-    const config = validateConfig(input);
+    const config = validateConfig(input, true);
     if (this.config?.entity !== config.entity) {
       this.reset();
       this.minRows = void 0;
@@ -1147,7 +1223,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
   }
   getCardSize() {
     const rows = readPreviewRows(this);
-    return rows === void 0 ? cardSize(this.native ? this.shell?.offsetHeight : void 0) : previewCardSize(rows);
+    return rows === void 0 ? cardSize(this.native || this.camera ? this.shell?.offsetHeight : void 0) : previewCardSize(rows);
   }
   observeSize() {
     if (this.resizeObserver || !this.shell) return;
@@ -1155,8 +1231,8 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.resizeObserver.observe(this.shell);
   }
   measureSize() {
-    if (!this.native || !this.isConnected || !this.shell || !this.status?.hidden) return;
-    const content = this.native.shadowRoot?.querySelector(".content");
+    if (!this.native && !this.camera || !this.isConnected || !this.shell || !this.status?.hidden) return;
+    const content = this.native?.shadowRoot?.querySelector(".content");
     if (this.heading?.isConnected) {
       const padded = content && parseFloat(getComputedStyle(content).paddingBlockStart) > 0;
       const padding = padded ? "0px" : "";
@@ -1183,7 +1259,13 @@ var NativeMoreInfoCard = class extends HTMLElement {
     if (this.details) this.details.update(hass);
     else this.details = new NativeDetails(this.shell, hass, entity, details, this.isPreview);
   }
+  clearCamera() {
+    this.camera?.disconnect();
+    this.camera = void 0;
+    this.cameraFailed = false;
+  }
   reset() {
+    this.clearCamera();
     this.clearDetails();
     this.childNavigation?.abort();
     this.childNavigation = void 0;
@@ -1259,7 +1341,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     status.hidden = false;
     status.replaceChildren();
     const alert = this.ownerDocument.createElement("ha-alert");
-    alert.setAttribute("alert-type", key === "loading" || key === "preview" ? "info" : "warning");
+    alert.setAttribute("alert-type", key === "loading" || key === "select_entity" || key === "no_still" ? "info" : "warning");
     alert.textContent = message;
     status.append(alert);
     if (key === "incompatible") {
@@ -1299,7 +1381,12 @@ var NativeMoreInfoCard = class extends HTMLElement {
       if (heading.textContent !== title) heading.textContent = title;
       if (!heading.parentElement) this.shell.prepend(heading);
     } else heading.remove();
+    if (!id) {
+      this.showStatus("select_entity");
+      return;
+    }
     if (this.offline()) {
+      this.clearCamera();
       if (!this.wasOffline) {
         this.registryGeneration++;
         this.wasOffline = true;
@@ -1319,14 +1406,26 @@ var NativeMoreInfoCard = class extends HTMLElement {
     }
     this.body.inert = false;
     if (!entity) {
-      if (this.native || this.loading || this.failed) this.reset();
+      if (this.native || this.camera || this.loading || this.failed) this.reset();
       this.showStatus("missing");
       return;
     }
-    if (this.isPreview && previewRequiresPlaceholder(id)) {
-      if (this.native || this.loading || this.failed) this.reset();
+    if (this.isPreview && id.startsWith("camera.")) {
       this.body.inert = true;
-      this.showStatus("preview");
+      if (entity.state === "unavailable" || entity.state === "unknown") {
+        this.clearCamera();
+        this.showStatus("no_still");
+      } else {
+        if (!this.camera) {
+          this.camera = new CameraPreview(this.body, hass, id, () => {
+            this.cameraFailed = true;
+            this.showStatus("no_still");
+          });
+        }
+        if (this.cameraFailed) this.showStatus("no_still");
+        else this.clearStatus();
+      }
+      this.syncDetails(hass);
       return;
     }
     if (this.native) {
@@ -1402,5 +1501,6 @@ if (!catalog.customCards.some((card) => card.type === TAG)) catalog.customCards.
   type: TAG,
   name: "Native More Info Card",
   description: "Home Assistant\u2019s native entity controls, directly on your dashboard.",
-  preview: false
+  preview: false,
+  getEntitySuggestion: entitySuggestion
 });

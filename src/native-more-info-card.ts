@@ -1,4 +1,6 @@
-import { previewRequiresPlaceholder, minimumColumns } from "./native-exceptions.ts";
+import { CameraPreview } from "./camera-preview.ts";
+import { defaultEntity, entitySuggestion } from "./entity-suggestion.ts";
+import { minimumColumns } from "./native-exceptions.ts";
 import { cardSize, gridOptions, measuredRows, fixedGridRows } from "./card-layout.ts";
 import { readPreviewRows, publishPreviewRows, releasePreviewRows, previewGridOptions, previewCardSize } from "./layout-preview-bridge.ts";
 import { publishVisibility, clearVisibility } from "./visibility-preview-bridge.ts";
@@ -26,6 +28,8 @@ class NativeMoreInfoCard extends HTMLElement {
   private status?: HTMLElement;
   private body?: HTMLElement;
   private native?: NativeInfo;
+  private camera?: CameraPreview;
+  private cameraFailed = false;
   private visibility?: NativeVisibility;
   private details?: NativeDetails;
   private resizeObserver?: ResizeObserver;
@@ -35,9 +39,8 @@ class NativeMoreInfoCard extends HTMLElement {
   public layout?: string;
 
   static getConfigElement() { return document.createElement("native-more-info-card-editor"); }
-  static getStubConfig(hass?: Hass) {
-    const entity = Object.keys(hass?.states ?? {})[0];
-    return { entity: entity ?? "sensor.example" };
+  static getStubConfig(hass?: Hass, entities?: string[], entitiesFallback?: string[]) {
+    return { entity: defaultEntity(hass, entities, entitiesFallback) };
   }
   private generation = 0;
   private registryGeneration = 0;
@@ -50,7 +53,9 @@ class NativeMoreInfoCard extends HTMLElement {
   private statusTextKey?: string;
 
   public setConfig(input: unknown): void {
-    const config = validateConfig(input);
+    // HA sets preview only after setConfig. An empty picker draft must
+    // show a prompt without mounting a device or choosing one on refresh.
+    const config = validateConfig(input, true);
     if (this.config?.entity !== config.entity) { this.reset(); this.minRows = undefined; }
     if (this.inputConfig !== input) {
       releasePreviewRows(this,this.inputConfig);
@@ -102,7 +107,7 @@ class NativeMoreInfoCard extends HTMLElement {
   }
   public getCardSize() {
     const rows = readPreviewRows(this);
-    return rows===undefined ? cardSize(this.native ? this.shell?.offsetHeight : undefined) : previewCardSize(rows);
+    return rows===undefined ? cardSize(this.native || this.camera ? this.shell?.offsetHeight : undefined) : previewCardSize(rows);
   }
 
   private observeSize() {
@@ -114,11 +119,11 @@ class NativeMoreInfoCard extends HTMLElement {
   private measureSize() {
     // Keep native content in its intrinsic flow. Only tell HA how many
     // rows it needs; never set a fixed height, clip or add a scrollbar.
-    if (!this.native || !this.isConnected || !this.shell || !this.status?.hidden) return;
+    if ((!this.native && !this.camera) || !this.isConnected || !this.shell || !this.status?.hidden) return;
     // Only collapse the card header's bottom padding when the native
     // info wrapper already supplies top padding. Edge-to-edge content
     // (e.g. cameras) retains the ordinary HA card header spacing.
-    const content = this.native.shadowRoot?.querySelector(".content");
+    const content = this.native?.shadowRoot?.querySelector(".content");
     if (this.heading?.isConnected) {
       const padded = content && parseFloat(getComputedStyle(content).paddingBlockStart) > 0;
       const padding = padded ? "0px" : "";
@@ -150,7 +155,14 @@ class NativeMoreInfoCard extends HTMLElement {
     else this.details = new NativeDetails(this.shell!, hass, entity, details, this.isPreview);
   }
 
+  private clearCamera() {
+    this.camera?.disconnect();
+    this.camera = undefined;
+    this.cameraFailed = false;
+  }
+
   private reset() {
+    this.clearCamera();
     this.clearDetails();
     this.childNavigation?.abort();
     this.childNavigation = undefined;
@@ -230,7 +242,7 @@ class NativeMoreInfoCard extends HTMLElement {
     status.hidden = false;
     status.replaceChildren();
     const alert = this.ownerDocument.createElement("ha-alert");
-    alert.setAttribute("alert-type", key === "loading" || key === "preview" ? "info" : "warning");
+    alert.setAttribute("alert-type", key === "loading" || key === "select_entity" || key === "no_still" ? "info" : "warning");
     alert.textContent = message;
     status.append(alert);
     if (key === "incompatible") {
@@ -269,7 +281,12 @@ class NativeMoreInfoCard extends HTMLElement {
       if(!heading.parentElement)this.shell!.prepend(heading);
     } else heading.remove();
 
+    if (!id) {
+      this.showStatus("select_entity");
+      return;
+    }
     if (this.offline()) {
+      this.clearCamera();
       if (!this.wasOffline) {
         this.registryGeneration++;
         this.wasOffline = true;
@@ -285,16 +302,28 @@ class NativeMoreInfoCard extends HTMLElement {
     if (reconnected) { this.resizeObserver?.disconnect(); this.resizeObserver=undefined; this.observeSize(); }
     this.body!.inert = false;
     if (!entity) {
-      if (this.native || this.loading || this.failed) this.reset();
+      if (this.native || this.camera || this.loading || this.failed) this.reset();
       this.showStatus("missing");
       return;
     }
-    // Inert only blocks input, not connectedCallback side effects. Do not
-    // instantiate camera/Assist components in any editor preview.
-    if(this.isPreview && previewRequiresPlaceholder(id)) {
-      if(this.native || this.loading || this.failed) this.reset();
-      this.body!.inert=true;
-      this.showStatus("preview");
+    // Camera players can connect on mount, even inside inert containers.
+    // Assist uses the normal inert native view with speech disabled by HA.
+    if (this.isPreview && id.startsWith("camera.")) {
+      this.body!.inert = true;
+      if (entity.state === "unavailable" || entity.state === "unknown") {
+        this.clearCamera();
+        this.showStatus("no_still");
+      } else {
+        if (!this.camera) {
+          this.camera = new CameraPreview(this.body!, hass, id, () => {
+            this.cameraFailed = true;
+            this.showStatus("no_still");
+          });
+        }
+        if (this.cameraFailed) this.showStatus("no_still");
+        else this.clearStatus();
+      }
+      this.syncDetails(hass);
       return;
     }
     if (this.native) {
@@ -359,10 +388,11 @@ class NativeMoreInfoCard extends HTMLElement {
 }
 
 if (!customElements.get(TAG)) customElements.define(TAG, NativeMoreInfoCard);
-const catalog = window as Window & { customCards?: Array<{ type: string; name: string; description: string; preview?: boolean }> };
+const catalog = window as Window & { customCards?: Array<{ type: string; name: string; description: string; preview?: boolean; getEntitySuggestion?: typeof entitySuggestion }> };
 catalog.customCards ??= [];
 if (!catalog.customCards.some(card => card.type === TAG)) catalog.customCards.push({
   type: TAG, name: "Native More Info Card",
   description: "Home Assistant’s native entity controls, directly on your dashboard.",
   preview: false,
+  getEntitySuggestion: entitySuggestion,
 });

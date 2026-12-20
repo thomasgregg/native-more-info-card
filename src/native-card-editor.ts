@@ -58,7 +58,7 @@ class NativeCardEditor extends HTMLElement {
     const entity=hass.states[config.entity];
     this.available=readVisibility(this,config.entity)??discoverOptions(entity,this.registry);
     const showName=optionEnabled(config,"show_name");
-    const names=["entity",...this.available.flatMap(key=>key==="show_name" && showName ? [key,"name"] : [key])];
+    const names=["entity",...(config.entity ? this.available : []).flatMap(key=>key==="show_name" && showName ? [key,"name"] : [key])];
     const labels = Object.fromEntries(names.map(name=>[name,localize(hass,name==="entity"?"entity":name==="name"?"name":config.entity.startsWith("cover.") && name==="show_control"?"show_cover_control":config.entity.startsWith("cover.") && name==="show_favorites"?"show_cover_favorites":optionLabels[name as VisibilityOption])]));
     labels.details=localize(hass,"details");
     const options=DETAILS_MODES.map(value=>({value,label:localize(hass,value)}));
@@ -68,9 +68,9 @@ class NativeCardEditor extends HTMLElement {
     if(this.schemaKey!==schemaKey){
       this.schemaKey=schemaKey;
       this.form.computeLabel=field=>labels[field.name];
-      const schema: Field[]=names.map(name=>name==="entity"?{name,selector:{entity:{}}}:name==="name"?{name,default:placeholder,selector:{text:{}}}:{name,selector:{boolean:{}}});
+      const schema: Field[]=names.map(name=>name==="entity"?{name,required:true,selector:{entity:{}}}:name==="name"?{name,default:placeholder,selector:{text:{}}}:{name,selector:{boolean:{}}});
       // Hidden is the default choice. A required HA select omits the redundant clear button.
-      schema.push({name:"details",required:true,selector:{select:{mode:"dropdown",options}}});
+      if (config.entity) schema.push({name:"details",required:true,selector:{select:{mode:"dropdown",options}}});
       this.form.schema=schema;
     }
     const data={entity:config.entity,details:config.details??"hidden",...Object.fromEntries(this.available.map(key=>[key,optionEnabled(config,key)])),...(showName?{name:config.name??""}:{})};

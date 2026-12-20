@@ -15,6 +15,7 @@ export interface Hass {
   localize?: (key: string) => string | undefined;
   locale?: { language?: string };
   formatEntityName?: (state: EntityState) => string;
+  callApiRaw?: (method: "GET", path: string, parameters?: undefined, headers?: undefined, signal?: AbortSignal) => Promise<Response>;
   callWS?: (message: { type: string; entity_id: string }) => Promise<unknown>;
 }
 

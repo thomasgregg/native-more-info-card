@@ -22,5 +22,6 @@ export default {
   incompatible: "Native Steuerung konnte nicht geladen werden. Öffne Detailansicht oder versuche es erneut.",
   retry: "Erneut versuchen",
   open: "Weitere Informationen anzeigen",
-  preview: "Die native Steuerung ist auf dem Dashboard verfügbar. Die Vorschau startet keine Kamera- oder Assist-Sitzung.",
+  select_entity: "Wähle im Karteneditor eine Entität aus.",
+  no_still: "Kein Kamerabild verfügbar.",
 };
