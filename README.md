@@ -15,13 +15,13 @@
 
 </div>
 
-Instead of opening an entity's More Info dialog every time, put its real Home Assistant controls directly on a dashboard. Native More Info Card uses Home Assistant’s own frontend components, so the controls look and behave just as they do in More Info.
+Dim a light, adjust the temperature or set a shutter’s position without opening the More Info dialog each time. Native More Info Card embeds Home Assistant’s own controls directly on your dashboard, complete with their gestures, animations and confirmation prompts.
 
 **All entity domains can be selected.** Home Assistant determines which native More Info components to display, including default state/history views and specialized controls for lights, climate, covers, switches, media players and many more. The card does not maintain a domain whitelist. See [compatibility](#compatibility) for the tested scope and native limitations.
 
 ## Features
 
-- Real native controls for any entity domain, including animated covers, light dimming, climate, fan, switches, sensors and more.
+- Home Assistant’s native controls and state views for any entity domain, including covers, lights, climate, fans, switches and sensors.
 - Native actions and confirmation behavior, adapted to the entity’s supported features.
 - Native state, last-changed information, history, activity and favorites where available.
 - Optional [Details](#entity-details) below the controls for the entity ID, timestamps, attributes and read-only YAML.
@@ -101,9 +101,9 @@ Turning off **Show action buttons** hides the entire row, including actions such
 
 Use **Details** to check a shutter’s position, see when it last changed or copy its entity ID without leaving the dashboard. This option is included in stable releases from **v0.2.0**. Existing cards keep their layout until you enable it.
 
-The left side shows the full card. The right side shows just the section that opens when you tap **Details**.
+The left panel shows the shutter card with **Details** collapsed. The right panel shows just the section that opens when you tap **Details**.
 
-<img src="docs/images/shutter-details.png" alt="Shutter controls with Details collapsed on the left. The expanded section on the right shows the same shutter’s entity ID, state, timestamps and attributes." width="100%">
+<img src="docs/images/shutter-details.png" alt="The shutter is 100% open with Details collapsed on the left. The expanded section on the right shows its entity ID, state, timestamps and attributes." width="100%">
 
 | Editor setting | YAML | When the card loads |
 | --- | --- | --- |
@@ -116,11 +116,10 @@ To reproduce the example, replace `cover.lab_shutter` with your own entity ID.
 ```yaml
 type: custom:native-more-info-card
 entity: cover.lab_shutter
-show_state: false
 details: collapsed
 ```
 
-Here, `show_state: false` hides the state above the controls. The expanded section still shows the live state and attributes. Tap the braces button (`{}`) to switch between the grouped rows and read-only YAML for the entity. Each card opens and closes independently. Closing Details resets the view to the grouped rows.
+To hide the state above the controls, add `show_state: false`. You can still see the state and attributes in **Details**. Tap the braces button (`{}`) to switch between the grouped rows and read-only YAML. Each card opens and closes independently. Closing **Details** resets the view to the grouped rows.
 
 ### Full cover control
 
@@ -347,6 +346,16 @@ When reporting an issue, include the HA version, card version, browser/Companion
 [Report an issue](https://github.com/thomasgregg/native-more-info-card/issues/new) · [Release history](https://github.com/thomasgregg/native-more-info-card/releases) · [Download analytics](https://thomasgregg.github.io/hacs-downloads/?project=native-more-info-card)
 
 Download analytics use public GitHub release-asset counters, not data collected from your Home Assistant instance.
+
+## Comparing More Info cards
+
+| Project | How it works |
+| --- | --- |
+| **Native More Info Card** | Choose which control groups appear on a standalone card in the visual editor. Set [Details](#entity-details) to hidden, collapsed or expanded. |
+| [Thomas Lovén’s More Info Card](https://github.com/thomasloven/lovelace-more-info-card) | Select an entity in the editor to display its More Info view as a card. You can set a custom title in YAML. |
+| [UIX Forge’s More-info spark](https://uix.lf.technology/forge/sparks/more-info/) | Embed More Info in a UIX layout, add collapsible Details or show Details on its own. |
+
+The UIX More-info spark inspired the collapsible Details section in Native More Info Card.
 
 ## License
 
