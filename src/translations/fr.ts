@@ -1,4 +1,9 @@
 export default {
+  details: "Détails",
+  hidden: "Masqués",
+  collapsed: "Repliés",
+  expanded: "Dépliés",
+  toggle_yaml: "Basculer le mode YAML",
   entity: "Entité",
   name: "Nom",
   show_name: "Afficher le nom",

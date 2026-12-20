@@ -463,3 +463,54 @@ test('real HA: system theme, custom theme and live locale inheritance',async({pa
   await theme("default");
   await language("en");
 });
+
+test("real HA: Details inherits dialog spacing and toggles read-only YAML without remounting controls",async({page})=>{
+  const errors:string[]=[];
+  page.on("pageerror",err=>errors.push(err.message));
+  await openDashboard(page);
+  const first=page.locator("native-more-info-card").first();
+  const native=first.locator("ha-more-info-info");
+  const initial=await native.elementHandle();
+  const view=first.locator("ha-more-info-details");
+  const header=first.locator("ha-card > .card-actions");
+  await expect(view).toHaveCount(0);
+  await first.evaluate((el:any)=>el.setConfig({entity:"cover.lab_shutter",details:"collapsed"}));
+  await expect(header).toBeVisible();
+  await expect(view).toHaveCount(0);
+  const toggle=first.locator("ha-card > ha-expansion-panel.card-actions #summary, ha-card > div.card-actions > ha-button");
+  await toggle.click();
+  await expect(view.locator("ha-grouped-list")).toHaveCount(2);
+  await expect(view.getByText("cover.lab_shutter",{exact:true})).toBeVisible();
+  const spacing=await view.evaluate(el=>{
+    const shell=el.closest("ha-card")!;
+    const content=el.shadowRoot!.querySelector(".content")!;
+    const group=content.querySelector("ha-grouped-list")!;
+    const box=group.getBoundingClientRect();
+    const card=shell.getBoundingClientRect();
+    return {
+      left:Math.round(box.left-card.left-parseFloat(getComputedStyle(shell).borderLeftWidth)),
+      right:Math.round(card.right-box.right-parseFloat(getComputedStyle(shell).borderRightWidth)),
+      native:parseFloat(getComputedStyle(content).paddingInlineStart),
+      overrides:el.hasAttribute("style") || shell.querySelector(".card-actions")!.hasAttribute("style"),
+    };
+  });
+  expect(spacing.native).toBeGreaterThan(0);
+  expect(spacing.left).toBe(spacing.native);
+  expect(spacing.right).toBe(spacing.native);
+  expect(spacing.overrides).toBe(false);
+  const yaml=header.locator("ha-icon-button[aria-pressed]");
+  await yaml.click();
+  await expect(view.locator("ha-yaml-editor")).toHaveJSProperty("readOnly",true);
+  await expect(view.locator("ha-yaml-editor")).toHaveJSProperty("inDialog",false);
+  await yaml.click();
+  await expect(view.locator("ha-grouped-list")).toHaveCount(2);
+  await toggle.click();
+  await expect(view).toHaveCount(0);
+  await first.evaluate((el:any)=>el.setConfig({entity:"cover.lab_shutter",details:"expanded"}));
+  await expect(view).toBeVisible();
+  await first.evaluate((el:any)=>el.setConfig({entity:"cover.lab_shutter"}));
+  await expect(header).toHaveCount(0);
+  await expect(view).toHaveCount(0);
+  expect(await native.evaluate((el,node)=>el===node,initial)).toBe(true);
+  expect(errors).toEqual([]);
+});

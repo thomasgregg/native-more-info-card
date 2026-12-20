@@ -84,6 +84,7 @@ The card editor uses Home Assistant's own form controls. Available options depen
 | `show_secondary_controls` | `true` | Recognized additional native controls |
 | `show_history` | `true` | Native history when available |
 | `show_logbook` | `true` | Native activity when available |
+| `details` | `hidden` | Initial state of the native Details section. Choose `hidden`, `collapsed` or `expanded`. |
 
 Leaving the name blank follows the entity's current friendly name. A custom name is local to the card and never renames the entity. Turning off Show name preserves the custom name for later use.
 
@@ -93,6 +94,18 @@ The editor discovers recognized component roles from the actual native preview; 
 > Hiding action buttons can also hide Stop, Pause, Return home or other important actions. The cover editor warns about Stop; actions remain available in Home Assistant's normal More Info dialog. Keep all relevant recovery actions visible.
 
 ## Examples
+
+### Entity details
+
+Choose **Details** in the visual editor. **Collapsed** adds a row below the controls. Open it to see Home Assistant’s entity ID, state, timestamps and attributes. The braces button switches to read-only YAML. **Expanded** opens the section when the card loads. **Hidden** removes the section entirely.
+
+```yaml
+type: custom:native-more-info-card
+entity: cover.living_room
+details: collapsed
+```
+
+The section follows the entity as it updates. Each card expands independently. Long values can wrap on narrow cards. Home Assistant controls the formatting and spacing. Visibility options for the main controls do not filter the entity data in Details.
 
 ### Full cover control
 

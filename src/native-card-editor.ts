@@ -1,5 +1,5 @@
 import { readVisibility, watchVisibility } from "./visibility-preview-bridge.ts";
-import { isEntityId } from "./config.ts";
+import { DETAILS_MODES, isDetailsMode, isEntityId } from "./config.ts";
 import type { CardConfig, Hass } from "./types.ts";
 import { entityName } from "./card-name.ts";
 import { registryEntry } from "./entity-registry.ts";
@@ -64,15 +64,19 @@ class NativeCardEditor extends HTMLElement {
     const showName=optionEnabled(config,"show_name");
     const names=["entity",...this.available.flatMap(key=>key==="show_name" && showName ? [key,"name"] : [key])];
     const labels = Object.fromEntries(names.map(name=>[name,localize(hass,name==="entity"?"entity":name==="name"?"name":config.entity.startsWith("cover.") && name==="show_control"?"show_cover_control":config.entity.startsWith("cover.") && name==="show_favorites"?"show_cover_favorites":optionLabels[name as VisibilityOption])]));
+    labels.details=localize(hass,"details");
+    const options=DETAILS_MODES.map(value=>({value,label:localize(hass,value)}));
     const placeholder=showName?entityName(hass,config.entity):undefined;
-    const schemaKey=JSON.stringify([languageOf(hass),names,labels,placeholder]);
+    const schemaKey=JSON.stringify([languageOf(hass),names,labels,placeholder,options]);
     this.form.hass=hass;
     if(this.schemaKey!==schemaKey){
       this.schemaKey=schemaKey;
       this.form.computeLabel=field=>labels[field.name];
-      this.form.schema=names.map(name=>name==="entity"?{name,selector:{entity:{}}}:name==="name"?{name,default:placeholder,selector:{text:{}}}:{name,selector:{boolean:{}}});
+      const schema: Field[]=names.map(name=>name==="entity"?{name,selector:{entity:{}}}:name==="name"?{name,default:placeholder,selector:{text:{}}}:{name,selector:{boolean:{}}});
+      schema.push({name:"details",selector:{select:{mode:"dropdown",options}}});
+      this.form.schema=schema;
     }
-    const data={entity:config.entity,...Object.fromEntries(this.available.map(key=>[key,optionEnabled(config,key)])),...(showName?{name:config.name??""}:{})};
+    const data={entity:config.entity,details:config.details??"hidden",...Object.fromEntries(this.available.map(key=>[key,optionEnabled(config,key)])),...(showName?{name:config.name??""}:{})};
     const dataKey=JSON.stringify(data);
     if(dataKey!==this.dataKey){this.dataKey=dataKey;this.form.data=data;}
     const notice=entity && visibilityProfile(entity)?.notice?.(entity,config);
@@ -87,6 +91,10 @@ class NativeCardEditor extends HTMLElement {
     const updated={...this.config,entity:value.entity};
     // An entity switch must not copy the other entity's computed defaults.
     if(value.entity===this.config.entity){
+      if(isDetailsMode(value.details)){
+        if(value.details==="hidden")delete updated.details;
+        else updated.details=value.details;
+      }
       if(optionEnabled(this.config,"show_name")){
         // Native ha-form emits the full form data and drops an emptied
         // text selector rather than returning an empty string.

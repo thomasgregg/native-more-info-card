@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0-beta.1
+
+<!-- release-title: Native entity details on the dashboard -->
+
+Select **Details** in the visual card editor to show Home Assistant’s entity ID, state, timestamps and attributes below the controls. Choose **Collapsed** to open them on demand or **Expanded** to show them immediately. Use the braces button to inspect the read-only YAML.
+
+Existing cards keep their current layout. Details is hidden by default. The native Details view provides its own spacing, translations and theme. The card adds no CSS for this feature.
+
+Requires Home Assistant 2026.12.2 or newer. To try the beta, enable pre-releases in Marketplace and refresh the frontend after updating.
+
 ## 0.1.0
 
 <!-- release-title: First stable release -->

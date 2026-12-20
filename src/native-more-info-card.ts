@@ -2,6 +2,7 @@ import { previewRequiresPlaceholder, minimumColumns } from "./native-exceptions.
 import { cardSize, gridOptions, measuredRows, fixedGridRows } from "./card-layout.ts";
 import { readPreviewRows, publishPreviewRows, releasePreviewRows, previewGridOptions, previewCardSize } from "./layout-preview-bridge.ts";
 import { publishVisibility, clearVisibility } from "./visibility-preview-bridge.ts";
+import { NativeDetails } from "./native-details.ts";
 import { NativeVisibility } from "./native-visibility.ts";
 import "./native-card-editor.ts";
 import { cardName } from "./card-name.ts";
@@ -26,6 +27,7 @@ class NativeMoreInfoCard extends HTMLElement {
   private body?: HTMLElement;
   private native?: NativeInfo;
   private visibility?: NativeVisibility;
+  private details?: NativeDetails;
   private resizeObserver?: ResizeObserver;
   private measurementFrame?: number;
   private childNavigation?: AbortController;
@@ -135,7 +137,21 @@ class NativeMoreInfoCard extends HTMLElement {
     }
   }
 
+  private clearDetails() {
+    this.details?.disconnect();
+    this.details = undefined;
+  }
+
+  private syncDetails(hass: Hass) {
+    const {entity, details = "hidden"} = this.config!;
+    if (this.details?.mode !== details) this.clearDetails();
+    if (details === "hidden") return;
+    if (this.details) this.details.update(hass);
+    else this.details = new NativeDetails(this.shell!, hass, entity, details, this.isPreview);
+  }
+
   private reset() {
+    this.clearDetails();
     this.childNavigation?.abort();
     this.childNavigation = undefined;
     clearVisibility(this);
@@ -259,6 +275,7 @@ class NativeMoreInfoCard extends HTMLElement {
         this.wasOffline = true;
         releasePreviewRows(this,this.inputConfig);
       }
+      this.clearDetails();
       this.body!.inert = true;
       this.showStatus("offline");
       return;
@@ -282,6 +299,7 @@ class NativeMoreInfoCard extends HTMLElement {
     }
     if (this.native) {
       updateNativeInfo(this.native, hass);
+      this.syncDetails(hass);
       this.visibility?.update(this.config, entity);
       if (reconnected || this.connection !== hass.connection) this.fetchEntry(this.native, id);
       this.clearStatus();
@@ -312,10 +330,12 @@ class NativeMoreInfoCard extends HTMLElement {
       this.visibility.update(this.config!, this.currentHass.states[id]);
       this.clearStatus();
       this.fetchEntry(native, id);
+      this.syncDetails(this.currentHass);
     }).catch(() => {
       if (generation !== this.generation || !this.isConnected) return;
       this.loading = false;
       this.failed = true;
+      this.clearDetails();
       this.visibility?.disconnect();
       this.visibility = undefined;
       this.native?.remove();

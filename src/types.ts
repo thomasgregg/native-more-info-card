@@ -18,7 +18,10 @@ export interface Hass {
   callWS?: (message: { type: string; entity_id: string }) => Promise<unknown>;
 }
 
+export type DetailsMode = "hidden" | "collapsed" | "expanded";
+
 export interface CardConfig {
+  details?: DetailsMode;
   type?: string;
   entity: string;
   show_name?: boolean;

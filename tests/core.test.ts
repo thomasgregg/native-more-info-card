@@ -172,3 +172,17 @@ test("name override is optional, plain text, and independent of show_name",()=>{
   for(const name of [null,1,false,{}])assert.throws(()=>validateConfig({...config,name}),/name must be a string/);
   assert.equal(validateConfig({...config,name:"Custom"}).name,"Custom");
 });
+
+test("Details is optional and accepts only its three documented modes", () => {
+  const config = {entity:"light.office"};
+  assert.equal(validateConfig(config).details, undefined);
+  for(const details of ["hidden", "collapsed", "expanded"]) {
+    assert.equal(validateConfig({...config,details}).details, details);
+  }
+  for(const details of [true,false,null,"","open",1,["expanded"],{}]) {
+    assert.throws(()=>validateConfig({...config,details}), /details must be/);
+  }
+  assert.equal(localize({states:{},language:"fr-CH"},"expanded"),"Dépliés");
+  assert.equal(localize({states:{},language:"de"},"collapsed"),"Eingeklappt");
+  assert.equal(localize({states:{},language:"it",localize:k=>k.endsWith(".details")?"Dettagli":undefined},"details"),"Dettagli");
+});

@@ -17,6 +17,8 @@ const nativeKeys: Partial<Record<Message, string>> = {
   show_state: "ui.panel.lovelace.editor.card.generic.show_state",
   open: "ui.panel.lovelace.cards.show_more_info",
   retry: "ui.common.retry",
+  details: "ui.dialogs.more_info_control.details",
+  toggle_yaml: "ui.dialogs.more_info_control.toggle_yaml_mode",
 };
 
 export function languageOf(hass?: Hass): string {

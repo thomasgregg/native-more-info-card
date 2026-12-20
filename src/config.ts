@@ -1,5 +1,10 @@
-import type { CardConfig } from "./types.ts";
+import type { CardConfig, DetailsMode } from "./types.ts";
 import { VISIBILITY_OPTIONS } from "./visibility.ts";
+
+export const DETAILS_MODES = ["hidden", "collapsed", "expanded"] as const;
+export function isDetailsMode(value: unknown): value is DetailsMode {
+  return DETAILS_MODES.some(mode => mode === value);
+}
 
 // Entity domains are open-ended: HA and custom integrations own routing.
 export function isEntityId(value: unknown): value is string {
@@ -13,5 +18,8 @@ export function validateConfig(input: unknown): CardConfig {
     if (config[option] !== undefined && typeof config[option] !== "boolean") throw new Error(`${option} must be a boolean.`);
   }
   if (config.name !== undefined && typeof config.name !== "string") throw new Error("name must be a string.");
+  if (config.details !== undefined && !isDetailsMode(config.details)) {
+    throw new Error("details must be hidden, collapsed or expanded.");
+  }
   return { ...config };
 }
