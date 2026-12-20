@@ -95,7 +95,9 @@ test("isolated native switch and helper commands, visibility and editor preview"
   }
   await setFan(true);
   const menu=card.locator("more-info-fan ha-control-select-menu").first();
-  const margin=()=>card.locator("more-info-fan .controls").evaluate((el:HTMLElement)=>el.style.marginBottom);
+  // The select container has its own .controls in a nested shadow root.
+  const margin=()=>card.locator("more-info-fan").evaluate(el=>
+    el.shadowRoot!.querySelector<HTMLElement>("div.controls")!.style.marginBottom);
   await expect(menu).toBeVisible();
   await expect.poll(margin).toBe("");
   await configureFan(true,false);
