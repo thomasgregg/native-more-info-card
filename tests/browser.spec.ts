@@ -124,15 +124,12 @@ test("adaptive editor preserves hidden config and never mounts native controls",
     f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,entity:"cover.b"}},bubbles:true}));
   });
   await expect.poll(()=>form.evaluate((e:any)=>e.schema.map((s:any)=>s.name))).toEqual(["entity","show_name","show_state","show_control","show_buttons","details"]);
-  const warning=page.getByText("Hiding action buttons removes the Stop button from this card. Stop remains available in More Info.");
-  await expect(warning).toBeVisible();
-  await expect(page.locator("ha-alert")).toHaveAttribute("alert-type","warning");
+  await expect(page.locator("native-more-info-card-editor ha-alert")).toHaveCount(0);
   expect(await page.evaluate(()=> (window as any).changes[1])).toEqual({entity:"cover.b",show_favorites:false,grid_options:{columns:6},show_buttons:false});
   await page.evaluate(()=>{
     const w=window as any;const f=w.editor.querySelector("ha-form");
     f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,show_buttons:true}},bubbles:true}));
   });
-  await expect(warning).toBeHidden();
   expect(await page.evaluate(()=> (window as any).changes[2])).toEqual({entity:"cover.b",show_favorites:false,grid_options:{columns:6}});
   await expect(page.locator("ha-more-info-info")).toHaveCount(0);
   expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual([]);
@@ -232,7 +229,7 @@ test("live locale changes update editor labels and status without replacing nati
   await expect.poll(labels).toContain("Show action buttons");
   await page.evaluate(()=> (window as any).useLanguage("fr-CH"));
   await expect.poll(labels).toContain("Afficher les boutons d’action");
-  await expect(page.locator("native-more-info-card-editor ha-alert")).toContainText("Il reste disponible");
+  await expect(page.locator("native-more-info-card-editor ha-alert")).toHaveCount(0);
   await page.evaluate(()=> (window as any).useLanguage("fr-CH","Nom natif"));
   await expect.poll(labels).toContain("Nom natif");
   await page.evaluate(()=> (window as any).useLanguage("de-AT"));
@@ -516,14 +513,15 @@ test("Details editor round-trips the initial mode and omits the default",async({
     editor.addEventListener("config-changed",(e:any)=>configs.push(e.detail.config));
     const set=(change:any)=>form.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...form.data,...change}}}));
     const start=form.data.details;
-    const options=form.schema.find((f:any)=>f.name==="details").selector.select.options;
+    const field=form.schema.find((f:any)=>f.name==="details");
     set({details:"collapsed"});
     set({entity:"cover.b"});
     set({details:"expanded"});
     set({details:"hidden"});
-    return {start,options,configs};
+    return {start,options:field.selector.select.options,required:field.required,configs};
   });
   expect(result.start).toBe("hidden");
+  expect(result.required).toBe(true);
   expect(result.options.map((o:any)=>o.value)).toEqual(["hidden","collapsed","expanded"]);
   const base={grid_options:{columns:6},show_buttons:false};
   expect(result.configs).toEqual([

@@ -192,7 +192,6 @@ var en_default = {
   show_secondary_controls: "Show additional controls",
   show_history: "Show history",
   show_logbook: "Show activity",
-  stop_hidden: "Hiding action buttons removes the Stop button from this card. Stop remains available in More Info.",
   loading: "Loading native controls\u2026",
   missing: "Entity not available.",
   offline: "Home Assistant is disconnected.",
@@ -221,7 +220,6 @@ var de_default = {
   show_secondary_controls: "Weitere Steuerungen anzeigen",
   show_history: "Verlauf anzeigen",
   show_logbook: "Aktivit\xE4t anzeigen",
-  stop_hidden: "Beim Ausblenden der Aktionsschaltfl\xE4chen entf\xE4llt die Stopp-Schaltfl\xE4che auf dieser Karte. In Detailansicht bleibt Stopp verf\xFCgbar.",
   loading: "Native Steuerung wird geladen\u2026",
   missing: "Entit\xE4t nicht verf\xFCgbar.",
   offline: "Verbindung zu Home Assistant unterbrochen.",
@@ -250,7 +248,6 @@ var fr_default = {
   show_secondary_controls: "Afficher les commandes suppl\xE9mentaires",
   show_history: "Afficher l\u2019historique",
   show_logbook: "Afficher l\u2019activit\xE9",
-  stop_hidden: "Masquer les boutons d\u2019action supprime le bouton Arr\xEAter de cette carte. Il reste disponible dans la fen\xEAtre Plus d\u2019informations.",
   loading: "Chargement des commandes natives\u2026",
   missing: "Entit\xE9 indisponible.",
   offline: "Home Assistant est d\xE9connect\xE9.",
@@ -546,7 +543,6 @@ var coverFeatures = (entity) => {
 };
 var has = (features, mask) => Boolean(features & mask);
 var buttonMask = COVER.open | COVER.close | COVER.stop | COVER.openTilt | COVER.closeTilt | COVER.stopTilt;
-var stopMask = COVER.stop | COVER.stopTilt;
 var positionMask = COVER.open | COVER.close | COVER.position | COVER.stop;
 var tiltMask = COVER.openTilt | COVER.closeTilt | COVER.stopTilt | COVER.tilt;
 function discoverCoverOptions(entity, registry) {
@@ -557,10 +553,6 @@ function discoverCoverOptions(entity, registry) {
   if (has(f, buttonMask)) result.push("show_buttons");
   if (has(f, COVER.position | COVER.tilt) && registry !== null) result.push("show_favorites");
   return result;
-}
-function coverHasStop(entity) {
-  const f = coverFeatures(entity);
-  return f === void 0 || has(f, stopMask);
 }
 function coverHasBothModes(entity) {
   const f = coverFeatures(entity);
@@ -599,7 +591,6 @@ function coverParts(root) {
 }
 var coverProfile = {
   options: discoverCoverOptions,
-  notice: (entity, config) => !optionEnabled(config, "show_buttons") && coverFeatures(entity) !== void 0 && coverHasStop(entity) ? "stop_hidden" : void 0,
   inspect(view, config, entity) {
     const root = view.shadowRoot;
     if (!root) return { roots: [], hide: /* @__PURE__ */ new Set() };
@@ -807,7 +798,6 @@ var NativeCardEditor = class extends HTMLElement {
   config;
   currentHass;
   form;
-  note;
   available = [];
   schemaKey = "";
   dataKey = "";
@@ -840,10 +830,7 @@ var NativeCardEditor = class extends HTMLElement {
     if (!this.form) {
       this.form = this.ownerDocument.createElement("ha-form");
       this.form.addEventListener("value-changed", this.changed);
-      this.note = this.ownerDocument.createElement("ha-alert");
-      this.note.setAttribute("alert-type", "warning");
-      this.note.style.marginTop = "var(--ha-space-3)";
-      this.append(this.form, this.note);
+      this.append(this.form);
     }
     const ready = !!hass.states[config.entity] && hass.connected !== false && hass.connection?.connected !== false;
     if (this.lookupKey !== config.entity || this.connection !== hass.connection || this.lookupReady !== ready) {
@@ -874,7 +861,7 @@ var NativeCardEditor = class extends HTMLElement {
       this.schemaKey = schemaKey;
       this.form.computeLabel = (field) => labels[field.name];
       const schema = names.map((name) => name === "entity" ? { name, selector: { entity: {} } } : name === "name" ? { name, default: placeholder, selector: { text: {} } } : { name, selector: { boolean: {} } });
-      schema.push({ name: "details", selector: { select: { mode: "dropdown", options } } });
+      schema.push({ name: "details", required: true, selector: { select: { mode: "dropdown", options } } });
       this.form.schema = schema;
     }
     const data = { entity: config.entity, details: config.details ?? "hidden", ...Object.fromEntries(this.available.map((key) => [key, optionEnabled(config, key)])), ...showName ? { name: config.name ?? "" } : {} };
@@ -883,10 +870,6 @@ var NativeCardEditor = class extends HTMLElement {
       this.dataKey = dataKey;
       this.form.data = data;
     }
-    const notice = entity && visibilityProfile(entity)?.notice?.(entity, config);
-    this.note.hidden = !notice;
-    this.note.style.display = notice ? "" : "none";
-    this.note.textContent = notice ? localize(hass, notice) : "";
   }
   changed = (event) => {
     event.stopPropagation();

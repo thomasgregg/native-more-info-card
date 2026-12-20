@@ -90,8 +90,7 @@ Leaving the name blank follows the entity's current friendly name. A custom name
 
 The editor discovers recognized component roles from the actual native preview; cover-specific controls retain their capability-aware logic. Camera and Assist previews do not instantiate live components. Hidden or temporarily unavailable options are preserved. The card inspects the actual rendered native components before applying visibility settings.
 
-> [!IMPORTANT]
-> Hiding action buttons can also hide Stop, Pause, Return home or other important actions. The cover editor warns about Stop; actions remain available in Home Assistant's normal More Info dialog. Keep all relevant recovery actions visible.
+Turning off **Show action buttons** hides the entire row, including actions such as Stop or Pause. They remain available in Home Assistant’s More Info dialog.
 
 ## Examples
 

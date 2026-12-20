@@ -7,7 +7,7 @@ import { NativeInfoLoader, INFO_TAG } from "../src/native-info-loader.ts";
 import { registryEntry } from "../src/entity-registry.ts";
 import { localize, translations, dictionaryMessage, languageOf } from "../src/localize.ts";
 import { discoverOptions } from "../src/visibility-registry.ts";
-import { effectiveVisibility, coverHasBothModes, coverProfile } from "../src/cover-visibility.ts";
+import { effectiveVisibility, coverHasBothModes } from "../src/cover-visibility.ts";
 import type { Hass } from "../src/types.ts";
 
 function deferred<T>() {
@@ -132,14 +132,12 @@ test("explicit button opt-out includes Stop; missing capabilities fail open",()=
   assert.equal(effectiveVisibility(config,state(15)).buttons,false);
   assert.equal(effectiveVisibility(config,state(64|128)).buttons,false);
   assert.equal(effectiveVisibility(config,undefined).buttons,true);
+  assert.equal(effectiveVisibility(config,state(NaN)).buttons,true);
   for(const flags of [8,64,15,255]){
     assert.ok(discoverOptions(state(flags)).includes("show_buttons"));
+    assert.equal(effectiveVisibility(config,state(flags)).buttons,false);
     assert.equal(effectiveVisibility({entity:"cover.a"},state(flags)).buttons,true);
-    assert.equal(coverProfile.notice?.(state(flags),config),"stop_hidden");
-    assert.equal(coverProfile.notice?.(state(flags),{entity:"cover.a"}),undefined);
   }
-  assert.equal(coverProfile.notice?.(state(7),config),undefined);
-  assert.equal(coverProfile.notice?.(state(NaN),config),undefined);
   assert.equal(effectiveVisibility({entity:"cover.a"},state(7)).control,true);
   for(const key of ["show_state","show_control","show_buttons","show_favorites"]) assert.throws(()=>validateConfig({entity:"cover.a",[key]:"false"}));
 });

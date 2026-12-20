@@ -4,10 +4,10 @@ import type { CardConfig, Hass } from "./types.ts";
 import { entityName } from "./card-name.ts";
 import { registryEntry } from "./entity-registry.ts";
 import { optionEnabled, type VisibilityOption } from "./visibility.ts";
-import { discoverOptions, visibilityProfile } from "./visibility-registry.ts";
+import { discoverOptions } from "./visibility-registry.ts";
 import { localize, languageOf, type Message } from "./localize.ts";
 
-type Field = { name:string; selector?:object; type?:string; default?:string };
+type Field = { name:string; required?:boolean; selector?:object; type?:string; default?:string };
 type NativeForm = HTMLElement & {
   hass?: Hass;
   schema?: Field[];
@@ -25,7 +25,6 @@ class NativeCardEditor extends HTMLElement {
   private config?: CardConfig;
   private currentHass?: Hass;
   private form?: NativeForm;
-  private note?: HTMLElement;
   private available: VisibilityOption[] = [];
   private schemaKey = "";
   private dataKey = "";
@@ -45,10 +44,7 @@ class NativeCardEditor extends HTMLElement {
     if(!this.form){
       this.form=this.ownerDocument.createElement("ha-form") as NativeForm;
       this.form.addEventListener("value-changed",this.changed);
-      this.note=this.ownerDocument.createElement("ha-alert");
-      this.note.setAttribute("alert-type","warning");
-      this.note.style.marginTop="var(--ha-space-3)";
-      this.append(this.form,this.note);
+      this.append(this.form);
     }
     const ready=!!hass.states[config.entity] && hass.connected!==false && hass.connection?.connected!==false;
     if(this.lookupKey!==config.entity || this.connection!==hass.connection || this.lookupReady!==ready){
@@ -73,16 +69,13 @@ class NativeCardEditor extends HTMLElement {
       this.schemaKey=schemaKey;
       this.form.computeLabel=field=>labels[field.name];
       const schema: Field[]=names.map(name=>name==="entity"?{name,selector:{entity:{}}}:name==="name"?{name,default:placeholder,selector:{text:{}}}:{name,selector:{boolean:{}}});
-      schema.push({name:"details",selector:{select:{mode:"dropdown",options}}});
+      // Hidden is the default choice. A required HA select omits the redundant clear button.
+      schema.push({name:"details",required:true,selector:{select:{mode:"dropdown",options}}});
       this.form.schema=schema;
     }
     const data={entity:config.entity,details:config.details??"hidden",...Object.fromEntries(this.available.map(key=>[key,optionEnabled(config,key)])),...(showName?{name:config.name??""}:{})};
     const dataKey=JSON.stringify(data);
     if(dataKey!==this.dataKey){this.dataKey=dataKey;this.form.data=data;}
-    const notice=entity && visibilityProfile(entity)?.notice?.(entity,config);
-    this.note!.hidden=!notice;
-    this.note!.style.display=notice?"":"none";
-    this.note!.textContent=notice?localize(hass,notice):"";
   }
   private changed=(event:Event)=>{
     event.stopPropagation();

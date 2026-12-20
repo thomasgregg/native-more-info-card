@@ -10,7 +10,6 @@ const coverFeatures = (entity?: EntityState) => {
 };
 const has = (features: number, mask: number) => Boolean(features & mask);
 const buttonMask = COVER.open | COVER.close | COVER.stop | COVER.openTilt | COVER.closeTilt | COVER.stopTilt;
-const stopMask = COVER.stop | COVER.stopTilt;
 const positionMask = COVER.open | COVER.close | COVER.position | COVER.stop;
 const tiltMask = COVER.openTilt | COVER.closeTilt | COVER.stopTilt | COVER.tilt;
 
@@ -26,10 +25,6 @@ function discoverCoverOptions(entity: EntityState, registry?: unknown): Visibili
   return result;
 }
 
-export function coverHasStop(entity?: EntityState): boolean {
-  const f = coverFeatures(entity);
-  return f === undefined || has(f, stopMask);
-}
 export function coverHasBothModes(entity?: EntityState): boolean {
   const f = coverFeatures(entity);
   return f !== undefined && has(f, positionMask) && has(f, tiltMask);
@@ -72,7 +67,6 @@ function coverParts(root: ShadowRoot) {
 
 export const coverProfile: VisibilityProfile = {
   options: discoverCoverOptions,
-  notice: (entity,config)=>!optionEnabled(config,"show_buttons") && coverFeatures(entity)!==undefined && coverHasStop(entity)?"stop_hidden":undefined,
   inspect(view,config,entity){
     const root = view.shadowRoot;
     if (!root) return {roots:[],hide:new Set()};

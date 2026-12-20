@@ -16,7 +16,6 @@ export default {
   show_secondary_controls: "Show additional controls",
   show_history: "Show history",
   show_logbook: "Show activity",
-  stop_hidden: "Hiding action buttons removes the Stop button from this card. Stop remains available in More Info.",
   loading: "Loading native controls…",
   missing: "Entity not available.",
   offline: "Home Assistant is disconnected.",

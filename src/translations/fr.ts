@@ -16,7 +16,6 @@ export default {
   show_secondary_controls: "Afficher les commandes supplémentaires",
   show_history: "Afficher l’historique",
   show_logbook: "Afficher l’activité",
-  stop_hidden: "Masquer les boutons d’action supprime le bouton Arrêter de cette carte. Il reste disponible dans la fenêtre Plus d’informations.",
   loading: "Chargement des commandes natives…",
   missing: "Entité indisponible.",
   offline: "Home Assistant est déconnecté.",

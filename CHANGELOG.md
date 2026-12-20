@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0-beta.2
+
+<!-- release-title: Simpler Details and cover settings -->
+
+The Details dropdown now has three choices and no clear button. Select **Hidden** to restore the default. Hiding a cover’s action buttons no longer shows a warning in the editor.
+
+Home Assistant still provides the Details layout and spacing. Existing card settings stay unchanged. Refresh the dashboard after updating.
+
 ## 0.2.0-beta.1
 
 <!-- release-title: Native entity details on the dashboard -->

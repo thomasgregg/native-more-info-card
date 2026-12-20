@@ -16,7 +16,6 @@ export default {
   show_secondary_controls: "Weitere Steuerungen anzeigen",
   show_history: "Verlauf anzeigen",
   show_logbook: "Aktivität anzeigen",
-  stop_hidden: "Beim Ausblenden der Aktionsschaltflächen entfällt die Stopp-Schaltfläche auf dieser Karte. In Detailansicht bleibt Stopp verfügbar.",
   loading: "Native Steuerung wird geladen…",
   missing: "Entität nicht verfügbar.",
   offline: "Verbindung zu Home Assistant unterbrochen.",

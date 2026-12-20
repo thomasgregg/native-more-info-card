@@ -265,14 +265,15 @@ test('real HA: cold start, native controls, correct state and interaction',async
     await page.setViewportSize(previous);
   }
   const buttonSwitch=editor.locator("ha-selector-boolean").filter({hasText:"Show action buttons"});
-  const warning=editor.getByText("Hiding action buttons removes the Stop button from this card. Stop remains available in More Info.");
-  await expect(warning).toBeHidden();
-  await buttonSwitch.locator("ha-switch").click();
-  await expect(warning).toBeVisible();
-  await buttonSwitch.locator("ha-switch").click();
-  await expect(warning).toBeHidden();
-  await buttonSwitch.locator("ha-switch").click();
-  await expect(warning).toBeVisible();
+  const detailsField=editor.locator("ha-selector-select ha-picker-field");
+  await expect(detailsField).toHaveJSProperty("hideClearIcon",true);
+  await expect(detailsField.getByRole("button",{name:"Clear",exact:true})).toHaveCount(0);
+  const previewButtons=page.locator("hui-dialog-edit-card native-more-info-card ha-more-info-cover-buttons");
+  for (const visible of [false,true,false]) {
+    await buttonSwitch.locator("ha-switch").click();
+    await expect(previewButtons).toBeVisible({visible});
+    await expect(editor.locator("ha-alert")).toHaveCount(0);
+  }
   await page.getByRole("button",{name:"Save",exact:true}).click();
   await page.getByRole("button",{name:"Done",exact:true}).click();
   await expect(page.locator("native-more-info-card ha-more-info-cover-buttons")).toBeHidden();
@@ -447,7 +448,7 @@ test('real HA: system theme, custom theme and live locale inheritance',async({pa
     })).toBeTruthy();
     expect(await native.evaluate((el,node)=>el===node,old)).toBeTruthy();
   }
-  // Real HA form, narrow container, French text and warning. No device action.
+  // Real HA form, narrow container, French text and hidden action buttons. No device action.
   await language("fr");
   await first.evaluate((el:any)=>{
     const editor:any=document.createElement("native-more-info-card-editor");
@@ -458,7 +459,7 @@ test('real HA: system theme, custom theme and live locale inheritance',async({pa
   });
   const editor=first.locator("native-more-info-card-editor");
   await expect(editor.getByText("Afficher les boutons d’action",{exact:true})).toBeVisible();
-  await expect(editor.locator("ha-alert")).toContainText("Il reste disponible");
+  await expect(editor.locator("ha-alert")).toHaveCount(0);
   await expect.poll(()=>editor.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
   await theme("default");
   await language("en");
@@ -476,6 +477,10 @@ test("real HA: Details inherits dialog spacing and toggles read-only YAML withou
   await expect(view).toHaveCount(0);
   await first.evaluate((el:any)=>el.setConfig({entity:"cover.lab_shutter",details:"collapsed"}));
   await expect(header).toBeVisible();
+  expect(await header.evaluate(el=>({
+    inline:el.hasAttribute("style"),
+    nativeInset:getComputedStyle(el).paddingInlineStart===getComputedStyle(el).getPropertyValue("--ha-space-2").trim(),
+  }))).toEqual({inline:false,nativeInset:true});
   await expect(view).toHaveCount(0);
   const toggle=first.locator("ha-card > ha-expansion-panel.card-actions #summary, ha-card > div.card-actions > ha-button");
   await toggle.click();

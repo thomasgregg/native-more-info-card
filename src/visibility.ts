@@ -23,6 +23,5 @@ export interface VisibilityScan {
 }
 export interface VisibilityProfile {
   options(entity:EntityState, registry?:unknown): VisibilityOption[];
-  notice?(entity:EntityState, config:CardConfig): "stop_hidden" | undefined;
   inspect(view:NativeInfo, config:CardConfig, entity:EntityState): VisibilityScan;
 }
