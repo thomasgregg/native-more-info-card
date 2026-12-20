@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest a new domain or improvement
+description: Suggest a native-control, visibility or usability improvement
 title: "[Feature]: "
 body:
   - type: textarea

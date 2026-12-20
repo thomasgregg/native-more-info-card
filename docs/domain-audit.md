@@ -26,10 +26,7 @@ responses in both native dialog and card.
 
 The configurator, image and timer-list views use real Home Assistant backend fixtures: a configurator request (deprecated in HA, planned removal in 2027.10), a local image entity, and a real in-memory timer-list entity with a running countdown. Domain/device capabilities not represented by these fixtures still need dedicated validation.
 
-Existing regression coverage: 14 unit tests, 16 browser tests (15 existing
-plus a new lazy-domain discovery test), both existing real HA tests, and a
-real HA test for switch and input_boolean service calls, role visibility and
-inert preview. All passed.
+Release-candidate CI adds command/state-transition checks for timers, counters, lights, fans, media players, climate and humidifiers; native action-row visibility tests; and automated Firefox/WebKit wrapper and native functionality checks. See the [CI runs](https://github.com/thomasgregg/native-more-info-card/actions/workflows/validate.yml) for actual results. These are additions to the 55-domain Chromium structural audit, not a claim that all 55 domains have exhaustive functional coverage.
 
 ## Native exceptions and limitations
 
@@ -43,3 +40,9 @@ inert preview. All passed.
 ## Reproduce
 
 Run `npm run build` then `bash tests/ha/run.sh .ha-test/domains tests/domain-audit.spec.ts` with the exact HA test dependencies installed in `.ha-venv`. The script starts a disposable loopback-only HA instance and includes the fixture integration. CI runs this matrix and the interaction suite before release.
+
+
+## Visibility audit
+
+The shared role map recognizes native component tags, including light color and color-temperature pickers, water-heater temperature, lawn-mower status, valve buttons and timer duration. Some button groups are plain HTML: timer/counter actions and fan/vacuum/lawn-mower buttons use narrow, audited native wrapper signatures. Unknown layouts fail open. No generic `.buttons`, `.actions` or descendant-button hiding rule is applied. Light and climate mode selectors remain native and visible because they affect which main control is selected. Lock, alarm, update and other protected actions are intentionally not inferred from generic HTML buttons.
+

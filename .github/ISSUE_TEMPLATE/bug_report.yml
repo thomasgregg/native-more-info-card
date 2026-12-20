@@ -28,10 +28,20 @@ body:
     validations:
       required: true
   - type: input
-    id: cover
+    id: entity
     attributes:
-      label: Cover device class and capabilities
-      description: For example gate, garage, shutter, position, tilt, Stop.
+      label: Entity domain, device class and capabilities
+      description: For example cover / gate / position and Stop; light / RGB; climate / target temperature; or an integration-specific feature.
+  - type: dropdown
+    id: native
+    attributes:
+      label: Does the normal Home Assistant More Info dialog work?
+      options:
+        - Yes
+        - No, same issue
+        - Not sure
+    validations:
+      required: true
   - type: textarea
     id: config
     attributes:

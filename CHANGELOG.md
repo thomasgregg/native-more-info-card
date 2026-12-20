@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-rc.1
+
+<!-- release-title: Universal native controls release candidate -->
+
+- Extend native visibility detection to additional main controls and verified action groups for timers, counters, fans, valves, vacuums and lawn mowers. Leave unknown and protected actions visible.
+- Add isolated native command and state-transition tests, cross-engine checks and a scheduled Core/frontend compatibility workflow.
+- Improve configuration examples, support reporting and the release checklist.
+- Require an explicit stable publication request in addition to passing automated checks.
+
 ## 0.1.0-beta.5
 
 <!-- release-title: Stable Assist dashboard scrolling -->

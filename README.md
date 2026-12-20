@@ -37,11 +37,11 @@ The card is distributed as a custom dashboard resource. Home Assistant **2026.12
 
 ### Marketplace (recommended)
 
-The initial beta is available as a custom repository, not yet in the default Marketplace catalog.
+Pre-releases are available as a custom repository, not yet in the default Marketplace catalog.
 
 1. Open **Settings → Marketplace** and select **Add from link**.
 2. Enter `https://github.com/thomasgregg/native-more-info-card` and select **Dashboard** if prompted.
-3. Open **Native More Info Card** and install it. To select a beta, include pre-releases in the repository's version selection if necessary.
+3. Open **Native More Info Card** and install it. To select a beta or release candidate, include pre-releases in the repository's version selection if necessary.
 4. Refresh the browser or Companion app frontend after installation.
 
 ### Manual installation
@@ -75,7 +75,7 @@ The card editor uses Home Assistant's own form controls. Available options depen
 | `name` | Entity name | Override the title when Show name is enabled |
 | `show_state` | `true` | Native state and last-changed time |
 | `show_control` | `true` | Recognized native main control (for covers, the graphical position or tilt control) |
-| `show_buttons` | `true` | Native action buttons |
+| `show_buttons` | `true` | Recognized native action-button group (when available) |
 | `show_favorites` | `true` | Native favorites or presets, when available |
 | `show_secondary_controls` | `true` | Recognized additional native controls |
 | `show_history` | `true` | Native history when available |
@@ -86,7 +86,7 @@ Leaving the name blank follows the entity's current friendly name. A custom name
 The editor discovers recognized component roles from the actual native preview; cover-specific controls retain their capability-aware logic. Camera and Assist previews do not instantiate live components. Hidden or temporarily unavailable options are preserved. The card inspects the actual rendered native components before applying visibility settings.
 
 > [!IMPORTANT]
-> Hiding action buttons also hides Stop on this card if the cover supports it. The editor warns you about this; Stop remains available in Home Assistant's normal More Info dialog. Keep action buttons visible if you rely on Stop.
+> Hiding action buttons can also hide Stop, Pause, Return home or other important actions. The cover editor warns about Stop; actions remain available in Home Assistant's normal More Info dialog. Keep all relevant recovery actions visible.
 
 ## Examples
 
@@ -99,7 +99,39 @@ show_name: true
 ```
 
 Replace the entity with a climate, fan, switch, sensor or any other entity.
-Visibility switches appear when their recognized component is rendered.
+Visibility switches appear when their recognized component is rendered. The same option names are used across domains; not every entity has every role.
+
+| Example | Native components |
+| --- | --- |
+| Light | Brightness, color and color-temperature controls, effects, favorite colors |
+| Climate / humidifier | Target and current temperature or humidity, mode selection |
+| Fan | Speed or on/off control, direction, oscillation, presets |
+| Vacuum | Status animation, command buttons, speed, area selection |
+| Timer / counter | Duration or value and native action buttons |
+| Sensor / binary sensor | State and native history or activity |
+| Camera / media player | Native media controls and content, subject to the entity's capabilities |
+
+### Visibility beyond covers
+
+For a vacuum, hide its command row while retaining the status and the native secondary selector:
+
+```yaml
+type: custom:native-more-info-card
+entity: vacuum.downstairs
+show_name: true
+show_buttons: false
+```
+
+For a light, use the same main-control visibility setting regardless of whether the native brightness or color picker is currently selected:
+
+```yaml
+type: custom:native-more-info-card
+entity: light.living_room
+show_name: true
+show_control: false
+```
+
+This does not hide the native mode switcher or power action. Visibility is deliberately limited to recognized component groups, not individual buttons, security prompts or arbitrary CSS selectors.
 
 ### Full cover control
 
@@ -196,17 +228,17 @@ Theme and language changes update the existing native controls without remountin
 
 ## Compatibility
 
-| Area | Tested beta |
+| Area | Validation scope |
 | --- | --- |
 | Home Assistant | 2026.12.2 initial tested baseline (frontend 20261125.5) |
 | Domains | All selectable; see [domain audit](docs/domain-audit.md) for lab coverage |
 | Cover characteristics | Position, tilt, Stop, binary open/close, feature-dependent buttons and favorites |
 | Dashboard | Sections and Masonry tested |
-| Browser | Chromium automated validation at desktop and mobile viewport sizes |
+| Browser | Chromium desktop/mobile viewport baseline; Firefox and WebKit CI checks added for the release candidate |
 | Themes | Default light/dark, system and custom themes |
 | Languages | English, German, French; native translations and English fallback |
 
-**Beta limitations:** The underlying More Info component is an internal Home Assistant frontend component, not a public custom-card API. Future frontend updates may require compatibility changes. Rendering parity does not guarantee every integration-specific feature or service has been exercised. Previous HA releases, all entity capability combinations, physical mobile devices and non-Chromium browsers have not yet been comprehensively validated. The card is not a replacement for a physical emergency stop or safety mechanism.
+**Compatibility limitations:** The underlying More Info component is an internal Home Assistant frontend component, not a public custom-card API. Future frontend updates may require compatibility changes. Rendering parity does not guarantee every integration-specific feature or service has been exercised. Previous HA releases, all entity capability combinations, physical mobile devices and non-Chromium browsers have not yet been comprehensively validated. The card is not a replacement for a physical emergency stop or safety mechanism.
 
 If a native visibility layout changes unexpectedly, the card deliberately leaves those controls visible rather than hiding an unrecognized component. Unsupported entities are not rendered as cover controls.
 
@@ -231,7 +263,7 @@ The card mounts HA's existing `ha-more-info-info` component, which selects the n
 
 The repository includes unit tests, mocked browser regressions and integration tests against an isolated real Home Assistant instance with demo integrations and additional isolated backend fixtures. The test lab never connects to or operates real household devices.
 
-See [architecture and test plan](docs/architecture.md) for design details and test execution. Contributions, translations and reproducible compatibility reports are welcome.
+See [architecture and test plan](docs/architecture.md) for design details and test execution, the [domain audit](docs/domain-audit.md) for coverage, and [contributing](CONTRIBUTING.md) for issue reporting and development. The [release checklist](docs/release-checklist.md) distinguishes automated checks from physical-device and Marketplace testing. Scheduled [compatibility checks](https://github.com/thomasgregg/native-more-info-card/actions/workflows/compatibility.yml) exercise current Core and its matching frontend without publishing a release. Contributions, translations and reproducible compatibility reports are welcome.
 
 ## License
 

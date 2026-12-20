@@ -1,0 +1,42 @@
+name: Home Assistant compatibility
+on:
+  schedule:
+    - cron: '20 6 * * 1,4'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [stable, prerelease]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: npm ci && npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Resolve actual Core and matching frontend
+        env:
+          HA_CHANNEL: ${{ matrix.channel }}
+        run: |
+          python -m venv .ha-venv
+          bash tests/ha/install-channel.sh
+      - name: Check native compatibility, never publish
+        run: |
+          bash tests/ha/run.sh .ha-test/cover tests/ha.spec.ts
+          bash tests/ha/run.sh .ha-test/domains tests/domain-audit.spec.ts
+          bash tests/ha/run.sh .ha-test/interactions tests/domain-interactions.spec.ts
+          bash tests/ha/run.sh .ha-test/functional tests/domain-functional.spec.ts
+      - name: Lab logs
+        if: always()
+        run: |
+          for f in .ha-test/*/ha.log; do echo "$f"; tail -100 "$f"; done

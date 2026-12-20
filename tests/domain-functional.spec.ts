@@ -1,0 +1,162 @@
+import { test, expect } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+
+const origin="http://127.0.0.1:8127";
+const clientId=origin+"/";
+
+test("native commands, state-dependent controls and visibility across simulated domains",async({page,request})=>{
+  test.setTimeout(150000);
+  const user=await request.post(origin+"/api/onboarding/users",{data:{name:"Functional Lab",username:"native_info_lab",password:"isolated-test-only-password",client_id:clientId,language:"en"}});
+  expect(user.ok()).toBeTruthy();
+  const token=await request.post(origin+"/auth/token",{form:{grant_type:"authorization_code",code:(await user.json()).auth_code,client_id:clientId}});
+  expect(token.ok()).toBeTruthy();
+  const data=await token.json();
+  const headers={Authorization:"Bearer "+data.access_token};
+  await page.addInitScript(tokens=>localStorage.setItem("hassTokens",JSON.stringify(tokens)),{...data,hassUrl:origin,clientId,expires:Date.now()+data.expires_in*1000});
+  const calls:any[]=[];
+  page.on("websocket",ws=>ws.on("framesent",f=>{try{
+    const msg=JSON.parse(String(f.payload));
+    if(msg.type==="call_service")calls.push(msg);
+  }catch{}}));
+  await page.goto(origin+"/native-info-lab/lab");
+  const card=page.locator("native-more-info-card").first();
+  await expect(card.locator("ha-state-control-cover")).toBeVisible({timeout:25000});
+  const pendingHttp=page.getByRole("dialog",{name:"Confirm new HTTP server configuration"});
+  if(await pendingHttp.waitFor({state:"visible",timeout:3000}).then(()=>true,()=>false)){
+    await page.getByRole("button",{name:"Confirm",exact:true}).click();
+    await expect(pendingHttp).toBeHidden();
+  }
+  const getAll=async():Promise<any[]> => (await (await request.get(origin+"/api/states",{headers})).json());
+  await expect.poll(async()=> (await getAll()).some(s=>s.entity_id.startsWith("humidifier.")&&s.state==="on"),{timeout:20000}).toBe(true);
+  const all=await getAll();
+  const getState=async(id:string)=> (await (await request.get(origin+"/api/states/"+id,{headers})).json());
+  const choose=(domain:string,condition:(state:any)=>boolean=()=>true):string=>{
+    const state=all.find(s=>s.entity_id.startsWith(domain+".")&&condition(s));
+    expect(state,domain).toBeTruthy();
+    return state.entity_id;
+  };
+  const configure=async(id:string,settings:Record<string,boolean>={})=>{
+    await card.evaluate((el:any,cfg)=>{el.style.width="420px";el.setConfig(cfg);},{entity:id,show_name:true,...settings});
+    await expect(card.locator("ha-more-info-info")).toHaveJSProperty("entityId",id);
+  };
+  const verifyCommand=async(id:string,service:string,action:()=>Promise<void>,stateCheck:(s:any)=>boolean)=>{
+    const start=calls.length;
+    await action();
+    const command=()=>calls.slice(start).map(c=>[c.domain,c.service,c.service_data?.entity_id??c.target?.entity_id]);
+    await expect.poll(command,{timeout:15000,message:id+" "+service}).toEqual([[id.split(".")[0],service,id]]);
+    await expect.poll(async()=>stateCheck(await getState(id)),{timeout:15000,message:id+" backend state"}).toBe(true);
+    expect(command()).toEqual([[id.split(".")[0],service,id]]);
+  };
+  // Real helper commands, including state-dependent action row reconstruction.
+  const timer="timer.audit_timer";
+  await configure(timer);
+  const timerRow=card.locator("more-info-timer .actions");
+  await expect(timerRow).toBeVisible();
+  await verifyCommand(timer,"start",()=>timerRow.getByRole("button",{name:"Start",exact:true}).click(),s=>s.state==="active");
+  await verifyCommand(timer,"pause",()=>timerRow.getByRole("button",{name:"Pause",exact:true}).click(),s=>s.state==="paused");
+  await configure(timer,{show_buttons:false});
+  await expect(timerRow).toBeHidden();
+  await expect(card.locator("ha-duration-input")).toBeVisible();
+  await configure(timer);
+  await verifyCommand(timer,"cancel",()=>timerRow.getByRole("button",{name:"Cancel",exact:true}).click(),s=>s.state==="idle");
+  const counter="counter.audit_counter";
+  await configure(counter);
+  const counterRow=card.locator("more-info-counter .actions");
+  const initial=Number((await getState(counter)).state);
+  await verifyCommand(counter,"increment",()=>counterRow.getByRole("button",{name:"Increment",exact:true}).click(),s=>Number(s.state)===initial+1);
+  await verifyCommand(counter,"decrement",()=>counterRow.getByRole("button",{name:"Decrement",exact:true}).click(),s=>Number(s.state)===initial);
+  await configure(counter,{show_buttons:false});
+  await expect(counterRow).toBeHidden();
+  await configure(counter);
+  await expect(counterRow).toBeVisible();
+
+  const light=choose("light",s=>s.state==="on"&&s.attributes.supported_color_modes?.includes("hs")&&s.attributes.brightness<255);
+  await configure(light);
+  const brightness=card.locator("ha-state-control-light-brightness");
+  const before=Number((await getState(light)).attributes.brightness);
+  const slider=brightness.getByRole("slider");
+  await expect(slider).toBeVisible();
+  await verifyCommand(light,"turn_on",()=>slider.press("End"),s=>s.state==="on"&&s.attributes.brightness>before);
+  // Switching modes is native and must not send a device command.
+  const mode=card.locator("ha-icon-button-toggle").filter({has:page.locator(".wheel.color")});
+  await expect(mode).toBeVisible();
+  const modeCalls=calls.length;
+  await mode.click();
+  const color=card.locator("light-color-rgb-picker");
+  await expect(color).toBeVisible();
+  expect(calls.length).toBe(modeCalls);
+  await configure(light,{show_control:false});
+  await expect(color).toBeHidden();
+  await configure(light);
+  await expect(color).toBeVisible();
+
+  const fan=choose("fan",s=>s.state==="off"&&s.attributes.percentage_step>20);
+  await configure(fan);
+  const speed=card.locator("ha-state-control-fan-speed");
+  const high=speed.getByRole("radio").first();
+  await expect(high).toBeVisible();
+  await verifyCommand(fan,"set_percentage",()=>high.click(),s=>s.state==="on"&&s.attributes.percentage>0);
+  await configure(fan,{show_control:false});
+  await expect(speed).toBeHidden();
+  await configure(fan);
+  await expect(speed).toBeVisible();
+
+  const media=choose("media_player",s=>s.state==="playing"&&typeof s.attributes.volume_level==="number"&&Boolean(s.attributes.supported_features&1));
+  await configure(media);
+  const playPause=card.locator("more-info-media_player .center-control").first();
+  await expect(playPause).toBeVisible();
+  const action=await playPause.getAttribute("action");
+  expect(["media_pause","media_play_pause"]).toContain(action);
+  await verifyCommand(media,action!,()=>playPause.click(),s=>s.state==="paused");
+
+  const humidifier=choose("humidifier",s=>s.state==="on"&&s.attributes.humidity<90);
+  await configure(humidifier);
+  const humidity=card.locator("ha-state-control-humidifier-humidity");
+  await expect(humidity).toBeVisible();
+  const level=Number((await getState(humidifier)).attributes.humidity);
+  await verifyCommand(humidifier,"set_humidity",()=>humidity.locator("ha-outlined-icon-button").last().click(),s=>s.attributes.humidity>level);
+  await configure(humidifier,{show_control:false});
+  await expect(humidity).toBeHidden();
+  await configure(humidifier);
+  await expect(humidity).toBeVisible();
+
+  const climate=choose("climate",s=>["heat","cool"].includes(s.state)&&typeof s.attributes.temperature==="number");
+  await configure(climate);
+  const temperature=card.locator("ha-state-control-climate-temperature");
+  await expect(temperature).toBeVisible();
+  const target=Number((await getState(climate)).attributes.temperature);
+  await verifyCommand(climate,"set_temperature",()=>temperature.locator("ha-outlined-icon-button").last().click(),s=>s.attributes.temperature>target);
+
+  // The simulator supplies a full-featured vacuum. Hide only its native
+  // command row, not its distinct secondary selector or child navigation.
+  const vacuum=choose("vacuum",s=>s.entity_id.includes("ground_floor"));
+  await configure(vacuum,{show_buttons:false});
+  await expect(card.locator("more-info-vacuum .buttons")).toBeHidden();
+  await expect(card.getByRole("button",{name:/Cleaning.*By area/i})).toBeVisible();
+  await configure(vacuum);
+  await expect(card.locator("more-info-vacuum .buttons")).toBeVisible();
+
+  // Capture real simulated controls, without private household data.
+  if(process.env.CAPTURE_README==="1"){
+    await page.setViewportSize({width:1500,height:1100});
+    await card.evaluate((el:any,ids)=>{
+      const gallery=document.createElement("div");
+      gallery.id="readme-gallery";
+      gallery.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:12px;padding:12px;background:var(--primary-background-color);width:1050px;box-sizing:border-box";
+      el.parentElement.append(gallery);
+      for(const [id,name] of ids){
+        const copy:any=document.createElement("native-more-info-card");
+        copy.setConfig({entity:id,show_name:true,name});copy.hass=el.hass;gallery.append(copy);
+      }
+    },[["cover.lab_shutter","Shutter"],[light,"Light"],[climate,"Climate"],[humidifier,"Humidifier"],[vacuum,"Vacuum"],[timer,"Timer"]]);
+    const gallery=page.locator("#readme-gallery");
+    await expect(gallery.locator("ha-more-info-info")).toHaveCount(6);
+    await expect(gallery.locator("ha-state-control-cover")).toBeVisible();
+    await expect(gallery.locator("ha-state-control-climate-temperature")).toBeVisible();
+    await expect(gallery.locator("ha-state-control-humidifier-humidity")).toBeVisible();
+    await expect(gallery.locator("ha-state-control-vacuum-status")).toBeVisible();
+    await expect(gallery.locator("ha-duration-input")).toBeVisible();
+    mkdirSync("test-results/readme",{recursive:true});
+    await gallery.screenshot({path:"test-results/readme/domain-gallery.png",animations:"disabled",timeout:30000});
+  }
+});

@@ -5,7 +5,11 @@ on:
   workflow_dispatch:
     inputs:
       publish_beta:
-        description: Publish the tested beta version from main
+        description: Publish the tested beta or release candidate from main
+        type: boolean
+        default: false
+      publish_stable:
+        description: Publish a stable version after completing the manual release checklist
         type: boolean
         default: false
 permissions:
@@ -25,6 +29,23 @@ jobs:
       - run: npm run build
       - run: git diff --exit-code -- dist/
       - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+  browser-engines:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    env:
+      HA_TEST_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci && npm run build
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run test:browser
   native-ha:
     runs-on: ubuntu-24.04
@@ -49,10 +70,47 @@ jobs:
           bash tests/ha/run.sh .ha-test/cover tests/ha.spec.ts
           bash tests/ha/run.sh .ha-test/domains tests/domain-audit.spec.ts
           bash tests/ha/run.sh .ha-test/interactions tests/domain-interactions.spec.ts
+          CAPTURE_README=1 bash tests/ha/run.sh .ha-test/functional tests/domain-functional.spec.ts
+      - name: Native test screenshots and domain audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-ha-evidence
+          path: |
+            test-results/domain-audit.json
+            test-results/readme/
+          if-no-files-found: warn
       - name: Lab logs
         if: always()
         run: |
           for f in .ha-test/*/ha.log; do echo "$f"; tail -100 "$f"; done
+  native-engines:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    env:
+      HA_TEST_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: npm ci && npm run build
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: |
+          python -m venv .ha-venv
+          .ha-venv/bin/python -m pip install -r tests/ha/requirements.txt
+      - run: bash tests/ha/run.sh .ha-test/functional tests/domain-functional.spec.ts
+      - name: Lab logs
+        if: always()
+        run: tail -100 .ha-test/functional/ha.log || true
   hacs:
     runs-on: ubuntu-latest
     steps:
@@ -60,11 +118,11 @@ jobs:
         uses: hacs/action@main
         with:
           category: plugin
-  release-beta:
+  release:
     # Releases require an explicit maintainer request and every test job to
     # pass on the exact commit being published. Ordinary pushes never release.
-    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[release]')) || (github.event_name == 'workflow_dispatch' && inputs.publish_beta))
-    needs: [wrapper, native-ha, hacs]
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[release]')) || (github.event_name == 'workflow_dispatch' && (inputs.publish_beta || inputs.publish_stable)))
+    needs: [wrapper, browser-engines, native-ha, native-engines, hacs]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -82,14 +140,26 @@ jobs:
       - name: Generate validated release metadata
         id: release_metadata
         run: node scripts/release-notes.mjs
-      - name: Publish beta
+      - name: Publish requested version
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TITLE: ${{ steps.release_metadata.outputs.title }}
+          PUBLISH_STABLE: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_stable }}
+          PUBLISH_BETA: ${{ github.event_name == 'push' || inputs.publish_beta }}
         run: |
           set -euo pipefail
           version=$(node -p "require('./package.json').version")
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+          flags=()
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-(beta|rc)\.[0-9]+$ ]]; then
+            [[ "$PUBLISH_BETA" == "true" && "$PUBLISH_STABLE" != "true" ]]
+            flags+=(--prerelease)
+          elif [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            [[ "$PUBLISH_STABLE" == "true" && "$PUBLISH_BETA" != "true" ]]
+            flags+=(--latest)
+          else
+            echo "Invalid release version: $version" >&2
+            exit 1
+          fi
           tag="v$version"
           grep -Fxq "## $version" CHANGELOG.md
           if gh release view "$tag" >/dev/null 2>&1 || git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
@@ -97,4 +167,4 @@ jobs:
             exit 1
           fi
           sha256sum dist/native-more-info-card.js > SHA256SUMS
-          gh release create "$tag" dist/native-more-info-card.js SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "$RELEASE_TITLE" --notes-file release-notes.md
+          gh release create "$tag" dist/native-more-info-card.js SHA256SUMS --target "$GITHUB_SHA" "${flags[@]}" --title "$RELEASE_TITLE" --notes-file release-notes.md

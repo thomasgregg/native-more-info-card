@@ -178,6 +178,8 @@ var roles = {
   "ha-more-info-state-header": "show_state",
   "ha-state-control-toggle": "show_control",
   "ha-state-control-light-brightness": "show_control",
+  "light-color-rgb-picker": "show_control",
+  "light-color-temp-picker": "show_control",
   "ha-state-control-fan-speed": "show_control",
   "ha-state-control-climate-temperature": "show_control",
   "ha-state-control-climate-humidity": "show_control",
@@ -185,6 +187,10 @@ var roles = {
   "ha-state-control-valve-position": "show_control",
   "ha-state-control-valve-toggle": "show_control",
   "ha-state-control-vacuum-status": "show_control",
+  "ha-state-control-lawn_mower-status": "show_control",
+  "ha-state-control-water_heater-temperature": "show_control",
+  "ha-state-control-valve-buttons": "show_buttons",
+  "ha-duration-input": "show_control",
   "ha-more-info-control-select-container": "show_secondary_controls",
   "ha-more-info-light-favorite-colors": "show_favorites",
   "ha-more-info-valve-favorite-positions": "show_favorites",
@@ -206,8 +212,19 @@ function inspectNativeRoles(view, config, entity) {
   const hide = /* @__PURE__ */ new Set();
   const available = /* @__PURE__ */ new Set(["show_name"]);
   if (entity.attributes.custom_ui_more_info) return { roots, hide, available };
+  function actionRow(el) {
+    if (el.localName !== "div") return;
+    const children = Array.from(el.children);
+    if (!children.length) return;
+    const directControls = el.parentElement?.matches("div.controls") && el.parentElement.parentNode === routed?.shadowRoot;
+    if (el.matches(".actions") && (routed?.localName === "more-info-timer" && directControls || routed?.localName === "more-info-counter" && el.parentNode === routed.shadowRoot) && children.every((child2) => child2.localName === "ha-button")) return "show_buttons";
+    if (el.matches(".buttons") && directControls && children.length === 1) {
+      if (routed?.localName === "more-info-fan" && children[0].localName === "ha-outlined-icon-button") return "show_buttons";
+      if (["more-info-vacuum", "more-info-lawn_mower"].includes(routed?.localName ?? "") && children[0].localName === "ha-control-button-group" && children[0].children.length && Array.from(children[0].children).every((child2) => child2.localName === "ha-control-button")) return "show_buttons";
+    }
+  }
   function consider(el) {
-    const role = roles[el.localName];
+    const role = roles[el.localName] ?? actionRow(el);
     if (!role) return;
     if (role === "show_state" && ["unknown", "unavailable"].includes(entity.state)) return;
     available.add(role);

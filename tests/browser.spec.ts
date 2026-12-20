@@ -467,3 +467,39 @@ test("card-origin navigation exits only the initial child, with native safeguard
   await run("back");
   await expect.poll(state).toEqual({open:true,page:null,closes:2,backs:3});
 });
+
+test("action visibility recognizes audited native rows without hiding unknown or protected actions",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;
+    customElements.define("ha-more-info-info",class extends HTMLElement {
+      private idValue="";
+      set entityId(value:string){this.idValue=value;} get entityId(){return this.idValue;}
+      connectedCallback(){
+        if(this.shadowRoot)return;
+        this.attachShadow({mode:"open"}).innerHTML='<div class="container"><div class="content"><more-info-content></more-info-content></div></div>';
+        this.shadowRoot!.querySelector("more-info-content")!.attachShadow({mode:"open"}).innerHTML='<more-info-timer></more-info-timer>';
+      }
+    });
+    customElements.define("more-info-timer",class extends HTMLElement {
+      connectedCallback(){
+        this.attachShadow({mode:"open"}).innerHTML='<div class="controls"><ha-duration-input>Duration</ha-duration-input><div class="actions" id="known"><ha-button>Start</ha-button></div><div class="actions" id="unknown"><ha-button>Unknown</ha-button><ha-future-control>Future</ha-future-control></div></div><div class="actions" id="unscoped"><ha-button>Other</ha-button></div>';
+      }
+    });
+    const card:any=w.card=document.createElement("native-more-info-card");
+    card.setConfig({entity:"timer.audit",show_buttons:false});
+    card.hass={...w.hassFor(),states:{"timer.audit":{entity_id:"timer.audit",state:"idle",attributes:{}}}};
+    document.body.append(card);
+  });
+  const known=page.locator("#known");
+  await expect(known).toBeHidden();
+  await expect(page.locator("#unknown")).toBeVisible();
+  await expect(page.locator("#unscoped")).toBeVisible();
+  await expect(page.locator("ha-duration-input")).toBeVisible();
+  // Native update changes the structure: stop filtering immediately.
+  await known.evaluate(el=>el.append(document.createElement("ha-future-control")));
+  await expect(known).toBeVisible();
+  await known.evaluate(el=>el.lastElementChild!.remove());
+  await expect(known).toBeHidden();
+  await page.evaluate(()=> (window as any).card.setConfig({entity:"timer.audit"}));
+  await expect(known).toBeVisible();
+});
