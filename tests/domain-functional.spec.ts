@@ -1,3 +1,4 @@
+import {probeCovers} from "./compact-lab";
 import { test, expect } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
@@ -5,7 +6,7 @@ const origin="http://127.0.0.1:8127";
 const clientId=origin+"/";
 
 test("native commands, state-dependent controls and visibility across simulated domains",async({page,request})=>{
-  test.setTimeout(150000);
+  test.setTimeout(230000);
   const user=await request.post(origin+"/api/onboarding/users",{data:{name:"Functional Lab",username:"native_info_lab",password:"isolated-test-only-password",client_id:clientId,language:"en"}});
   expect(user.ok()).toBeTruthy();
   const token=await request.post(origin+"/auth/token",{form:{grant_type:"authorization_code",code:(await user.json()).auth_code,client_id:clientId}});
@@ -26,6 +27,8 @@ test("native commands, state-dependent controls and visibility across simulated 
     await page.getByRole("button",{name:"Confirm",exact:true}).click();
     await expect(pendingHttp).toBeHidden();
   }
+  await probeCovers(page,card);
+  expect(calls).toHaveLength(0);
   const getAll=async():Promise<any[]> => (await (await request.get(origin+"/api/states",{headers})).json());
   await expect.poll(async()=> (await getAll()).some(s=>s.entity_id.startsWith("humidifier.")&&s.state==="on"),{timeout:20000}).toBe(true);
   const all=await getAll();

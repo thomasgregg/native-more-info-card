@@ -1,10 +1,11 @@
+import {compact,inspectWidths} from "./compact-lab";
 import { test, expect } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 
 const origin="http://127.0.0.1:8127";
 const clientId=origin+"/";
 test("isolated native domain matrix",async({page,request})=>{
-  test.setTimeout(240000);
+  test.setTimeout(420000);
   const user=await request.post(origin+"/api/onboarding/users",{data:{name:"Domain Audit Lab",username:"native_info_lab",password:"isolated-test-only-password",client_id:clientId,language:"en"}});
   expect(user.ok()).toBeTruthy();
   const token=await request.post(origin+"/auth/token",{form:{grant_type:"authorization_code",code:(await user.json()).auth_code,client_id:clientId}});
@@ -75,6 +76,18 @@ test("isolated native domain matrix",async({page,request})=>{
       await card.evaluate((el:any)=>el.style.width="246px");
       await page.waitForTimeout(200);
       row.narrow=await geometry();
+      for(const [label,config] of [["defaults",{}],["compact",compact]] as const) {
+        await card.evaluate((el:any,cfg)=>el.setConfig(cfg),{entity:state.entity_id,...config});
+        await page.waitForTimeout(100);
+        const sizes=await inspectWidths(card);
+        const flagged=sizes.filter(s=>s.out.length).map(s=>s.width);
+        const controls=sizes.filter(s=>s.controls.length).map(s=>s.width);
+        const names=[...new Set(sizes.flatMap(s=>s.controls))];
+        console.log("MATRIX",domain,label,JSON.stringify({flagged,controls,names,count:sizes[0].active}));
+        row[label]=sizes;
+      }
+      await card.evaluate((el:any,id)=>el.setConfig({entity:id,show_name:true}),state.entity_id);
+      await page.waitForTimeout(150);
       // Real More Info dialog is the comparison for the selected entity.
       await card.evaluate((el,id)=>el.dispatchEvent(new CustomEvent("hass-more-info",{detail:{entityId:id},bubbles:true,composed:true})),state.entity_id);
       const dialog=page.locator("ha-more-info-dialog");

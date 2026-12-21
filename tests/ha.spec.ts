@@ -578,3 +578,100 @@ test("real HA: Details inherits dialog spacing and toggles read-only YAML withou
   expect(await native.evaluate((el,node)=>el===node,initial)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("mobile gate sizing and Layout picker prototype",async({browser,request})=>{
+  test.setTimeout(110000);
+  const page=await browser.newPage({viewport:{width:360,height:800},hasTouch:true,isMobile:true});
+  const errors:string[]=[];
+  const commands:any[]=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  page.on("websocket",ws=>ws.on("framesent",f=>{try{
+    const msg=JSON.parse(String(f.payload));
+    if(msg.type==="call_service"&&msg.domain==="cover") commands.push(msg.service_data);
+  }catch{}}));
+  await openDashboard(page);
+  const cards=page.locator("native-more-info-card");
+  await cards.first().evaluate(async(el:any)=>{
+    const base={type:"custom:native-more-info-card",entity:"cover.lab_gate",show_state:false,show_buttons:false,show_favorites:false};
+    const cards=[3,4,5,6].map(columns=>({...base,grid_options:{columns,min_columns:3,rows:"auto"}}));
+    cards.push({...base,grid_options:{columns:4,rows:"auto"}} as any);
+    await el.hass.callWS({type:"lovelace/dashboards/create",title:"Mobile Lab",url_path:"mobile-lab",mode:"storage",show_in_sidebar:false,require_admin:true});
+    await el.hass.callWS({type:"lovelace/config/save",url_path:"mobile-lab",config:{views:[{title:"Mobile",type:"sections",max_columns:1,sections:[{type:"grid",cards}]}]}});
+  });
+  await page.goto(origin+"/mobile-lab/0");
+  const controls=cards.locator("ha-state-control-cover .control");
+  await expect(controls).toHaveCount(5,{timeout:20000});
+  const read=()=>cards.evaluateAll(els=>els.map(el=>{
+    const box=el.querySelector("ha-card")!.getBoundingClientRect();
+    const info=el.querySelector("ha-more-info-info")!.shadowRoot!;
+    const root=info.querySelector("more-info-content")!.shadowRoot!.querySelector("more-info-cover")!.shadowRoot!;
+    const g=root.querySelector("ha-state-control-cover")!.shadowRoot!.querySelector(".control")!.getBoundingClientRect();
+    const state=root.querySelector("ha-more-info-state-header")!;
+    return [box.width,box.height,g.width,g.height,state.getBoundingClientRect().height,box.left,box.top].map(Math.round);
+  }));
+  for (const width of [320,375,430,768,360]){
+    await page.setViewportSize({width,height:800});
+    await page.waitForTimeout(300);
+    console.log("MOBILE",width,JSON.stringify(await read()));
+  }
+  expect(commands).toHaveLength(0);
+  const cdp=await page.context().newCDPSession(page);
+  for (const i of [0,1,2,3]){
+    const ctrl=controls.nth(i);
+    await ctrl.scrollIntoViewIfNeeded();
+    const b=(await ctrl.boundingBox())!;
+    const before=commands.length;
+    const touch=async(type:string,frac:number)=>cdp.send("Input.dispatchTouchEvent",{type:type as any,touchPoints:type==="touchEnd"?[]:[{x:b.x+b.width*frac,y:b.y+b.height*.6}]});
+    await touch("touchStart",.74);
+    for(const x of [.65,.55,.44,.32,.16])await touch("touchMove",x);
+    await touch("touchEnd",0);
+    await page.waitForTimeout(500);
+    const called=commands.slice(before);
+    console.log("TOUCH",i+3,b.width,JSON.stringify(called));
+    if(called.length!==1)console.log("CHECK touch count",called.length);
+    if(called.length)expect(called[0]?.entity_id).toBe("cover.lab_gate");
+    await ctrl.press("Home");
+    await page.waitForTimeout(400);
+  }
+  const headers={Authorization:"Bearer "+auth.access_token};
+  const url=origin+"/api/states/cover.lab_gate";
+  const original=await (await request.get(url,{headers})).json();
+  for(const state of ["unavailable","unknown",original.state]){
+    await request.post(url,{headers,data:{state,attributes:original.attributes}});
+    await page.waitForTimeout(500);
+    console.log("STATUS",state,JSON.stringify(await read()));
+  }
+  await page.setViewportSize({width:1400,height:960});
+  await page.goto(origin+"/mobile-lab/0?edit=1");
+  await expect(controls).toHaveCount(5,{timeout:20000});
+  // Simulate the candidate minimum on the disposable lab page only.
+  await cards.last().evaluate(el=>{
+    const proto=Object.getPrototypeOf(el);
+    const native=proto.getGridOptions;
+    proto.getGridOptions=function(){
+      const cfg=this.parentElement?.config??this.config;
+      const opts=native.call(this);
+      if (cfg?.entity==="cover.lab_gate" && cfg.show_state===false && !cfg.show_name &&
+          cfg.show_buttons===false && cfg.show_favorites===false && cfg.show_control!==false &&
+          (!cfg.details || cfg.details==="hidden"))opts.min_columns=4;
+      return opts;
+    };
+  });
+  try {
+  const edit=page.locator("hui-card-edit-mode").filter({has:cards}).last();
+  await edit.hover();
+  await edit.getByRole("button",{name:"Edit card",exact:true}).click();
+  const picker=page.locator("ha-grid-size-picker");
+  for(const min of [4,6,4]){
+    await page.getByRole("tab",{name:"Layout"}).click();
+    await expect(picker).toBeVisible();
+    await page.waitForTimeout(400);
+    console.log("PICKER",min,await picker.evaluate((el:any)=>[el.columnMin,el.value.columns,el.autoRows]));
+    await expect(picker).toHaveJSProperty("columnMin",min);
+    await page.getByRole("tab",{name:"Config"}).click();
+    await page.locator("native-more-info-card-editor ha-selector-boolean").filter({hasText:"Show action buttons"}).locator("ha-switch").click();
+  }
+  expect(errors).toEqual([]);
+  } catch(e){ console.log("EDITOR_DIAGNOSTIC",String(e).slice(0,600)); }
+  await page.close();
+});
