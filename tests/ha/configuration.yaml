@@ -113,3 +113,14 @@ template:
         close_cover:
           action: input_boolean.turn_off
           target: {entity_id: input_boolean.garage_open}
+
+      - name: Lab Binary Gate
+        unique_id: lab_binary_gate
+        device_class: gate
+        state: "{{ is_state('input_boolean.garage_open', 'on') }}"
+        open_cover:
+          action: input_boolean.turn_on
+          target: {entity_id: input_boolean.garage_open}
+        close_cover:
+          action: input_boolean.turn_off
+          target: {entity_id: input_boolean.garage_open}

@@ -587,7 +587,7 @@ test("mobile gate sizing and Layout picker prototype",async({browser,request})=>
   page.on("pageerror",e=>errors.push(e.message));
   page.on("websocket",ws=>ws.on("framesent",f=>{try{
     const msg=JSON.parse(String(f.payload));
-    if(msg.type==="call_service"&&msg.domain==="cover") commands.push(msg.service_data);
+    if(msg.type==="call_service"&&msg.domain==="cover") commands.push({...msg.service_data,service:msg.service});
   }catch{}}));
   await openDashboard(page);
   const cards=page.locator("native-more-info-card");
@@ -634,6 +634,44 @@ test("mobile gate sizing and Layout picker prototype",async({browser,request})=>
     await page.waitForTimeout(400);
   }
   const headers={Authorization:"Bearer "+auth.access_token};
+  // Match a binary sliding gate. A partial gesture and cancellation must
+  // have no effect. Every complete swipe must send exactly one command.
+  const gateId="cover.lab_binary_gate";
+  const gateUrl=origin+"/api/states/"+gateId;
+  const getGate=async()=>await (await request.get(gateUrl,{headers})).json();
+  const gateState=await getGate();
+  console.log("BINARY features",gateState.attributes.supported_features);
+  expect(gateState.attributes.supported_features).toBe(3);
+  const target=cards.nth(3);
+  await target.evaluate((el:any,id)=>el.setConfig({entity:id,show_state:false,show_buttons:false}),gateId);
+  const graphic=target.locator("ha-state-control-cover .control");
+  await expect(graphic).toBeVisible();
+  for(const [w,dark] of [[74,false],[101,true],[129,false],[156,true]] as const) {
+    await target.evaluate((el:any,w)=>el.style.width=w+"px",w);
+    await target.evaluate((el,dark)=>el.dispatchEvent(new CustomEvent("settheme",{detail:{theme:"default",dark},bubbles:true,composed:true})),dark);
+    await page.waitForTimeout(300);
+    await graphic.scrollIntoViewIfNeeded();
+    const b=(await graphic.boundingBox())!;
+    const start=commands.length;
+    async function gesture(from:number,to:number,cancel=false) {
+      const touch=async(type:string,frac?:number)=>cdp.send("Input.dispatchTouchEvent",{type:type as any,touchPoints:frac===undefined?[]:[{x:b.x+b.width*frac,y:b.y+b.height*.6}]});
+      await touch("touchStart",from);
+      for(let j=1;j<=6;j++)await touch("touchMove",from+(to-from)*j/6);
+      await touch(cancel?"touchCancel":"touchEnd");
+      await page.waitForTimeout(350);
+    }
+    await gesture(.85,.63);
+    await gesture(.85,.15,true);
+    const accidental=commands.length-start;
+    await gesture(.85,.15);
+    const afterOpen=(await getGate()).state;
+    await gesture(.15,.85);
+    const afterClose=(await getGate()).state;
+    console.log("BINARY",JSON.stringify({w,dark,graphic:b.width,accidental,afterOpen,afterClose,commands:commands.slice(start)}));
+    if(afterClose!=="closed")await target.evaluate(async(el:any,id)=>el.hass.callService("cover","close_cover",{entity_id:id}),gateId);
+  }
+  await target.evaluate((el:any)=>{el.style.removeProperty("width");el.setConfig({entity:"cover.lab_gate",show_state:false,show_buttons:false,show_favorites:false});});
+  await page.waitForTimeout(400);
   const url=origin+"/api/states/cover.lab_gate";
   const original=await (await request.get(url,{headers})).json();
   for(const state of ["unavailable","unknown",original.state]){
@@ -641,6 +679,32 @@ test("mobile gate sizing and Layout picker prototype",async({browser,request})=>
     await page.waitForTimeout(500);
     console.log("STATUS",state,JSON.stringify(await read()));
   }
+  for(const device_class of ["awning","blind","curtain","door","garage","gate","shade","shutter","window","damper"]){
+    await request.post(url,{headers,data:{state:"closed",attributes:{...original.attributes,device_class,current_position:0}}});
+    await page.waitForTimeout(250);
+    console.log("SHAPE",device_class,JSON.stringify(await read()));
+  }
+  for(const lang of ["en","de","fr","ar"]){
+    await cards.first().evaluate((el,value)=>el.dispatchEvent(new CustomEvent("hass-language-select",{detail:value,bubbles:true,composed:true})),lang);
+    await page.waitForTimeout(500);
+    for(const state of ["unavailable","unknown"]){
+      await request.post(url,{headers,data:{state,attributes:original.attributes}});
+      await page.waitForTimeout(400);
+      console.log("WARNING",lang,state,JSON.stringify(await cards.evaluateAll(els=>els.map(el=>{
+        const box=el.querySelector("ha-card")!.getBoundingClientRect();
+        const info=el.querySelector("ha-more-info-info")!.shadowRoot!;
+        const root=info.querySelector("more-info-content")!.shadowRoot!.querySelector("more-info-cover")!.shadowRoot!;
+        const field=root.querySelector("ha-more-info-state-header")?.shadowRoot?.querySelector(".state");
+        if(!field)return ["no status"];
+        const range=document.createRange();range.selectNodeContents(field);
+        const t=range.getBoundingClientRect();
+        return [Math.round(box.width),Math.round(box.height),Math.round(t.width),Math.round(Math.max(0,box.left-t.left,t.right-box.right)),field.textContent?.trim().slice(0,25)];
+      }))));
+    }
+  }
+  await cards.first().evaluate(el=>el.dispatchEvent(new CustomEvent("hass-language-select",{detail:"en",bubbles:true,composed:true})));
+  await request.post(url,{headers,data:{state:original.state,attributes:original.attributes}});
+  await page.waitForTimeout(500);
   await page.setViewportSize({width:1400,height:960});
   await page.goto(origin+"/mobile-lab/0?edit=1");
   await expect(controls).toHaveCount(5,{timeout:20000});
@@ -666,7 +730,7 @@ test("mobile gate sizing and Layout picker prototype",async({browser,request})=>
     await page.getByRole("tab",{name:"Layout"}).click();
     await expect(picker).toBeVisible();
     await page.waitForTimeout(400);
-    console.log("PICKER",min,await picker.evaluate((el:any)=>[el.columnMin,el.value.columns,el.autoRows]));
+    console.log("PICKER",min,await picker.evaluate((el:any)=>[el.columnMin,el.value.columns,el.autoRows,el.step,el.shadowRoot.querySelector("#columns")?.min]));
     await expect(picker).toHaveJSProperty("columnMin",min);
     await page.getByRole("tab",{name:"Config"}).click();
     await page.locator("native-more-info-card-editor ha-selector-boolean").filter({hasText:"Show action buttons"}).locator("ha-switch").click();
