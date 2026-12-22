@@ -110,8 +110,6 @@ entity: climate.hallway
 
 Replace `climate.hallway` with your own entity ID. The same configuration works across all entity domains.
 
-The gallery shows six examples with Show name enabled.
-
 <p align="center">
   <img src="docs/images/domain-gallery.png" alt="Home Assistant controls for a shutter, light, thermostat, humidifier, vacuum and timer." width="680">
 </p>
