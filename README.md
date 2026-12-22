@@ -246,9 +246,9 @@ The row picker stops at eight. The dashboard can still grow taller when Fit heig
 
 ### What each entity shows
 
-Home Assistant chooses the controls based on the entity and its capabilities. Open its More Info dialog to see what to expect. The card offers switches for recognized groups of controls. Individual buttons, confirmation prompts and unfamiliar controls keep their native behavior.
+You can select entities from any Home Assistant domain, including those from custom integrations. Open an entity’s More Info dialog to see which controls Home Assistant provides. If there are no dedicated controls, the card shows the standard information available for that entity, such as its state and history.
 
-| Entity | Examples of native controls |
+| Example entity | Native controls and information |
 | --- | --- |
 | Light | Brightness, color, color temperature, effects and favorites |
 | Cover | Position, tilt, action buttons and favorite positions |
@@ -257,6 +257,8 @@ Home Assistant chooses the controls based on the entity and its capabilities. Op
 | Vacuum | Status animation, commands, fan speed and room selection |
 | Timer or counter | Duration or value and action buttons |
 | Sensor or binary sensor | State, history and activity |
+
+The card offers switches for recognized groups of controls. Individual buttons, confirmation prompts and unfamiliar controls keep their native behavior.
 
 Turning off Show action buttons hides the whole row, including Stop on a shutter. You can still use Stop in the full More Info dialog. The editor remembers your choices if a control temporarily disappears.
 
