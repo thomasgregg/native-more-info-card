@@ -1,120 +1,124 @@
 # Architecture and validation
 
-## Decision
+The card embeds Home Assistant’s [Information view](https://github.com/home-assistant/frontend/blob/20261125.5/src/dialogs/more-info/ha-more-info-info.ts) and optionally its Details view. Home Assistant renders the controls and handles interactions, permissions, confirmations and service calls. The card manages configuration, visibility, layout and the lifetime of those views. The [README diagram](../README.md#native-first-design) shows how the pieces fit together.
 
-The card embeds Home Assistant’s native Information view and optionally its Details view. Home Assistant owns state rendering, capability detection, gestures, animation, service calls, localization, and control semantics. The wrapper owns configuration, the native card shell, component readiness, lifecycle, extended registry lookup, and fail-safe messaging.
+## From entity selection to rendering
 
-Source baseline: [HA Core 2026.12.2 frontend manifest](https://github.com/home-assistant/core/blob/2026.12.2/homeassistant/components/frontend/manifest.json) and [frontend 20261125.5 Information component](https://github.com/home-assistant/frontend/blob/20261125.5/src/dialogs/more-info/ha-more-info-info.ts). Its native cover widget is [more-info-cover](https://github.com/home-assistant/frontend/blob/20261125.5/src/dialogs/more-info/controls/more-info-cover.ts).
-
-## Boundaries
-
-- `native-info-loader`: bounded, deduplicated readiness for HA's native information view. HA's internal router loads its own domain controls. No opening dialogs for bootstrap.
-- `native-info-adapter`: internal native element and properties only; original HA context ancestry and hass references remain intact.
-- `entity-registry`: deduplicates in-flight requests by connection and entity; no permanent cache of failed or stale registry information.
-- `native-more-info-card`: stable per-entity mounted native instance, generation guards for stale work, disconnect/reconnect, safe previews, native shell, and automatic-height grid.
-- No recreated controls or actions, global CSS, backend integration, or global modification of HA. Scoped compatibility changes include explicit visibility, constraining an overflowing native wrapper, removing orphaned native sibling margins, and confining dialog-oriented scrolling to the embedded native Assist message area.
-
-## Feasibility gates
-
-1. Cold browser start with no prior More Info dialog opening.
-2. Actual native cover control, keyboard and pointer/gesture behavior, position and tilt, capability differences, and native service requests.
-3. State updates retain native element identity (including in-flight interactions).
-4. Responsive sizing with no horizontal clipping in Sections and Masonry.
-5. Multiple instances, with same and different entities, coexist with the original dialog.
-
-The adapter accepts all valid entity IDs and delegates routing to HA. Recognized roles are discovered from the mounted preview, and unknown or nested components remain intact. Explicit exceptions are limited to native minimum-width metadata for Assist/media player, snapshot previews for cameras, and native child-view navigation routed through the original More Info dialog. A scoped navigation adapter observes the native child-view events and verifies the rendered child; only the first child of a dialog opened from this card closes back to the dashboard. Deeper child views and ordinary More Info dialogs retain native navigation. Unknown structure, blocked dismissal and stale ownership fall back to HA. No custom controls, global patches or private dialog-stack manipulation.
-
-The `native-scroll-boundary` adapter recognizes the native Assist chat message area only inside an embedded conversation. Native Assist calls `scrollIntoView` on new message bubbles, which otherwise scrolls the dashboard as well as the dialog's normal scroll container. The adapter scopes that specific smooth block-start scroll to the existing message container on the individual bubble, restores original methods on removal, and leaves ordinary dialogs, other scroll operations and native input/service handling untouched. It sets no height or overflow CSS; fit-content chat remains in the normal dashboard flow. If HA changes the known markup, the adapter leaves it native. The real-HA test verifies successive submissions without a dashboard scroll jump.
-
-## Test layers
-
-- Unit: configuration, lazy loading, bounded failure and recovery, request deduplication, session isolation and translation fallback.
-- Browser fixture: deferred definition, state updates, context event ancestry, independent cards, stale registry responses, preview, offline recovery, navigation cleanup. These tests use a **test double**, not Home Assistant's actual native controls.
-- Real HA: isolated server with three template covers tied to input numbers and a boolean; no physical devices, same and different entity card instances, cold load, native keyboard command, state identity, narrow/wide layouts.
-- Manual checks cover touch gestures, physical devices, integration-specific capabilities and non-admin access. See the [release checklist](release-checklist.md).
-
-## Run the isolated HA test
-
-Use a fresh disposable configuration directory. The provided `prepare.sh` refuses to overwrite a HA configuration and precompletes non-user onboarding steps to avoid configuring online services. The tests create a throwaway local user and bind to loopback only. Never point them at an actual home.
-
-Use Node.js 24 and Python 3.14. Run these commands from the repository root.
-
-```sh
-npm ci
-npm run build
-npx playwright install --with-deps chromium
-python3.14 -m venv .ha-venv
-.ha-venv/bin/python -m pip install -r tests/ha/requirements.txt
-bash tests/ha/run.sh .ha-test/cover tests/ha.spec.ts
-```
-
-The CI workflow runs unit, fixture, native cover, multi-domain rendering and native interaction suites, using a fresh lab per onboarding scenario. The extended lab includes real image, in-memory timer-list and configurator fixtures. See [domain audit](domain-audit.md). The real HA suite must pass before publication.
-
-## Historical feasibility checkpoint (2026-12-19)
-
-- TypeScript checking, build, 7 unit tests and 8 mocked Chromium tests passed.
-- Real HA 2026.12.2 / frontend 20261125.5: cold start, three actual native cover controls, native open button and keyboard position slider, exactly two cover service commands in total, correct simulated entity state, independent second cover, retained native instance identity, and card bounds on 375px and 1440px viewports passed. No page errors or failed WebSocket responses in the final run.
-- Recorder is included in the disposable HA configuration: the frontend needs its `recorder/info` command even for this dashboard.
-- The local runner has restricted network discovery; its temporary HA launcher supplied loopback-only network discovery. The product and installed frontend were unchanged. CI uses the same isolated launcher. Network discovery and physical devices were not tested.
-- This is a feasibility checkpoint, not a release gate completion: touch/pointer drag and animation fidelity, tilt actions, dialog coexistence, Masonry clipping, least-privilege accounts and wider compatibility remain open.
-
-
-## Optional entity details
-
-The editor supplies `hidden` when `details` is absent and removes the key when the user selects **Hidden**. The selector always has a value. Home Assistant’s required-field marker applies to the editor field only. Existing YAML needs no changes.
-
-Each card owns its expansion state. [NativeDetails](../src/native-details.ts) mounts `ha-more-info-details` with the current entity ID and HA context on expansion. Collapsing removes that view and its YAML toggle. Reopening starts with the grouped rows. The primary controls stay mounted throughout. A change of entity or a disconnect discards the old view.
-
-The header and Details view are siblings inside `ha-card`. While open, the header sets `padding-block-end: 0` so the view supplies the full gap above Entity. On collapse the header returns to the theme default. The native view controls both horizontal insets, the grouped rows and their spacing. If the expansion panel is unavailable, the header uses a native HA button.
-
-## Initial entity selection
-
-The [picker logic](../src/entity-suggestion.ts) runs only at card creation. It scans HA’s unused list and then the fallback list in order, using state capabilities and available registry metadata. An empty string represents an unconfigured card and displays a prompt. The required picker accepts all domains. A By entity suggestion bypasses the example filters and supplies the selected ID directly. Missing, unknown, unavailable and restored states and custom More Info overrides are skipped in both paths.
+1. The [picker](../src/entity-suggestion.ts) looks for a suitable example among unused entities, then tries the fallback list. Adding a card by entity uses the selected ID directly if it is available. If no example qualifies, the editor asks for an entity. The manual selector accepts all domains.
+2. The [card](../src/native-more-info-card.ts) creates an `ha-card` shell. The [loader](../src/native-info-loader.ts) shares a pending wait for `ha-more-info-info` across cards. If the component fails to load, the card offers a retry and a link to the normal More Info dialog.
+3. The [adapter](../src/native-info-adapter.ts) sets the entity ID and passes through the original `hass` object. Home Assistant’s [router](https://github.com/home-assistant/frontend/blob/20261125.5/src/dialogs/more-info/more-info-content.ts) selects and loads the entity control. The [registry helper](../src/entity-registry.ts) shares in-flight requests for the same connection and entity. It discards completed requests so later lookups can get fresh metadata.
+4. Ordinary state, theme and visibility updates reuse the mounted view. Entity changes and disconnection release observers, controllers and local overrides. Generation checks prevent a late load or registry response from updating a replacement view.
 
 ## Adaptive visibility and editor
 
-[NativeMembers](../src/native-members.ts) handles the direct member grid beside the routed control, independently of the domain profile. It verifies the grid's inline tiles against the membership IDs from the registry or entity attributes. Unrecognized layouts and nested controls remain untouched. When `show_members` is false, a Lit controller supplies a local copy of the section config with `disabled: true` after the router renders. HA owns the resulting visibility and spacing. Reuse of that copy avoids rebuilding tiles on unrelated updates. Restoring visibility uses the latest native config and never overwrites a newer replacement. The editor detects the grid even while disabled by this card.
+The [configuration options](../src/visibility.ts) describe what the user wants to see. The [inspector](../src/native-roles.ts) identifies the corresponding native components and known action rows. The [visibility adapter](../src/native-visibility.ts) watches those components for structural changes, including controls that load later. It restores the original inline values and priorities when an override ends.
 
-The universal configuration contract (`visibility.ts`) is separate from semantic role discovery. The shared inspector (`native-roles.ts`) recognizes audited native component hosts and narrowly matched native action rows across domains; the profile registry (`visibility-registry.ts`) supplies cover-specific capability checks, layout handling and safeguards. Neither is a routing allowlist: HA's native Information view chooses the domain content.
+Inspection stops at the known native wrappers. An unrecognized action row, a nested entity or a custom More Info view keeps its controls. An empty native menu does not produce a switch. When the menu gains controls, the editor can offer it again.
 
-The shared `NativeVisibility` engine owns scoped mutation observation, lazy component readiness, reversible display overrides, cleanup and remount handling. It inspects only the native Information view, its router and the routed native component's own HTML layout wrappers; it does not enter arbitrary custom component shadow roots or nested entity controls. Unknown components and custom More Info overrides remain intact. For covers, Stop-capable entities honor explicit button-row opt-outs; missing feature metadata leaves buttons visible. Unavailable/unknown entities keep their state text. Position/tilt mode selection stays visible when other mode-dependent controls remain visible.
+The [cover profile](../src/cover-visibility.ts) handles position, tilt, action buttons and favorites. A position/tilt selector can remain useful when the main graphic is hidden. Missing capability data leaves the buttons visible, and unavailable or unknown states keep their status text.
 
-The shared `native-card-editor` uses native `ha-form` controls. Its primary discovery source is the **mounted native controls in the edit preview**. The runtime inspector reports recognized roles through the dialog-scoped `visibility-preview-bridge`, which uses weak references and checks the selected entity and connected preview. Before a matching report arrives, the editor falls back to capability and read-only registry prediction for the cover profile, or the optional name alone for other domains. Camera previews request a single authenticated still and never mount the camera player. Assist uses the inert native information view. Its pipeline and greeting can load, while the user cannot submit a prompt.
+### Editor preview
 
-A changed configuration returns through HA's normal `config-changed` flow; only recognized groups explicitly disabled by the configuration are hidden. The editor preserves stored options that are temporarily unavailable, including across entity changes. All native groups are visible by default; the optional card title defaults to hidden. If an HA release changes internal component structure, unrecognized groups remain native and a previously saved visibility option may become a no-op until its mapping is validated. Additional roles should be added to the shared inspector only with real-frontend regression tests; domain-specific profiles are reserved for genuine exceptions.
+The [editor](../src/native-card-editor.ts) builds a native `ha-form`. The [visibility bridge](../src/visibility-preview-bridge.ts) accepts reports from the connected preview in the same edit dialog for the selected entity. Until it has a matching report, the editor uses cover capabilities where available and otherwise offers the optional title. Changes follow Home Assistant’s `config-changed` flow. Settings for temporarily unavailable options survive an entity change.
 
-Additional test gates: adaptive editor option selection, preserving omitted/temporarily unsupported config, correct feature masks, button row visibility and restoration, native instance identity with visibility changes, and actual HA editor save flow.
+Native device controls are inert in previews. The card also blocks command events during capture and detects the card picker even when Home Assistant omits the preview flag. The edit dialog allows local Details and YAML interactions. A [camera preview](../src/camera-preview.ts) requests one authenticated still per mount. Assist can load its greeting but cannot submit a prompt.
 
-The same scoped native-component inspector constrains the cover main wrapper to the available content width, even with default visibility. The native slider retains its preferred size and aspect ratio when room is available, and shrinks with the card without scaling or clipping. Actual HA regression tests resize the card independently of the viewport. CI pins Ubuntu 24.04 for the locked Playwright version.
+### Group members
 
-Layout sizing follows the native content in normal document flow; the wrapper applies no height, padding, clipping or scrollbar. A ResizeObserver measures the native card shell and converts its measured height to the HA Sections row count using the inherited row-height and row-gap metrics (native defaults if absent). A changed minimum dispatches HA's card-updated event only for explicit numeric rows in Sections; the grid recalculates and clamps undersized rows. Auto-height and Masonry need no notification. The detached layout editor receives measured row counts through the isolated preview bridge described below; a coarse generic fallback remains only until a matching preview is measured or if the HA contract changes. Explicit YAML min/max restrictions can override the native minimum and are not supported when they make the cell smaller than content. Fit content is the recommended default. Native device controls stay inert with capture-phase command guards. The By card picker can mount a card without the preview property, so the card also checks for a hui-card-picker ancestor across shadow roots. Only the edit dialog allows local expansion and read-only YAML switching in Details. The selected initial mode remains in the configuration.
+Home Assistant places the member grid immediately after the entity control in the same router. Hiding the grid leaves the group’s controls mounted.
 
-Empty native select containers contribute no editor option. The visibility observer restores that option when a menu appears. For fans with a hidden or empty menu, the adapter removes trailing inter-control margins on the controls stack and the final power row or slider, leaving HA's content padding untouched. It restores the original margins when those elements separate visible controls.
+1. [NativeMembers](../src/native-members.ts) looks for a direct `hui-section` immediately after the routed control. It accepts a nonempty grid of inline tiles only when every tile belongs to the group. It checks registry `capabilities.group_entities` first, then the state attributes `group_entities` and `entity_id`, in that order.
+2. The editor offers [Show group members](../README.md#group-members) when it detects this grid. Old-style `group.*` lists, nested controls, custom More Info views and unfamiliar sections stay untouched.
+3. With `show_members: false`, a Lit controller supplies a local copy of the section configuration with `disabled: true` after the router renders. Home Assistant hides the section. The controller reuses the copy on unrelated updates and keeps the switch available so the user can turn it back on.
+4. When the user restores the grid or the card disconnects, the controller restores the native configuration only if its own copy is still active. A newer configuration from Home Assistant takes precedence. Other cards and the full More Info dialog retain their own settings.
 
-The cover profile identifies the native sibling-margin stack. The shared visibility engine reversibly removes only the orphaned bottom margin on the last visible element when subsequent siblings are explicitly hidden. All original native padding and gaps between visible siblings are preserved. Tests measure actual outer grid cell bounds and native child geometry, assert no wrapper scroll/clipping, and compare the last visible control's geometry to native padding across visibility combinations and widths.
+## Spacing and sizing
 
+The card keeps content in normal document flow. It adds no fixed content height or internal scrollbar. The cover wrapper can shrink to the available width. Assist and media players request a full-width section because their native controls can overflow narrow cards.
+
+### Spacing between sections
+
+Home Assistant uses margins to separate controls. Hiding a later component can leave a margin on the last visible one. The adapter handles known cover controls, empty menus and specific fan control rows. It preserves the gaps between visible controls and restores margins when the controls return.
+
+### State, History and Activity
+
+A window group illustrates the problem. Hide History, Activity and the member tiles, and the state row still has a bottom margin for the section that used to follow it. The native content area already supplies its own padding.
+
+[NativeVisibility](../src/native-visibility.ts) checks the summary after applying the visibility settings. It also listens for `section-visibility-changed` because Home Assistant can hide the grid after the initial render without changing its children.
+
+[trailingSummaryRow](../src/native-roles.ts) selects a row only when all of these conditions hold.
+
+- The native summary starts with the state row, followed by optional History and Activity rows in that order.
+- The router is empty or contains an empty default view. If a member grid follows, the card must have recognized it, requested that it be hidden and observed Home Assistant mark it hidden.
+- The card actually hides a section after the last visible row. A saved option for a missing section alone has no effect.
+
+The adapter temporarily sets only that row’s bottom margin to zero. It keeps the theme’s content padding and all gaps between visible rows. Showing a section again restores the previous margin on the preceding row. Default visibility, custom views and unfamiliar layouts keep their original summary spacing.
 
 ### Native Layout editor measurement bridge
 
-HA creates a detached `hui-card` for the Layout picker and a separate mounted Sections preview. The shared `layout-preview-bridge` publishes the mounted preview's measured rows and exposes them to the detached probe through the same `getGridOptions` / `getCardSize` APIs. It matches the exact current `hui-card.config` object, not an entity ID or serialized config; HA updates that parent reference even when its detached child has not been reconfigured. Only a connected native preview inside HA's card edit dialog publishes. Only detached sizing probes receive `card-updated` notifications. Weak references, bounded subscribers, invalidation on removal/config changes and scoped notifications avoid retaining stale cards or affecting the dashboard. No extra rendering, HA method patching, DOM styling or polling is involved.
+A `ResizeObserver` measures the card shell after changes to content or width. A theme change also schedules a measurement because grid metrics can change while the shell stays the same size. [Card layout](../src/card-layout.ts) converts the measured height to a minimum row count using the inherited row height and gap, falling back to Home Assistant’s defaults.
 
-The graphical picker's eight-row limit applies only to detached picker metadata. A larger measured card retains its true minimum on the dashboard. Fit-content is recommended for tall content; manual row limits can be overridden by explicit YAML or by the native picker cap. The preview and dashboard can legitimately have different minimums due to available width, theme or viewport; both independently measure rendered content. The picker clamps its displayed value without automatically rewriting a pre-existing requested row count in YAML. This integration depends on HA's internal dialog and wrapper/config/event contracts; if they change, it falls back to native fit-content and runtime measurement rather than touching private frontend methods.
+| Layout | How the measurement is used |
+| --- | --- |
+| Sections with Fit height to content | Content sets the natural height. The card reports `rows: auto`. |
+| Sections with numeric rows | A change to the minimum row count triggers `card-updated` so Home Assistant can recalculate the grid. A fixed allocation can still leave unused space outside the card. |
+| Masonry | `getCardSize()` reports the measured height in Home Assistant’s card-size units. |
+| Layout editor | The [measurement bridge](../src/layout-preview-bridge.ts) passes the visible preview’s row count to the detached `hui-card` that Home Assistant uses for sizing. |
 
+The bridge matches the exact current `hui-card.config` object. Two cards for the same entity can have different widths and settings. Only a connected Sections preview inside the edit dialog publishes measurements. The bridge uses weak references and clears stale measurements on removal or configuration changes.
 
-## Theme and localization boundary
+The picker displays up to eight rows. This limit applies to the detached picker’s metadata. The dashboard measures its own content at its actual width and can grow taller. Explicit YAML size constraints can still prevent a card from fitting.
 
-Use HA’s theme context and CSS custom properties without a separate dark/light mode implementation. Native controls receive the unchanged hass reference; native card, form and alert components own appearance and direction. A change to native theme context schedules one measurement on the next animation frame because a custom theme can change the inherited Sections row height or gap without resizing the card shell. Existing ResizeObserver measurements cover physical size changes; neither path alters native CSS or polls. The card-specific localization helper resolves HA’s profile locale (including regional variants), uses only equivalent native translation keys, and falls back per message to the bundled English, German and French dictionaries. Missing native keys and lazy translation loading are handled without emitting raw keys; a known card translation takes precedence over HA’s untranslated English fallback. The editor updates its label callback and schema when resolved messages change, and status text is refreshed without replacing the mounted native controls. Translation coverage is validated against the English dictionary. Real-frontend tests exercise native theme and locale events on disposable entities, system theme changes, a custom theme, RTL direction, narrow French form labels and native element identity.
+## Title, Details and theme
 
+- The [title](../src/card-name.ts) is hidden by default. When enabled it follows the entity’s display name unless the user supplies a card-local override. Clearing the name restores automatic naming. Hiding the title preserves the override. The slotted header drops its bottom padding only when the Information view already supplies top padding.
+- [NativeDetails](../src/native-details.ts) mounts `ha-more-info-details` only while expanded. Its header and content are siblings. If the expansion panel is unavailable, the header uses a native Home Assistant button. The expanded header lets the native view supply the gap. Collapsing restores the header padding and removes the view and YAML toggle. Reopening starts with grouped rows. The editor preserves the chosen starting mode and omits `details` for the hidden default.
+- Home Assistant supplies the theme, text direction and native control labels. The [localization helper](../src/localize.ts) uses equivalent Home Assistant translations where available, then bundled English, German or French messages with per-message English fallback.
 
-### Optional card title
+## Navigation and scrolling
 
-The card title defaults to the live HA entity display name; an explicit `name` is card-local and used only when `show_name` is true. Clearing the editor’s native text field restores automatic naming. Hiding the name preserves the override. Entity names are resolved through the same shared helper for both display and editor placeholder. The header uses HA’s supported slotted `h1.card-header` styling, retaining native theme typography, color and inline/top padding. Its bottom padding is zero because the native Information content already has a top padding; no internal native element is restyled. Long unbroken titles wrap rather than overflow; natural height is measured by the existing layout observer.
+The [child-view adapter](../src/native-child-navigation.ts) opens the requested native dialog screen for actions such as vacuum room selection. Back from that first screen returns to the dashboard. Deeper screens and ordinary dialogs keep Home Assistant’s navigation. Unfamiliar layouts or a dialog that cannot safely close fall back to native behavior.
 
+The [Assist scroll boundary](../src/native-scroll-boundary.ts) confines the native chat bubble’s smooth block-start scroll to the embedded message area. It restores the original method when the bubble leaves the view. Other scroll requests and ordinary dialogs remain under Home Assistant’s control.
 
-## Release validation
+## Validation
 
-The cover suite uses a shutter with position, tilt and Stop, a gate with position control but no Stop, and a garage door with open and close actions. The Details test checks native spacing, read-only YAML, collapse and expansion, and preservation of the mounted controls. Real-frontend tests exercise native keyboard position and tilt, Stop and binary Open/Close service commands, live state identity, isolation between cards, the original More Info dialog, visibility and native spacing, actual edit and Layout dialogs, intrinsic sizing, inert edit previews, system/custom theme and locale changes. The workflow also checks the built bundle is reproducible and validates HACS packaging.
+The [validation workflow](../.github/workflows/validate.yml) runs unit tests, browser fixtures and a disposable Home Assistant instance with simulated entities. The [domain audit](domain-audit.md) records the structural comparison and known limitations. Physical devices, touch interactions and account permissions have separate [manual checks](release-checklist.md).
 
-The `native-ha` job in **Validate card** saves the editor and both shutter states in the `native-ha-evidence` artifact under `ci-evidence/`. The lab uses simulated entities. Run `CAPTURE_EDITOR=1 bash tests/ha/run.sh .ha-test/cover tests/ha.spec.ts` with the lab dependencies installed to reproduce these captures locally. For the README, frame the dialog with a 16 px light gray margin and a thin outline. Pair the full collapsed card with the expanded section of the same shutter.
+| Suite | Coverage |
+| --- | --- |
+| Unit tests and [browser fixtures](../tests/browser.spec.ts) | Configuration, loading, stale responses, recovery, preview isolation and cleanup. The browser fixtures use test doubles in Chromium, Firefox and WebKit. |
+| [Home Assistant editor and controls](../tests/ha.spec.ts) | Cold start, cover commands, layout, themes, languages and Details. A light group test toggles members, saves and reopens the editor, and checks that the full dialog still contains all four bulbs. |
+| [Domain audit](../tests/domain-audit.spec.ts) | Compares the card’s native components with Home Assistant’s dialog across 55 domains in Chromium. |
+| [Interactions](../tests/domain-interactions.spec.ts) | Native switch and helper commands, visibility and editor behavior. |
+| [Functional tests](../tests/domain-functional.spec.ts) | Selected device commands and state changes in Chromium, Firefox and WebKit. Light, cover and switch groups retain their controls when membership changes while tiles are hidden. A window group test checks the final row’s spacing at two widths with History, Activity and members toggled. A single sensor checks margin restoration without a grid. |
 
-The [release checklist](release-checklist.md) distinguishes automated coverage from manual acceptance. The release workflow checks the exact commit, rebuilds the bundle and publishes the JavaScript file with a SHA-256 checksum. Stable releases require a manual workflow run with `publish_stable` selected. The separate compatibility workflow exercises current Core and its matching frontend without publishing.
+### Run the isolated HA test
+
+Use Node.js 24 and Python 3.14 from the repository root. The [test dependencies](../tests/ha/requirements.txt) pin Home Assistant Core and its matching frontend. Each run needs a fresh directory because the tests create a disposable user and complete onboarding. The [launcher](../tests/ha/run.sh) binds to loopback and stops the server on exit. Use only disposable test configurations.
+
+```sh
+npm ci
+npm run typecheck
+npm test
+npm run build
+npx playwright install --with-deps chromium firefox webkit
+npm run test:browser
+
+python3.14 -m venv .ha-venv
+.ha-venv/bin/python -m pip install -r tests/ha/requirements.txt
+lab=$(mktemp -d)
+CAPTURE_EDITOR=1 bash tests/ha/run.sh "$lab/editor" tests/ha.spec.ts
+bash tests/ha/run.sh "$lab/domains" tests/domain-audit.spec.ts
+bash tests/ha/run.sh "$lab/interactions" tests/domain-interactions.spec.ts
+bash tests/ha/run.sh "$lab/functional" tests/domain-functional.spec.ts
+```
+
+Chromium is the default. To repeat the functional suite in the other engines, use separate directories.
+
+```sh
+HA_TEST_BROWSER=firefox bash tests/ha/run.sh "$lab/firefox" tests/domain-functional.spec.ts
+HA_TEST_BROWSER=webkit bash tests/ha/run.sh "$lab/webkit" tests/domain-functional.spec.ts
+```
+
+The `native-ha-evidence` artifact includes the editor, shutter Details and group member screenshots plus the domain audit. CI also checks that the bundle rebuilds cleanly and validates HACS packaging. Stable publication requires a manual workflow run from the main branch. The [compatibility workflow](../.github/workflows/compatibility.yml) tests stable and prerelease Core packages with their matching frontends without publishing the card.
