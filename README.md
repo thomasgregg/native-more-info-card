@@ -99,14 +99,18 @@ The editor shows only the options available for the selected entity. Here the sh
 
 ### Basic card
 
-Change the entity ID in the [first card](#add-a-card) to swap the light controls for a thermostat.
+Only the entity ID is required. Home Assistant automatically displays the appropriate native controls for the selected entity.
+
+This example displays a thermostat.
 
 ```yaml
 type: custom:native-more-info-card
 entity: climate.hallway
 ```
 
-The gallery shows six examples with Show name enabled. Replace the sample entity IDs with your own when copying the YAML.
+Replace `climate.hallway` with your own entity ID. The same configuration works across all entity domains.
+
+The gallery shows six examples with Show name enabled.
 
 <p align="center">
   <img src="docs/images/domain-gallery.png" alt="Home Assistant controls for a shutter, light, thermostat, humidifier, vacuum and timer." width="680">
