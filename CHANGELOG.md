@@ -1,5 +1,58 @@
 # Changelog
 
+## 0.4.0
+
+<!-- release-title: Keep group controls and hide individual members -->
+
+Home Assistant automatically displays individual group members below the shared controls. That's useful in the More Info dialog, but on a dashboard it can take up considerable space.
+
+You can now decide whether those individual members should appear on your card.
+
+### What's new
+
+#### Show group members
+
+Keep the brightness slider and power button for your living room lights while hiding the individual bulbs underneath. Or display the status of a window group without listing every contact sensor.
+
+![Show group members enabled and disabled](https://raw.githubusercontent.com/thomasgregg/native-more-info-card/v0.4.0/docs/images/group-members.png)
+
+Simply turn off **Show group members** in the visual editor. The preview updates immediately, so you can compare both layouts before saving.
+
+Alternatively, use YAML.
+
+```yaml
+type: custom:native-more-info-card
+entity: light.living_room
+show_members: false
+```
+
+The option appears automatically whenever Home Assistant provides a native group member section. Individual members remain accessible through the original More Info dialog.
+
+Thanks to [@smorling-cmd](https://github.com/smorling-cmd) for suggesting this feature in [#3](https://github.com/thomasgregg/native-more-info-card/issues/3) and helping test it.
+
+### Bug fixes
+
+- **Unwanted spacing** — Hiding group members, History or Activity could leave unnecessary space at the bottom of the card. The layout now adjusts to the remaining visible content.
+- **State visibility** — Turning off Show state now consistently hides the state and last-changed time, even when an entity reports Unknown or Unavailable.
+- **Editor consistency** — State visibility can now be changed in the visual editor while an entity is unknown or unavailable.
+
+### Improved documentation
+
+The README has been reorganized with a clearer configuration reference, more practical YAML examples and new high-resolution screenshots. It also provides more guidance on dashboard sizing and how different entities behave.
+
+### Compatibility and testing
+
+- Validated against Home Assistant’s native More Info components across 55 entity domains.
+- Automated browser tests passed in Chromium, Firefox and WebKit.
+- Existing configurations and visibility settings are preserved.
+- Group members remain visible by default.
+
+### Updating
+
+Update through HACS and refresh your dashboard. No configuration changes are required.
+
+If you're already running v0.4.0-beta.3, the card functionality is unchanged.
+
 ## 0.4.0-beta.3
 
 <!-- release-title: Respect Show state when a device reports Unknown or Unavailable -->
