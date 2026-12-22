@@ -25,7 +25,7 @@ Instead of opening an entity’s More Info dialog every time, access its native 
 - Native actions and confirmation behavior, adapted to the entity’s supported features.
 - Native state, last-changed information, history, activity and favorites where available.
 - Optional [Details](#entity-details) below the controls for the entity ID, timestamps, attributes and read-only YAML.
-- Option to hide [individual group members](#group-members) while keeping the group controls (beta).
+- Option to hide [individual group members](#group-members) while keeping the group controls.
 - Configurable visibility for each logical group, plus an optional entity name or custom title.
 - A visual card editor that adapts to the selected entity; previews cannot operate devices.
 - Responsive layout in Sections and Masonry dashboards; natural height without internal scrollbars.
@@ -34,8 +34,6 @@ Instead of opening an entity’s More Info dialog every time, access its native 
 - Frontend-only: no integration, additional entities, polling, external service, telemetry or backend configuration.
 
 ## Installation
-
-Requires **Home Assistant 2026.12.2 or newer**.
 
 ### Marketplace (recommended)
 
@@ -47,12 +45,12 @@ Open the repository with the button above, or add it manually:
 
 1. Open **Settings → Marketplace** and select **Add from link**.
 2. Enter `https://github.com/thomasgregg/native-more-info-card` and select **Dashboard** if prompted.
-3. Open **Native More Info Card** and install the latest stable version.
+3. Install **Native More Info Card**.
 4. Refresh the browser or Companion app frontend after installation.
 
 ### Manual installation
 
-1. Download [native-more-info-card.js](https://github.com/thomasgregg/native-more-info-card/releases/latest/download/native-more-info-card.js) from the latest stable release.
+1. Download [native-more-info-card.js](https://github.com/thomasgregg/native-more-info-card/releases/latest/download/native-more-info-card.js) or select a build from [GitHub Releases](https://github.com/thomasgregg/native-more-info-card/releases).
 2. Place the file in `/config/www/`.
 3. Under **Settings → Dashboards → Resources**, add `/local/native-more-info-card.js` with type **JavaScript module**. Enable Advanced Mode in your profile if Resources is not visible.
 4. Refresh the frontend.
@@ -79,6 +77,8 @@ Choose an entity to see the controls it supports. Here, **Show name** is on and 
 
 <img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor with Details set to Collapsed and a closed Details row below the Office shutter controls." width="100%">
 
+This example shows a single shutter. Select a group with individual member tiles to see **[Show group members](#group-members)**. Turn it off to hide the tiles and keep the shared controls. The preview updates immediately.
+
 The preview cannot operate devices. In the editor, tap **Details** to expand or collapse it and **{}** to view read-only YAML. These actions leave the selected starting position unchanged. After saving, tap **Details** on the dashboard to open or close it.
 
 The asterisk next to **Details** means the editor always keeps a selection. **Hidden** is the default. Choosing it removes `details` from the card YAML.
@@ -93,7 +93,7 @@ The asterisk next to **Details** means the editor always keeps a selection. **Hi
 | `show_buttons` | `true` | Recognized native action-button group (when available) |
 | `show_favorites` | `true` | Native favorites or presets, when available |
 | `show_secondary_controls` | `true` | Recognized additional native controls |
-| `show_members` | `true` | Show [individual group members](#group-members) below the group controls (beta). |
+| `show_members` | `true` | **[Show group members](#group-members)** displays individual tiles below the group controls. |
 | `show_history` | `true` | Native history when available |
 | `show_logbook` | `true` | Native activity when available |
 | `details` | `hidden` | Initial display of [Details](#entity-details). Choose `hidden`, `collapsed` or `expanded`. |
@@ -106,7 +106,7 @@ Turning off **Show action buttons** hides the entire row, including actions such
 
 ### Entity details
 
-Use **Details** to check a shutter’s position, see when it last changed or copy its entity ID without leaving the dashboard. This option is included in stable releases from **v0.2.0**. Existing cards keep their layout until you enable it.
+Use **Details** to check a shutter’s position, see when it last changed or copy its entity ID without leaving the dashboard.
 
 The left panel shows the shutter card with **Details** collapsed. The right panel shows just the section that opens when you tap **Details**.
 
@@ -173,8 +173,6 @@ show_favorites: false
 ```
 
 ### Group members
-
-**Available in [v0.4.0-beta.2](https://github.com/thomasgregg/native-more-info-card/releases/tag/v0.4.0-beta.2).** If you use Marketplace, select this beta and refresh your dashboard after installation.
 
 Both cards control the same four living room lamps. The card on the left also lets you adjust each bulb separately. If you usually control the lamps together, you can save dashboard space by hiding the individual tiles, as shown on the right.
 
@@ -270,7 +268,7 @@ as Siren advanced controls open normally.
 
 ### Home Assistant's eight-row editor limit
 
-In the tested Home Assistant version, the graphical row picker can represent no more than eight rows. This is a limit of the editor visualization, not the card's actual height.
+Home Assistant’s graphical row picker shows up to eight rows. The card can grow taller on the dashboard.
 
 | Natural content height | Minimum represented in the picker |
 | --- | --- |
@@ -344,7 +342,7 @@ See [architecture and test plan](docs/architecture.md) for design details and te
 
 | Area | Validation scope |
 | --- | --- |
-| Home Assistant | 2026.12.2 initial tested baseline (frontend 20261125.5) |
+| Home Assistant | Minimum required version is 2026.12.2. |
 | Domains | All selectable; see [domain audit](docs/domain-audit.md) for lab coverage |
 | Cover characteristics | Position, tilt, Stop, binary open/close, feature-dependent buttons and favorites |
 | Dashboard | Sections and Masonry tested |
@@ -363,7 +361,7 @@ If a native visibility layout changes unexpectedly, the card deliberately leaves
 | Custom element doesn't exist | Check the resource URL, refresh the frontend and make sure only one card resource is loaded. |
 | No card in the card picker | Verify the Marketplace installation or manual resource and reload the dashboard. |
 | A visibility option is missing | The selected entity may not expose a recognized component for that capability. Check its normal More Info dialog. |
-| Details is missing | In the editor, change **Details** from **Hidden** to **Collapsed** or **Expanded**. If the selector is missing, update to v0.2.0 or later and refresh the frontend. |
+| Details is missing | In the editor, change **Details** from **Hidden** to **Collapsed** or **Expanded**. If the selector is missing, refresh the dashboard. |
 | Stop is missing | Enable **Show action buttons** on a cover that supports Stop. |
 | The row picker shows fewer rows than the card needs | Enable Fit height to content. See the eight-row limitation above. |
 | Controls look different after an HA update | Compare the entity's normal More Info dialog; report any card-specific regression. |

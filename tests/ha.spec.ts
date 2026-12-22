@@ -278,6 +278,10 @@ test('real HA: cold start, native controls, correct state and interaction',async
     await expect(previewCard).toBeInViewport({ratio:1});
     await page.evaluate(()=>document.fonts.ready.then(()=>true));
     await page.screenshot({path:output+"/card-editor.png",animations:"disabled"});
+    const surface=dialog.locator("ha-dialog wa-dialog [part~=dialog]").first();
+    if (await surface.isVisible()) {
+      await surface.screenshot({path:output+"/card-editor-dialog.png",animations:"disabled"});
+    }
     const toggle=previewCard.locator("ha-expansion-panel.card-actions #summary, div.card-actions > ha-button");
     const yaml=previewCard.locator(".card-actions ha-icon-button[aria-pressed]");
     const lists=previewCard.locator("ha-more-info-details ha-grouped-list");
@@ -573,51 +577,6 @@ test("real HA: Details inherits dialog spacing and toggles read-only YAML withou
   await expect(view).toHaveCount(0);
   expect(await native.evaluate((el,node)=>el===node,initial)).toBe(true);
   expect(errors).toEqual([]);
-});
-
-test("shutter group editor keeps the group controls when member tiles are hidden", async ({page}) => {
-  await openDashboard(page);
-  const first = page.locator("native-more-info-card").first();
-  await first.evaluate(async (el: any) => {
-    const url_path = "shutters-lab";
-    await el.hass.callWS({type:"lovelace/dashboards/create", title:"Shutters", url_path,
-      mode:"storage", show_in_sidebar:false, require_admin:true});
-    await el.hass.callWS({type:"lovelace/config/save", url_path, config:{views:[
-      {title:"Shutters", type:"masonry", cards:[{
-        type:"custom:native-more-info-card", entity:"cover.upstairs_shutters",
-        show_name:true, name:"Office shutters", details:"collapsed",
-      }]}
-    ]}});
-  });
-  await page.setViewportSize({width:1440, height:1280});
-  await page.goto(origin + "/shutters-lab/0?edit=1");
-  await page.getByRole("button", {name:"Edit", exact:true}).click({timeout:15000});
-  const dialog = page.locator("hui-dialog-edit-card");
-  const editor = dialog.locator("native-more-info-card-editor");
-  const toggle = editor.locator("ha-selector-boolean").filter({hasText:"Show group members"}).locator("ha-switch");
-  const preview = dialog.locator("native-more-info-card");
-  const grid = preview.locator("more-info-content hui-section");
-  await expect(grid.locator("hui-tile-card")).toHaveCount(2);
-  await expect(grid).toBeVisible();
-  await toggle.click();
-  await expect(grid).toHaveJSProperty("hidden",true);
-  await expect(toggle).toBeVisible();
-  await expect(editor.getByText("Show favorite positions",{exact:true})).toBeVisible();
-  await expect(preview.locator("ha-state-control-cover")).toBeVisible();
-  await expect(preview.locator("ha-more-info-cover-buttons")).toBeVisible();
-  await expect(preview.locator(".card-actions")).toBeVisible();
-  if (process.env.CAPTURE_README === "1" || process.env.CAPTURE_EDITOR === "1") {
-    const output = process.env.CAPTURE_EDITOR === "1" ? "ci-evidence" : "docs/images";
-    await page.mouse.move(0,0);
-    await page.evaluate(() => document.fonts.ready.then(() => true));
-    await expect(editor.locator("ha-selector-select")).toBeInViewport({ratio:1});
-    await expect(preview.locator("ha-card").first()).toBeInViewport({ratio:1});
-    await dialog.locator("ha-dialog wa-dialog [part~=dialog]").first().screenshot({
-      path:output+"/card-editor-dialog.png", animations:"disabled",
-    });
-  }
-  await toggle.click();
-  await expect(grid).toBeVisible();
 });
 
 test("group member switch updates the real editor preview, persists and leaves the dialog intact", async ({ page, request }) => {
