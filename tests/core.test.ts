@@ -139,7 +139,7 @@ test("explicit button opt-out includes Stop; missing capabilities fail open",()=
     assert.equal(effectiveVisibility({entity:"cover.a"},state(flags)).buttons,true);
   }
   assert.equal(effectiveVisibility({entity:"cover.a"},state(7)).control,true);
-  for(const key of ["show_state","show_control","show_buttons","show_favorites"]) assert.throws(()=>validateConfig({entity:"cover.a",[key]:"false"}));
+  for(const key of ["show_state","show_control","show_buttons","show_favorites","show_members"]) assert.throws(()=>validateConfig({entity:"cover.a",[key]:"false"}));
 });
 
 test("layout uses measured content and native grid metrics, never estimates a minimum",()=>{

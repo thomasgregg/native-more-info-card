@@ -14,6 +14,7 @@ export default {
   show_buttons: "Show action buttons",
   show_favorites: "Show favorites",
   show_secondary_controls: "Show additional controls",
+  show_members: "Show group members",
   show_history: "Show history",
   show_logbook: "Show activity",
   loading: "Loading native controls…",

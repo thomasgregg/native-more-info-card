@@ -31,8 +31,12 @@ const roles: Readonly<Record<string, VisibilityOption>> = {
 const direct = (root: ParentNode | undefined | null, selector: string) =>
   Array.from(root?.children ?? []).find(el => el.matches(selector)) as HTMLElement | undefined;
 
+export function nativeRouter(view: NativeInfo): HTMLElement | undefined {
+  return direct(direct(direct(view.shadowRoot,".container"),".content"),"more-info-content");
+}
+
 export function routedElement(view: NativeInfo): HTMLElement | undefined {
-  const content = direct(direct(direct(view.shadowRoot,".container"),".content"),"more-info-content");
+  const content = nativeRouter(view);
   return Array.from(content?.shadowRoot?.children ?? []).find(el=>el.localName.startsWith("more-info-")) as HTMLElement | undefined;
 }
 

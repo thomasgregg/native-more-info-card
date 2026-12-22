@@ -365,9 +365,9 @@ class NativeMoreInfoCard extends HTMLElement {
       this.resizeObserver?.disconnect();
       this.resizeObserver = undefined;
       this.observeSize();
-      this.visibility = new NativeVisibility(native, roles=>{
+      this.visibility = new NativeVisibility(native, this.isPreview ? roles=>{
         if(this.isPreview && this.config?.entity===id)publishVisibility(this,id,roles);
-      });
+      } : undefined);
       this.visibility.update(this.config!, this.currentHass.states[id]);
       this.clearStatus();
       this.fetchEntry(native, id);

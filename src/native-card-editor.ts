@@ -18,7 +18,8 @@ type NativeForm = HTMLElement & {
 const optionLabels: Record<VisibilityOption,Message> = {
   show_name:"show_name",show_state:"show_state",show_control:"show_control",
   show_buttons:"show_buttons",show_favorites:"show_favorites",
-  show_secondary_controls:"show_secondary_controls",show_history:"show_history",show_logbook:"show_logbook",
+  show_secondary_controls:"show_secondary_controls",show_members:"show_members",
+  show_history:"show_history",show_logbook:"show_logbook",
 };
 
 class NativeCardEditor extends HTMLElement {

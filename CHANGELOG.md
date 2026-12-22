@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0-beta.1
+
+<!-- release-title: Keep group controls and hide individual members -->
+
+Have four bulbs on one dimmer? You can now keep the group’s brightness slider and power button on your dashboard and hide the four individual bulb tiles underneath.
+
+Open the visual editor and turn off **Show group members**. The preview updates immediately, so you can compare both layouts before saving. To adjust a single bulb later, open Home Assistant’s full More Info dialog.
+
+```yaml
+type: custom:native-more-info-card
+entity: light.living_room
+show_members: false
+```
+
+The switch appears wherever Home Assistant provides a supported member grid, including light, cover and switch groups. Existing cards keep their current layout. Old-style `group.*` lists stay unchanged.
+
+Thanks to [@smorling-cmd](https://github.com/smorling-cmd) for the example and investigation in [#3](https://github.com/thomasgregg/native-more-info-card/issues/3).
+
 ## 0.3.0
 
 <!-- release-title: Smarter card suggestions and interactive previews -->

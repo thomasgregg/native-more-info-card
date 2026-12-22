@@ -136,6 +136,37 @@ test("native commands, state-dependent controls and visibility across simulated 
   await configure(vacuum);
   await expect(card.locator("more-info-vacuum .buttons")).toBeVisible();
 
+  // Synthetic group states use real demo members. Exercise HA's shared
+  // section in all three browser engines, including the cover profile.
+  for (const domain of ["light", "cover", "switch"]) {
+    const members = all.filter(s => s.entity_id.startsWith(domain + ".") && !s.attributes.entity_id);
+    const ids = members.slice(0, 4).map(s => s.entity_id);
+    expect(ids.length).toBeGreaterThan(0);
+    const id = domain + ".member_visibility_lab";
+    const updateGroup = async (entity_id: string[]) => {
+      const response = await request.post(origin + "/api/states/" + id, {headers, data: {
+        state: members[0].state, attributes: {...members[0].attributes, entity_id},
+      }});
+      expect(response.ok()).toBe(true);
+    };
+    await updateGroup(ids);
+    await expect.poll(() => card.evaluate((el: any, key) => Boolean(el.hass.states[key]), id)).toBe(true);
+    await configure(id);
+    const grid = card.locator("more-info-content hui-section");
+    await expect(grid).toBeVisible();
+    const main = card.locator("more-info-" + domain);
+    const original = await main.elementHandle();
+    await configure(id, { show_members: false });
+    await expect(grid).toHaveJSProperty("hidden", true);
+    await updateGroup(ids.slice(-1));
+    await expect.poll(() => grid.evaluate((el: any) => el.config.cards.map((c: any) => c.entity))).toEqual(ids.slice(-1));
+    await expect(grid).toHaveJSProperty("hidden", true);
+    await configure(id);
+    await expect(grid).toBeVisible();
+    await expect(grid.locator("hui-tile-card")).toHaveCount(1);
+    expect(await main.evaluate((node, old) => node === old, original)).toBe(true);
+  }
+
   // Capture real simulated controls, without private household data.
   if(process.env.CAPTURE_README==="1"){
     await page.setViewportSize({width:1500,height:1850});

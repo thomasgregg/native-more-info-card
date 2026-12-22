@@ -92,6 +92,7 @@ The asterisk next to **Details** means the editor always keeps a selection. **Hi
 | `show_buttons` | `true` | Recognized native action-button group (when available) |
 | `show_favorites` | `true` | Native favorites or presets, when available |
 | `show_secondary_controls` | `true` | Recognized additional native controls |
+| `show_members` | `true` | Individual tiles in Home Assistant’s native group member grid |
 | `show_history` | `true` | Native history when available |
 | `show_logbook` | `true` | Native activity when available |
 | `details` | `hidden` | Initial display of [Details](#entity-details). Choose `hidden`, `collapsed` or `expanded`. |
@@ -169,6 +170,18 @@ name: Driveway gate
 show_state: false
 show_favorites: false
 ```
+
+### Group members
+
+If you control several lamps together, turn off **Show group members** in the visual editor to keep the group dimmer and power button while hiding the individual bulb tiles. The preview updates immediately. You can turn the switch back on before saving or access individual bulbs in the full More Info dialog.
+
+```yaml
+type: custom:native-more-info-card
+entity: light.living_room
+show_members: false
+```
+
+The switch appears only when the preview detects a supported member grid. It also works for other groups that use this grid, including covers and switches. Old-style `group.*` entities use a separate list and remain unchanged.
 
 ### Visibility beyond covers
 

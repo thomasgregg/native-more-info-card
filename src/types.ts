@@ -32,6 +32,7 @@ export interface CardConfig {
   show_buttons?: boolean;
   show_favorites?: boolean;
   show_secondary_controls?: boolean;
+  show_members?: boolean;
   show_history?: boolean;
   show_logbook?: boolean;
   [key: string]: unknown;

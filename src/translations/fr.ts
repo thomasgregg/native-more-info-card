@@ -14,6 +14,7 @@ export default {
   show_buttons: "Afficher les boutons d’action",
   show_favorites: "Afficher les favoris",
   show_secondary_controls: "Afficher les commandes supplémentaires",
+  show_members: "Afficher les membres du groupe",
   show_history: "Afficher l’historique",
   show_logbook: "Afficher l’activité",
   loading: "Chargement des commandes natives…",

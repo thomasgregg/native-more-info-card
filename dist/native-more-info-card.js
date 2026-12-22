@@ -55,6 +55,7 @@ var VISIBILITY_OPTIONS = [
   "show_buttons",
   "show_favorites",
   "show_secondary_controls",
+  "show_members",
   "show_history",
   "show_logbook"
 ];
@@ -294,6 +295,7 @@ var en_default = {
   show_buttons: "Show action buttons",
   show_favorites: "Show favorites",
   show_secondary_controls: "Show additional controls",
+  show_members: "Show group members",
   show_history: "Show history",
   show_logbook: "Show activity",
   loading: "Loading native controls\u2026",
@@ -323,6 +325,7 @@ var de_default = {
   show_buttons: "Aktionsschaltfl\xE4chen anzeigen",
   show_favorites: "Favoriten anzeigen",
   show_secondary_controls: "Weitere Steuerungen anzeigen",
+  show_members: "Gruppenmitglieder anzeigen",
   show_history: "Verlauf anzeigen",
   show_logbook: "Aktivit\xE4t anzeigen",
   loading: "Native Steuerung wird geladen\u2026",
@@ -352,6 +355,7 @@ var fr_default = {
   show_buttons: "Afficher les boutons d\u2019action",
   show_favorites: "Afficher les favoris",
   show_secondary_controls: "Afficher les commandes suppl\xE9mentaires",
+  show_members: "Afficher les membres du groupe",
   show_history: "Afficher l\u2019historique",
   show_logbook: "Afficher l\u2019activit\xE9",
   loading: "Chargement des commandes natives\u2026",
@@ -525,8 +529,11 @@ var roles = {
   "ha-more-info-logbook": "show_logbook"
 };
 var direct = (root, selector) => Array.from(root?.children ?? []).find((el) => el.matches(selector));
+function nativeRouter(view) {
+  return direct(direct(direct(view.shadowRoot, ".container"), ".content"), "more-info-content");
+}
 function routedElement(view) {
-  const content = direct(direct(direct(view.shadowRoot, ".container"), ".content"), "more-info-content");
+  const content = nativeRouter(view);
   return Array.from(content?.shadowRoot?.children ?? []).find((el) => el.localName.startsWith("more-info-"));
 }
 function inspectNativeRoles(view, config, entity) {
@@ -588,6 +595,83 @@ function inspectNativeRoles(view, config, entity) {
   }
   return { roots, hide, available: available2, trimMargins };
 }
+
+// src/native-members.ts
+function memberSection(host) {
+  const state = host.stateObj;
+  if (!state || "custom_ui_more_info" in state.attributes) return;
+  const ids = host.entry?.capabilities?.group_entities ?? state.attributes.group_entities ?? state.attributes.entity_id;
+  if (!Array.isArray(ids) || !ids.length) return;
+  const children = Array.from(host.shadowRoot?.children ?? []).filter((el) => el.localName !== "style");
+  const [control, candidate] = children;
+  if (children.length !== 2 || !control.localName.startsWith("more-info-") || candidate.localName !== "hui-section") return;
+  const section = candidate;
+  const config = section.config;
+  if (section.preview || config?.type !== "grid" || config.badges?.length || config.sections?.length || !Array.isArray(config.cards) || !config.cards.length) return;
+  const members = new Set(ids);
+  if (config.cards.every((card) => card?.type === "tile" && card.features_position === "inline" && typeof card.entity === "string" && members.has(card.entity))) return section;
+}
+var NativeMembers = class {
+  constructor(changed) {
+    this.changed = changed;
+  }
+  host;
+  hide = false;
+  available = false;
+  applied;
+  update(element, hide) {
+    const host = element;
+    if (this.host !== host) {
+      this.disconnect();
+      if (typeof host?.addController === "function" && typeof host.removeController === "function") {
+        this.host = host;
+        host.addController(this);
+      }
+    }
+    this.hide = hide;
+    this.available = this.sync();
+    return this.available;
+  }
+  hostUpdated() {
+    const available2 = this.sync();
+    if (available2 !== this.available) {
+      this.available = available2;
+      this.changed();
+    }
+  }
+  disconnect() {
+    this.host?.removeController(this);
+    this.host = void 0;
+    this.restore();
+  }
+  restore() {
+    const old = this.applied;
+    if (old && old.section.config === old.disabled) old.section.config = old.original;
+    this.applied = void 0;
+  }
+  sync() {
+    const section = this.host && memberSection(this.host);
+    const old = this.applied;
+    if (!section || section.config.disabled && section.config !== old?.disabled) {
+      this.restore();
+      return false;
+    }
+    if (!this.hide) {
+      this.restore();
+      return true;
+    }
+    if (old?.section === section && (section.config === old.original || section.config === old.disabled)) {
+      if (section.config !== old.disabled) section.config = old.disabled;
+    } else {
+      this.restore();
+      const original = section.config;
+      const disabled = { ...original, disabled: true };
+      this.applied = { section, original, disabled };
+      section.config = disabled;
+    }
+    return true;
+  }
+};
 
 // src/native-scroll-boundary.ts
 var NativeScrollBoundary = class {
@@ -767,6 +851,7 @@ var NativeVisibility = class {
   config;
   entity;
   observer;
+  members = new NativeMembers(() => this.schedule());
   scrollBoundary = new NativeScrollBoundary(() => this.schedule());
   watched = /* @__PURE__ */ new Set();
   hidden = /* @__PURE__ */ new Map();
@@ -782,6 +867,7 @@ var NativeVisibility = class {
   }
   disconnect() {
     this.active = false;
+    this.members.disconnect();
     this.scrollBoundary.disconnect();
     this.observer.disconnect();
     this.watched.clear();
@@ -832,7 +918,14 @@ var NativeVisibility = class {
     }
     const scan = profile ? profile.inspect(this.view, config, entity) : inspectNativeRoles(this.view, config, entity);
     const { roots, hide, constrain, trimStacks, available: available2 } = scan;
-    if (available2) this.discovered?.(available2);
+    const hideMembers = config.show_members === false;
+    const router = hideMembers || this.discovered ? nativeRouter(this.view) : void 0;
+    const hasMembers = this.members.update(router, hideMembers);
+    if (this.discovered) {
+      const options = available2 ?? new Set(profile?.options(entity, this.view.entry));
+      if (hasMembers) options.add("show_members");
+      this.discovered(options);
+    }
     this.watch(roots);
     this.reconcile(this.hidden, hide, "display", "none");
     this.reconcile(this.constrained, constrain ?? /* @__PURE__ */ new Set(), "max-width", "100%");
@@ -890,6 +983,7 @@ var optionLabels = {
   show_buttons: "show_buttons",
   show_favorites: "show_favorites",
   show_secondary_controls: "show_secondary_controls",
+  show_members: "show_members",
   show_history: "show_history",
   show_logbook: "show_logbook"
 };
@@ -1494,9 +1588,9 @@ var NativeMoreInfoCard = class extends HTMLElement {
       this.resizeObserver?.disconnect();
       this.resizeObserver = void 0;
       this.observeSize();
-      this.visibility = new NativeVisibility(native, (roles2) => {
+      this.visibility = new NativeVisibility(native, this.isPreview ? (roles2) => {
         if (this.isPreview && this.config?.entity === id) publishVisibility(this, id, roles2);
-      });
+      } : void 0);
       this.visibility.update(this.config, this.currentHass.states[id]);
       this.clearStatus();
       this.fetchEntry(native, id);

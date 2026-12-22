@@ -578,3 +578,71 @@ test("real HA: Details inherits dialog spacing and toggles read-only YAML withou
   expect(await native.evaluate((el,node)=>el===node,initial)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("group member switch updates the real editor preview, persists and leaves the dialog intact", async ({ page, request }) => {
+  test.setTimeout(90000);
+  const headers = { Authorization: "Bearer " + auth.access_token };
+  const id = "light.lab_lamps";
+  const bulbs = [1, 2, 3, 4].map(n => "light.lab_bulb_" + n);
+  for (const entity of [...bulbs, id]) {
+    const response = await request.post(origin + "/api/states/" + entity, { headers, data: {
+      state: "off", attributes: {
+        supported_color_modes: ["brightness"], supported_features: 0,
+        ...(entity === id ? { entity_id: bulbs, friendly_name: "LR Lamps" } : {}),
+      },
+    } });
+    expect(response.ok()).toBe(true);
+  }
+  const commands: unknown[] = [];
+  page.on("websocket", ws => ws.on("framesent", frame => {
+    try {
+      const msg = JSON.parse(String(frame.payload));
+      if (msg.type === "call_service" && msg.domain === "light") commands.push(msg);
+    } catch { /* Non-JSON frame */ }
+  }));
+  await openDashboard(page);
+  await page.locator("native-more-info-card").first().evaluate(async (el: any, entity) => {
+    const url_path = "members-lab";
+    await el.hass.callWS({ type: "lovelace/dashboards/create", title: "Groups", url_path,
+      mode: "storage", show_in_sidebar: false, require_admin: true });
+    await el.hass.callWS({ type: "lovelace/config/save", url_path, config: { views: [
+      { title: "Members", type: "masonry", cards: [
+        { type: "custom:native-more-info-card", entity, show_secondary_controls: false }
+      ] }
+    ] } });
+  }, id);
+  const preview = page.locator("hui-dialog-edit-card native-more-info-card").first();
+  const toggle = page.locator("native-more-info-card-editor ha-selector-boolean")
+    .filter({ hasText: "Show group members" }).locator("ha-switch");
+  const section = preview.locator("more-info-content hui-section");
+  const edit = async () => {
+    await page.goto(origin + "/members-lab/0?edit=1");
+    await page.getByRole("button", { name: "Edit", exact: true }).click({ timeout: 15000 });
+    await expect(toggle).toBeVisible();
+    await expect(section).toHaveCount(1);
+  };
+  await edit();
+  await expect(section).toBeVisible();
+  await expect(section.locator("hui-tile-card")).toHaveCount(4);
+  for (const visible of [false, true, false]) {
+    await toggle.click();
+    await expect(section).toBeVisible({ visible });
+    await expect(toggle).toBeVisible();
+    await expect(preview.locator("ha-state-control-light-brightness")).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  const saved = page.locator("native-more-info-card").first();
+  await expect(saved.locator("more-info-content hui-section")).toHaveJSProperty("hidden", true);
+  await saved.evaluate((el, entityId) => el.dispatchEvent(new CustomEvent("hass-more-info", {
+    detail: { entityId }, bubbles: true, composed: true,
+  })), id);
+  const full = page.locator("ha-more-info-dialog more-info-content hui-section");
+  await expect(full).toBeVisible();
+  await expect(full.locator("hui-tile-card")).toHaveCount(4);
+  await edit();
+  await expect(section).toBeHidden();
+  await toggle.click();
+  await expect(section).toBeVisible();
+  expect(commands).toEqual([]);
+});

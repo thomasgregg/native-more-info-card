@@ -14,6 +14,7 @@ export default {
   show_buttons: "Aktionsschaltflächen anzeigen",
   show_favorites: "Favoriten anzeigen",
   show_secondary_controls: "Weitere Steuerungen anzeigen",
+  show_members: "Gruppenmitglieder anzeigen",
   show_history: "Verlauf anzeigen",
   show_logbook: "Aktivität anzeigen",
   loading: "Native Steuerung wird geladen…",
