@@ -73,16 +73,6 @@ entity: cover.living_room
 
 ## Configuration
 
-Choose an entity to see the controls it supports. Here, **Show name** is on and the custom title is **Office shutter**. Setting **Details** to **Collapsed** adds a row below the favorite positions.
-
-<img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor with Details set to Collapsed and a closed Details row below the Office shutter controls." width="100%">
-
-This example shows a single shutter. Select a group with individual member tiles to see **[Show group members](#group-members)**. Turn it off to hide the tiles and keep the shared controls. The preview updates immediately.
-
-The preview cannot operate devices. In the editor, tap **Details** to expand or collapse it and **{}** to view read-only YAML. These actions leave the selected starting position unchanged. After saving, tap **Details** on the dashboard to open or close it.
-
-The asterisk next to **Details** means the editor always keeps a selection. **Hidden** is the default. Choosing it removes `details` from the card YAML.
-
 | Option | Default | Description |
 | --- | --- | --- |
 | `entity` | Required | Home Assistant entity ID |
@@ -98,9 +88,19 @@ The asterisk next to **Details** means the editor always keeps a selection. **Hi
 | `show_logbook` | `true` | Native activity when available |
 | `details` | `hidden` | Initial display of [Details](#entity-details). Choose `hidden`, `collapsed` or `expanded`. |
 
-Leaving the name blank follows the entity's current friendly name. A custom name is local to the card and never renames the entity. Turning off Show name preserves the custom name for later use.
+### Visual editor example
 
-Turning off **Show action buttons** hides the entire row, including actions such as Stop or Pause. They remain available in Home Assistant’s More Info dialog. If a control is temporarily unavailable, the editor keeps its saved setting.
+The editor shows the options supported by the selected entity. Here, a single shutter has the custom card title **Office shutter** and **Details** set to **Collapsed**.
+
+<img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor with Details set to Collapsed and a closed Details row below the Office shutter controls." width="100%">
+
+Select a group with individual member tiles to see **[Show group members](#group-members)**. Turn it off to hide the tiles and keep the shared controls. The preview updates immediately.
+
+The preview cannot operate devices. Tap **Details** to expand or collapse it and **{}** to view read-only YAML. These actions leave the saved starting position unchanged.
+
+- **Show name** uses the entity’s friendly name when the name field is blank. A custom name applies only to this card and is kept when you turn the switch off.
+- **Show action buttons** controls the entire row, including Stop or Pause. Hidden actions remain available in Home Assistant’s More Info dialog. The editor keeps saved settings for temporarily unavailable controls.
+- **Details** always has a selection, indicated by the asterisk. Choosing **Hidden** restores the default and removes `details` from the card YAML.
 
 ## Examples
 
