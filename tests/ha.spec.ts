@@ -645,4 +645,57 @@ test("group member switch updates the real editor preview, persists and leaves t
   await toggle.click();
   await expect(section).toBeVisible();
   expect(commands).toEqual([]);
+
+  // Capture the README comparison using only simulated lights. Keep the
+  // native cards and boolean selectors inside HA's frontend context.
+  if (process.env.CAPTURE_EDITOR === "1") {
+    const names = ["Sofa", "Desk", "Shelf", "Corner"];
+    for (const [index, entity] of [...bulbs, id].entries()) {
+      const response = await request.post(origin + "/api/states/" + entity, { headers, data: {
+        state: "on", attributes: {
+          supported_color_modes: ["brightness"], color_mode: "brightness", brightness: 166,
+          supported_features: 0, friendly_name: names[index] ?? "Living room",
+          ...(entity === id ? { entity_id: bulbs } : {}),
+        },
+      } });
+      expect(response.ok()).toBe(true);
+    }
+    await page.setViewportSize({ width: 1280, height: 1280 });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.mouse.move(0, 0);
+    await expect.poll(() => preview.evaluate((el: any, key) => el.hass.states[key]?.state, id)).toBe("on");
+    const label = await toggle.evaluate((el: any) => el.getRootNode().host.label);
+    await preview.evaluate((el: any, { entity, label }) => {
+      const surface = document.createElement("dialog");
+      surface.style.cssText = "border:0;padding:0;max-height:none;max-width:none;background:transparent";
+      const pair = document.createElement("div");
+      pair.id = "readme-members";
+      pair.style.cssText = "display:grid;grid-template-columns:repeat(2,440px);gap:24px;padding:24px;background:var(--primary-background-color);color:var(--primary-text-color)";
+      surface.append(pair);
+      el.parentElement.append(surface);
+      surface.showModal();
+      for (const visible of [true, false]) {
+        const column = document.createElement("div");
+        const setting: any = document.createElement("ha-selector-boolean");
+        setting.label = label;
+        setting.value = visible;
+        setting.style.cssText = "display:block;font:600 20px/1.3 Roboto,sans-serif;color:#21364a";
+        const yaml = document.createElement("code");
+        yaml.textContent = "show_members: " + visible;
+        yaml.style.cssText = "display:block;font:16px/1.4 monospace;color:#45677d;margin:-6px 0 16px";
+        const copy: any = document.createElement("native-more-info-card");
+        copy.setConfig({ entity, show_name: true, show_members: visible });
+        copy.hass = el.hass;
+        column.append(setting, yaml, copy);
+        pair.append(column);
+      }
+    }, { entity: id, label });
+    const pair = page.locator("#readme-members");
+    await expect(pair.getByText("Show group members", { exact: true })).toHaveCount(2);
+    await expect(pair.getByRole("heading", { name: "Living room" })).toHaveCount(2);
+    await expect(pair.locator("hui-tile-card:visible")).toHaveCount(4);
+    await expect(pair.locator("hui-section").last()).toHaveJSProperty("hidden", true);
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    await pair.screenshot({path: "ci-evidence/group-members.png", animations: "disabled"});
+  }
 });
