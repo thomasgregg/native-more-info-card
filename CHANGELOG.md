@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0-beta.3
+
+<!-- release-title: Respect Show state when a device reports Unknown or Unavailable -->
+
+If you turned off Show state on a gate, the card could still display “Unknown” and the last-changed time above the graphic. That extra header made the card taller.
+
+The card now respects `show_state: false` when an entity reports `unknown` or `unavailable` and when it recovers. You can also switch the header back on in the visual editor while the state is unknown or unavailable.
+
+If you rely on the header to spot an unavailable device, leave Show state on. This is the default. Home Assistant still controls how the device itself appears and responds.
+
+Refresh your dashboard after updating. Your existing settings carry over.
+
+Thanks to [@smorling-cmd](https://github.com/smorling-cmd) for confirming that hiding group members now aligns the light cards in [#3](https://github.com/thomasgregg/native-more-info-card/issues/3#issuecomment-7954488081).
+
 ## 0.4.0-beta.2
 
 <!-- release-title: Remove extra space below hidden group members -->

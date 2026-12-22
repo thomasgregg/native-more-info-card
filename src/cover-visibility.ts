@@ -83,7 +83,7 @@ export const coverProfile: VisibilityProfile = {
     }
     const v = effectiveVisibility(config,entity);
     const hide = new Set<HTMLElement>();
-    if (!v.state && entity.state !== "unavailable" && entity.state !== "unknown") hide.add(parts.state);
+    if (!v.state) hide.add(parts.state);
     if (!v.control) {
       // Keep native position/tilt mode selector when another mode-dependent
       // control is visible. Otherwise remove the empty wrapper as well.

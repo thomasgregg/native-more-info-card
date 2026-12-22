@@ -361,6 +361,29 @@ test("native visibility detects lazy domain controls, scopes discovery to its ed
   await expect.poll(fields).toContain("show_secondary_controls");
   await menus.evaluate(el=>el.replaceChildren());
   await expect.poll(fields).not.toContain("show_secondary_controls");
+  // The switch stays editable even if the entity loses its state mid-edit.
+  const header=page.locator("ha-more-info-state-header");
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.editor.addEventListener("config-changed",(e:CustomEvent)=>w.card.setConfig(e.detail.config));
+  });
+  const setStateVisible=(show_state:boolean)=>page.locator("ha-form").evaluate((form:any,value)=>{
+    form.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...form.data,show_state:value}}}));
+  },show_state);
+  await setStateVisible(false);
+  for(const state of ["unknown","unavailable","on"]){
+    await page.evaluate(value=>{
+      const {card,editor}=window as any;
+      const current=card.hass.states["light.audit"];
+      editor.hass=card.hass={...card.hass,states:{"light.audit":{...current,state:value}}};
+    },state);
+    await expect.poll(fields).toContain("show_state");
+    await expect(header).toBeHidden();
+    await setStateVisible(true);
+    await expect(header).toBeVisible();
+    await setStateVisible(false);
+    await expect(header).toBeHidden();
+  }
   await page.evaluate(()=> (window as any).card.setConfig({entity:"light.audit"}));
   await expect(control).toBeVisible();
   await expect(page.locator("ha-more-info-history")).toBeVisible();

@@ -110,7 +110,6 @@ export function inspectNativeRoles(view: NativeInfo, config: CardConfig, entity:
       hide.add(el as HTMLElement);
       return;
     }
-    if(role==="show_state" && ["unknown","unavailable"].includes(entity.state)) return;
     available.add(role);
     if(!optionEnabled(config,role))hide.add(el as HTMLElement);
   }

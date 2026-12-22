@@ -78,7 +78,7 @@ entity: cover.living_room
 | `entity` | Required | Home Assistant entity ID |
 | `show_name` | `false` | Display a card title |
 | `name` | Entity name | Override the title when Show name is enabled |
-| `show_state` | `true` | Native state and last-changed time |
+| `show_state` | `true` | Native state and last-changed time. When off, both stay hidden even if the state becomes unknown or unavailable. |
 | `show_control` | `true` | Recognized native main control (for covers, the graphical position or tilt control) |
 | `show_buttons` | `true` | Recognized native action-button group (when available) |
 | `show_favorites` | `true` | Native favorites or presets, when available |

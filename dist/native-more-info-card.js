@@ -582,7 +582,6 @@ function inspectNativeRoles(view, config, entity) {
       hide.add(el);
       return;
     }
-    if (role === "show_state" && ["unknown", "unavailable"].includes(entity.state)) return;
     available2.add(role);
     if (!optionEnabled(config, role)) hide.add(el);
   }
@@ -838,7 +837,7 @@ var coverProfile = {
     }
     const v = effectiveVisibility(config, entity);
     const hide = /* @__PURE__ */ new Set();
-    if (!v.state && entity.state !== "unavailable" && entity.state !== "unknown") hide.add(parts.state);
+    if (!v.state) hide.add(parts.state);
     if (!v.control) {
       const retainMode = coverHasBothModes(entity) && (v.buttons || v.favorites && !!parts.favorites);
       hide.add(retainMode ? parts.control : parts.main);

@@ -136,6 +136,36 @@ test("native commands, state-dependent controls and visibility across simulated 
   await configure(vacuum);
   await expect(card.locator("more-info-vacuum .buttons")).toBeVisible();
 
+  // Exercise the cover profile and shared header logic on native HA views.
+  // Keep the same mounted card through state loss and recovery.
+  for (const [source, normal] of [["cover.lab_shutter", "closed"], [light, "on"]]) {
+    const domain = source.split(".")[0];
+    const id = domain + ".state_visibility_lab";
+    const {attributes} = await getState(source);
+    const header = card.locator("ha-more-info-state-header");
+    const hidden = {show_state: false, show_buttons: false, show_name: false};
+    const update = async (state: string) => {
+      const result = await request.post(origin + "/api/states/" + id, {headers, data: {state, attributes}});
+      expect(result.ok()).toBe(true);
+      await expect.poll(() => card.evaluate((el: any, key) => el.hass.states[key]?.state, id)).toBe(state);
+    };
+    await update(normal);
+    await configure(id, hidden);
+    const control = card.locator(domain === "cover" ? "ha-state-control-cover" : "ha-state-control-light-brightness");
+    await expect(control).toBeVisible();
+    for (const state of ["unknown", "unavailable", normal]) {
+      await update(state);
+      await expect(header).toHaveCount(1);
+      await expect(header).toBeHidden();
+      await expect(control).toBeAttached();
+      await configure(id);
+      await expect(header).toBeVisible();
+      await configure(id, hidden);
+      await expect(header).toBeHidden();
+    }
+    await expect(control).toBeVisible();
+  }
+
   // Synthetic group states use real demo members. Exercise HA's shared
   // section in all three browser engines, including the cover profile.
   for (const domain of ["light", "cover", "switch"]) {

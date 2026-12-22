@@ -15,7 +15,9 @@ The [configuration options](../src/visibility.ts) describe what the user wants t
 
 Inspection stops at the known native wrappers. An unrecognized action row, a nested entity or a custom More Info view keeps its controls. An empty native menu does not produce a switch. When the menu gains controls, the editor can offer it again.
 
-The [cover profile](../src/cover-visibility.ts) handles position, tilt, action buttons and favorites. A position/tilt selector can remain useful when the main graphic is hidden. Missing capability data leaves the buttons visible, and unavailable or unknown states keep their status text.
+The [cover profile](../src/cover-visibility.ts) handles position, tilt, action buttons and favorites. A position/tilt selector can remain useful when the main graphic is hidden. Missing capability data leaves the buttons visible.
+
+Both the cover profile and the shared inspector apply `show_state` to the native state header regardless of the entity’s current value. The editor keeps the switch available when a recognized header reports `unknown` or `unavailable`. Home Assistant still controls how the graphical control responds. Missing entities and lost connections have separate alerts.
 
 ### Editor preview
 
@@ -91,7 +93,7 @@ The [validation workflow](../.github/workflows/validate.yml) runs unit tests, br
 | [Home Assistant editor and controls](../tests/ha.spec.ts) | Cold start, cover commands, layout, themes, languages and Details. A light group test toggles members, saves and reopens the editor, and checks that the full dialog still contains all four bulbs. |
 | [Domain audit](../tests/domain-audit.spec.ts) | Compares the card’s native components with Home Assistant’s dialog across 55 domains in Chromium. |
 | [Interactions](../tests/domain-interactions.spec.ts) | Native switch and helper commands, visibility and editor behavior. |
-| [Functional tests](../tests/domain-functional.spec.ts) | Selected device commands and state changes in Chromium, Firefox and WebKit. Light, cover and switch groups retain their controls when membership changes while tiles are hidden. A window group test checks the final row’s spacing at two widths with History, Activity and members toggled. A single sensor checks margin restoration without a grid. |
+| [Functional tests](../tests/domain-functional.spec.ts) | Selected device commands and state changes in Chromium, Firefox and WebKit. Cover and light tests check header visibility during state loss and recovery. Light, cover and switch groups retain their controls when membership changes while tiles are hidden. A window group test checks the final row’s spacing at two widths with History, Activity and members toggled. A single sensor checks margin restoration without a grid. |
 
 ### Run the isolated HA test
 
