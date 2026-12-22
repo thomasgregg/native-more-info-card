@@ -34,8 +34,6 @@ The card runs entirely in the frontend. It requires no extra integration, entiti
 
 ## Installation
 
-Use one installation method so Home Assistant loads the card only once.
-
 ### Marketplace (recommended)
 
 [![Open Native More Info Card in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=thomasgregg&repository=native-more-info-card&category=plugin)
