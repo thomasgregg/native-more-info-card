@@ -61,6 +61,23 @@ test("native commands, state-dependent controls and visibility across simulated 
   await expect(browser).toHaveJSProperty("entityId",browse);
   await expect(browser.locator(".content")).toBeVisible({timeout:15000});
   await expect(browser.locator("ha-alert")).toHaveCount(0);
+  // Check HA's real selection callback without sending commands to the lab.
+  const selected = await card.evaluate((el:any)=>{
+    const original = el.hass;
+    const picked:unknown[]=[];
+    const list=el.querySelector("ha-media-player-browse");
+    el.hass={...original,callService:async(...args:unknown[])=>{picked.push(args)}};
+    try {
+      for(const [media_content_id,media_content_type] of [["song-1","music"],["media-source://tts/demo","provider"]]){
+        list.dispatchEvent(new CustomEvent("media-picked",{detail:{item:{media_content_id,media_content_type}},bubbles:true,composed:true}));
+      }
+    } finally {el.hass=original}
+    return picked;
+  });
+  expect(selected).toEqual([
+    ["media_player","play_media",{entity_id:browse,media_content_id:"song-1",media_content_type:"music"}],
+    ["media_player","play_media",{entity_id:browse,media_content_id:"media-source://tts/demo",media_content_type:"provider",announce:true}],
+  ]);
   const cleaner = choose("vacuum",s=>s.entity_id.includes("ground_floor"));
   await showView(cleaner,"clean_areas","ha-more-info-view-vacuum-clean-areas");
   await expect(card.locator("ha-more-info-view-vacuum-clean-areas")).toBeVisible();

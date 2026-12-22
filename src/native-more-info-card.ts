@@ -129,8 +129,7 @@ class NativeMoreInfoCard extends HTMLElement {
   }
 
   private measureSize() {
-    // Keep native content in its intrinsic flow. Only tell HA how many
-    // rows it needs; never set a fixed height, clip or add a scrollbar.
+    // Report the native shell size. HA owns scrolling within its own views.
     if ((!this.native && !this.alternate && !this.camera) || !this.isConnected || !this.shell || !this.status?.hidden) return;
     // Only collapse the card header's bottom padding when the native
     // info wrapper already supplies top padding. Edge-to-edge content
@@ -321,7 +320,7 @@ class NativeMoreInfoCard extends HTMLElement {
     const reconnected = this.wasOffline;
     this.wasOffline = false;
     if (reconnected) { this.resizeObserver?.disconnect(); this.resizeObserver=undefined; this.observeSize(); }
-    this.body!.inert = false;
+    this.body!.inert = view !== "info" && this.isPreview;
     if (!entity) {
       if (this.native || this.alternate || this.camera || this.loading || this.failed) this.reset();
       this.showStatus("missing");
@@ -340,6 +339,11 @@ class NativeMoreInfoCard extends HTMLElement {
       this.connection = hass.connection;
       if (this.alternate) {
         if ("hass" in this.alternate && this.alternate.hass !== hass) this.alternate.hass = hass;
+        if (view === "media_browser") {
+          const back = this.body!.querySelector(":scope > ha-button");
+          const label = localize(hass, "back");
+          if (back && back.textContent !== label) back.textContent = label;
+        }
         this.clearStatus();
         return;
       }
@@ -407,7 +411,6 @@ class NativeMoreInfoCard extends HTMLElement {
         this.measureSize();
         return;
       }
-      if (generation !== this.generation || !this.isConnected) return;
       this.loading = false;
       if (this.offline() || !this.currentHass?.states?.[id]) { this.render(); return; }
       const native = createNativeInfo(this.ownerDocument, id, this.currentHass);

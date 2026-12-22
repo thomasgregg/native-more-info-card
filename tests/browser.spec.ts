@@ -691,3 +691,116 @@ test('one camera still per preview, failed and obsolete requests never mount a s
   await expect(page.locator("img")).toHaveCount(0);
   await expect(page.locator("ha-more-info-info")).toBeVisible();
 });
+
+test("View replaces the card body, preserves More Info options and tracks account changes", async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.defineNative();
+    customElements.define("ha-more-info-details",class extends HTMLElement {
+      hass:any=null; params:any=null;
+    });
+    customElements.define("ha-more-info-related",class extends HTMLElement {
+      hass:any=null; params:any=null; entry:any=null;
+    });
+    const h=w.hassFor();
+    h.user={id:"a",is_admin:true};
+    h.callWS=async()=>({entity_id:"cover.a"});
+    h.states["cover.a"].attributes.supported_features=7;
+    const cfg={entity:"cover.a",view:"details",details:"expanded",show_buttons:false,name:"Gate",show_name:true};
+    const c:any=w.demo=document.createElement("native-more-info-card");
+    const e:any=w.ed=document.createElement("native-more-info-card-editor");
+    for(const node of [c,e]){node.hass=h;node.setConfig(cfg);document.body.append(node)}
+    e.addEventListener("config-changed",(ev:any)=>{w.cfg=ev.detail.config;c.setConfig(w.cfg)});
+  });
+  const form=page.locator("ha-form");
+  const select=(view:string)=>form.evaluate((f:any,v)=>f.dispatchEvent(new CustomEvent("value-changed",
+    {detail:{value:{...f.data,view:v}}})),view);
+  await expect(page.locator("ha-more-info-details")).toHaveCount(1);
+  await expect(page.locator(".card-actions,ha-more-info-info")).toHaveCount(0);
+  expect(await form.evaluate((f:any)=>f.schema.map((s:any)=>s.name))).toEqual(["entity","view","show_name","name"]);
+  await select("info");
+  await expect(page.locator("ha-more-info-info")).toHaveCount(1);
+  await expect(page.locator(".card-actions")).toHaveCount(1);
+  expect(await page.evaluate(()=>(window as any).cfg)).toEqual({entity:"cover.a",details:"expanded",show_buttons:false,name:"Gate",show_name:true});
+  await select("related");
+  await expect(page.locator("ha-more-info-related")).toHaveJSProperty("params",{entityId:"cover.a"});
+  await expect(page.locator(".card-actions,ha-more-info-details,ha-more-info-info")).toHaveCount(0);
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.demo.hass={...w.demo.hass,user:{id:"a",is_admin:false}};
+  });
+  await expect(page.locator("ha-more-info-related")).toHaveCount(0);
+  await expect(page.locator("ha-alert")).toContainText("unavailable");
+});
+
+test("media folders, back, playback, preview and teardown stay local to the selected player",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.defineNative();
+    w.picks=[];
+    customElements.define("more-info-media_player",class extends HTMLElement {
+      stateObj:any;
+      _showBrowseMedia(){
+        this.dispatchEvent(new CustomEvent("show-dialog",{detail:{
+          dialogTag:"dialog-media-player-browse",
+          dialogImport:async()=>customElements.define("ha-media-player-browse",class extends HTMLElement {
+            action="";navigateIds=[];entityId="";
+          }),
+          dialogParams:{action:"play",entityId:this.stateObj.entity_id,
+            mediaPickedCallback:async(d:any)=>w.picks.push([this.stateObj.entity_id,d.item.media_content_id])}
+        }}));
+      }
+    });
+    const id="media_player.a";
+    const h=w.hassFor();
+    h.states[id]={entity_id:id,state:"idle",attributes:{supported_features:131072}};
+    const card:any=w.demo=document.createElement("native-more-info-card");
+    card.hass=h;card.setConfig({entity:id,view:"media_browser"});document.body.append(card);
+    w.pick=(el:any)=>el.dispatchEvent(new CustomEvent("media-picked",{detail:{item:{media_content_id:"track",media_content_type:"music"}}}));
+  });
+  const browser=page.locator("ha-media-player-browse");
+  await expect(browser).toHaveJSProperty("entityId","media_player.a");
+  await browser.evaluate((el:any)=>{
+    const w=window as any;w.original=el;
+    el.dispatchEvent(new CustomEvent("media-browsed",{detail:{ids:[...el.navigateIds,{media_content_id:"albums"}]}}));
+    w.demo.hass={...w.demo.hass};
+  });
+  await page.getByText("Back",{exact:true}).click();
+  expect(await browser.evaluate((el:any)=>el.navigateIds.length)).toBe(1);
+  await browser.evaluate(el=>(window as any).pick(el));
+  await page.evaluate(()=>{const w=window as any;w.demo.preview=true;w.pick(w.original)});
+  await expect(browser).toHaveJSProperty("inert",true);
+  await browser.evaluate(el=>(window as any).pick(el));
+  await page.evaluate(()=>{const w=window as any;w.demo.setConfig({entity:"cover.a"})});
+  await expect(browser).toHaveCount(0);
+  expect(await page.evaluate(()=>(window as any).picks)).toEqual([["media_player.a","track"]]);
+});
+
+test("missing child imports fail visibly, retry and ignore late completions",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any; w.defineNative();
+    customElements.define("more-info-vacuum",class extends HTMLElement {
+      _handleCleanAreas(){
+        if(!w.enabled)return;
+        this.dispatchEvent(new CustomEvent("show-child-view",{detail:{
+          viewTag:"ha-more-info-view-vacuum-clean-areas",
+          viewImport:()=>new Promise<void>(resolve=>{w.finish=()=>{
+            customElements.define("ha-more-info-view-vacuum-clean-areas",class extends HTMLElement {params=null;hass=null});
+            resolve();
+          }})
+        }}));
+      }
+    });
+    const h=w.hassFor(),id="vacuum.rooms";
+    h.states[id]={entity_id:id,state:"idle",attributes:{supported_features:16384}};
+    const c:any=w.demo=document.createElement("native-more-info-card");
+    c.hass=h;c.setConfig({entity:id,view:"clean_areas"});document.body.append(c);
+  });
+  await expect(page.locator("ha-alert")).toContainText("could not be loaded");
+  await page.evaluate(()=>{(window as any).enabled=true});
+  await page.getByText("Retry",{exact:true}).click();
+  await page.waitForFunction(()=>!!(window as any).finish);
+  await page.evaluate(()=>{const w=window as any;w.demo.setConfig({entity:"cover.a"});w.finish()});
+  await expect(page.locator("ha-more-info-info")).toHaveJSProperty("entityId","cover.a");
+  await expect(page.locator("ha-more-info-view-vacuum-clean-areas")).toHaveCount(0);
+});

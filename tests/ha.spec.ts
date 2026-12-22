@@ -245,6 +245,19 @@ test('real HA: cold start, native controls, correct state and interaction',async
   await expect(editor.getByText("Show name",{exact:true})).toBeVisible();
   await expect(editor.getByText("Show action buttons",{exact:true})).toBeVisible();
   await expect(editor.getByText("Show favorite positions",{exact:true})).toBeVisible();
+  const form=editor.locator("ha-form");
+  const setView=async(view:string)=>form.evaluate((el:any,v)=>{
+    el.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...el.data,view:v}}}));
+  },view);
+  await expect(editor.locator("ha-selector-select")).toHaveCount(2);
+  await setView("details");
+  const sample=page.locator("hui-dialog-edit-card native-more-info-card");
+  await expect(sample.locator("ha-more-info-details")).toHaveJSProperty("inert",true);
+  await expect(sample.locator("ha-more-info-info,.card-actions")).toHaveCount(0);
+  await expect(editor.locator("ha-selector-select")).toHaveCount(1);
+  await setView("info");
+  await expect(sample.locator("ha-more-info-info")).toHaveJSProperty("inert",true);
+  await expect(editor.locator("ha-selector-select")).toHaveCount(2);
   const nameSwitch=editor.locator("ha-selector-boolean").filter({hasText:"Show name"});
   const nameInput=editor.locator("ha-selector-text input");
   await expect(nameInput).toHaveCount(0);

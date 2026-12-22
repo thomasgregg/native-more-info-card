@@ -73,10 +73,7 @@ async function requestView(doc, view, hass, id) {
   const media = view === "media_browser";
   const voice = view === "voice_assistants";
   if (!media && registry.get(spec.tag)) return;
-  if (!media && !voice && view !== "clean_areas") {
-    if (!registry.get(spec.tag)) throw new Error("Missing native view");
-    return;
-  }
+  if (!media && !voice && view !== "clean_areas") throw new Error("Missing native view");
   const owner = voice ? "entity-registry-settings-editor" : "more-info-" + id.split(".")[0];
   if (!registry.get(owner) && "domain" in spec) {
     const helpers = await win.loadCardHelpers?.();
@@ -107,7 +104,11 @@ async function requestView(doc, view, hass, id) {
     const pick = params.mediaPickedCallback;
     return (detail, current) => {
       Object.assign(control, { _api: current });
-      return pick(detail);
+      try {
+        return pick(detail);
+      } finally {
+        Object.assign(control, { _api: void 0 });
+      }
     };
   }
   if (request?.viewTag !== spec.tag) throw new Error("Incompatible child view");
@@ -304,21 +305,25 @@ function createAlternate(body, name, id, hass, pick, current) {
     browser.style.height = "min(65dvh, 30rem)";
     const back = doc.createElement("ha-button");
     back.setAttribute("appearance", "plain");
-    back.textContent = localize(hass, "back");
-    back.hidden = true;
+    const updateBack = () => {
+      if (browser.navigateIds.length < 2) back.remove();
+      else if (!back.isConnected) {
+        back.textContent = localize(current() ?? hass, "back");
+        body.insertBefore(back, browser);
+      }
+    };
     back.addEventListener("click", () => {
       if (!current() || browser.navigateIds.length < 2) return;
       browser.navigateIds = browser.navigateIds.slice(0, -1);
-      back.hidden = browser.navigateIds.length < 2;
+      updateBack();
     });
-    body.append(back);
     browser.addEventListener("media-browsed", (event) => {
       event.stopPropagation();
       const { ids, current: item } = event.detail ?? {};
       if (!browser.isConnected || !Array.isArray(ids) || !ids.length) return;
       if (item && ids !== browser.navigateIds) return;
       browser.navigateIds = ids;
-      back.hidden = ids.length < 2;
+      updateBack();
     });
     browser.addEventListener("media-picked", async (event) => {
       event.stopPropagation();
@@ -1760,7 +1765,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
       this.resizeObserver = void 0;
       this.observeSize();
     }
-    this.body.inert = false;
+    this.body.inert = view !== "info" && this.isPreview;
     if (!entity) {
       if (this.native || this.alternate || this.camera || this.loading || this.failed) this.reset();
       this.showStatus("missing");
@@ -1778,6 +1783,11 @@ var NativeMoreInfoCard = class extends HTMLElement {
       this.connection = hass.connection;
       if (this.alternate) {
         if ("hass" in this.alternate && this.alternate.hass !== hass) this.alternate.hass = hass;
+        if (view === "media_browser") {
+          const back = this.body.querySelector(":scope > ha-button");
+          const label = localize(hass, "back");
+          if (back && back.textContent !== label) back.textContent = label;
+        }
         this.clearStatus();
         return;
       }
@@ -1853,7 +1863,6 @@ var NativeMoreInfoCard = class extends HTMLElement {
         this.measureSize();
         return;
       }
-      if (generation !== this.generation || !this.isConnected) return;
       this.loading = false;
       if (this.offline() || !this.currentHass?.states?.[id]) {
         this.render();

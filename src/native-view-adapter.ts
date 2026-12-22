@@ -43,14 +43,18 @@ export function createAlternate(
     browser.style.height = "min(65dvh, 30rem)";
     const back = doc.createElement("ha-button");
     back.setAttribute("appearance","plain");
-    back.textContent = localize(hass,"back");
-    back.hidden = true;
+    const updateBack = () => {
+      if (browser.navigateIds.length < 2) back.remove();
+      else if (!back.isConnected) {
+        back.textContent = localize(current() ?? hass,"back");
+        body.insertBefore(back,browser);
+      }
+    };
     back.addEventListener("click", () => {
       if (!current() || browser.navigateIds.length < 2) return;
       browser.navigateIds = browser.navigateIds.slice(0,-1);
-      back.hidden = browser.navigateIds.length < 2;
+      updateBack();
     });
-    body.append(back);
     browser.addEventListener("media-browsed", event => {
       event.stopPropagation();
       const { ids, current: item } = (event as CustomEvent).detail ?? {};
@@ -59,7 +63,7 @@ export function createAlternate(
       // navigate the user to a folder they have already left.
       if (item && ids !== browser.navigateIds) return;
       browser.navigateIds = ids;
-      back.hidden = ids.length < 2;
+      updateBack();
     });
     browser.addEventListener("media-picked", async event => {
       event.stopPropagation();

@@ -22,10 +22,7 @@ async function requestView(doc: Document, view: View, hass: Hass, id: string) {
   const media = view === "media_browser";
   const voice = view === "voice_assistants";
   if (!media && registry.get(spec.tag)) return;
-  if (!media && !voice && view !== "clean_areas") {
-    if (!registry.get(spec.tag)) throw new Error("Missing native view");
-    return;
-  }
+  if (!media && !voice && view !== "clean_areas") throw new Error("Missing native view");
   const owner = voice ? "entity-registry-settings-editor" : "more-info-" + id.split(".")[0];
   if (!registry.get(owner) && "domain" in spec) {
     const helpers = await win.loadCardHelpers?.();
@@ -59,7 +56,8 @@ async function requestView(doc: Document, view: View, hass: Hass, id: string) {
     // Supply the current API only at the time of an intentional selection.
     return (detail: unknown, current: Hass) => {
       Object.assign(control, { _api: current });
-      return pick(detail);
+      try { return pick(detail); }
+      finally { Object.assign(control, { _api: undefined }); }
     };
   }
   if (request?.viewTag !== spec.tag) throw new Error("Incompatible child view");

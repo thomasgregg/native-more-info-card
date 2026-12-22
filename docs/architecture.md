@@ -1,6 +1,6 @@
 # Architecture and validation
 
-The card embeds Home Assistant’s [Information view](https://github.com/home-assistant/frontend/blob/20261125.5/src/dialogs/more-info/ha-more-info-info.ts) and optionally its Details view. Home Assistant renders the controls and handles interactions, permissions, confirmations and service calls. The card manages configuration, visibility, layout and the lifetime of those views. The [README diagram](../README.md#native-first-design) shows how the pieces fit together.
+By default, the card embeds Home Assistant’s [Information view](https://github.com/home-assistant/frontend/blob/20261125.5/src/dialogs/more-info/ha-more-info-info.ts) and optionally its Details view. Home Assistant renders the controls and handles interactions, permissions, confirmations and service calls. The card manages configuration, visibility, layout and the lifetime of those views. The [README diagram](../README.md#native-first-design) shows how the pieces fit together.
 
 ## From entity selection to rendering
 
@@ -8,6 +8,14 @@ The card embeds Home Assistant’s [Information view](https://github.com/home-as
 2. The [card](../src/native-more-info-card.ts) creates an `ha-card` shell. The [loader](../src/native-info-loader.ts) shares a pending wait for `ha-more-info-info` across cards. If the component fails to load, the card offers a retry and a link to the normal More Info dialog.
 3. The [adapter](../src/native-info-adapter.ts) sets the entity ID and passes through the original `hass` object. Home Assistant’s [router](https://github.com/home-assistant/frontend/blob/20261125.5/src/dialogs/more-info/more-info-content.ts) selects and loads the entity control. The [registry helper](../src/entity-registry.ts) shares in-flight requests for the same connection and entity. It discards completed requests so later lookups can get fresh metadata.
 4. Ordinary state, theme and visibility updates reuse the mounted view. Entity changes and disconnection release observers, controllers and local overrides. Generation checks prevent a late load or registry response from updating a replacement view.
+
+## Selecting a primary view
+
+The [view registry](../src/native-views.ts) describes HA tags, target properties, entity features and account conditions for the editor and runtime. It is independent of the visibility profiles. Only the default Information view mounts the control inspector and expansion panel. An entity or view change invalidates pending work. Alternate views also unmount when access changes or HA disconnects.
+
+The [view loader](../src/native-view-loader.ts) uses the already registered More Info modules where possible. Media, vacuum and voice settings rely on internal frontend handlers. A detached native owner emits its request locally. The card validates the expected request and invokes HA’s own importer. Nothing is clicked or attached to the live dialog. The media callback is used only for a selection on the current live card. The [adapter](../src/native-view-adapter.ts) owns the local path and Back button. It gives HA’s virtualized media library a viewport, leaving scrolling to HA. This is the exception to the usual intrinsic sizing rule.
+
+The supported contracts are pinned to the test baseline. An incompatible request or missing definition goes through the normal loading failure UI. Never accept arbitrary tags, handlers or imports from card YAML. Entity settings and vacuum mapping require the dialog’s unsaved-change tracking. Code prompts require an explicit operation. Keep those flows in the original dialog.
 
 ## Adaptive visibility and editor
 
@@ -36,7 +44,7 @@ Home Assistant places the member grid immediately after the entity control in th
 
 ## Spacing and sizing
 
-The card keeps content in normal document flow. It adds no fixed content height or internal scrollbar. The cover wrapper can shrink to the available width. Assist and media players request a full-width section because their native controls can overflow narrow cards.
+The default view keeps content in normal document flow. It adds no fixed content height or internal scrollbar. The cover wrapper can shrink to the available width. Assist and media players request a full-width section because their native controls can overflow narrow cards.
 
 ### Spacing between sections
 

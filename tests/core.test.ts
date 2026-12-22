@@ -1,3 +1,4 @@
+import { supportsView, viewNames } from "../src/native-views.ts";
 import { cardSize, contentRows, gridOptions, pickerCardSize, PICKER_MAX_ROWS } from "../src/card-layout.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -184,8 +185,6 @@ test("Details is optional and accepts only its three documented modes", () => {
   assert.equal(localize({states:{},language:"de"},"collapsed"),"Eingeklappt");
   assert.equal(localize({states:{},language:"it",localize:k=>k.endsWith(".details")?"Dettagli":undefined},"details"),"Dettagli");
 });
-
-import { supportsView, viewNames } from "../src/native-views.ts";
 
 test("view names are fixed, default routing stays open and choices follow HA capabilities",()=>{
   for (const view of viewNames) assert.equal(validateConfig({entity:"lock.test", view}).view,view);

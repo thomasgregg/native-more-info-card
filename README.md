@@ -70,6 +70,7 @@ entity: light.living_room
 | Option | Default | What it does |
 | --- | --- | --- |
 | `entity` | Required | Selects the Home Assistant entity. |
+| `view` | `info` | Selects the [primary view](#choose-a-view) in the beta. |
 | `show_name` | `false` | Shows a title above the controls. |
 | `name` | Entity name | Overrides the title on this card when Show name is on. |
 | `show_state` | `true` | Shows the state and last-changed time. Turn it off to hide both, even when the entity is unknown or unavailable. |
@@ -81,6 +82,36 @@ entity: light.living_room
 | `show_history` | `true` | Shows the history graph. |
 | `show_logbook` | `true` | Shows recent events under Activity. |
 | `details` | `hidden` | Sets the initial view of [Details](#entity-details). Choose `hidden`, `collapsed` or `expanded`. |
+
+### Choose a view
+
+Available in the **0.5.0 beta**. Select the entity first, then choose **View**. The selected screen fills the card. Only the default **More Info** view uses the control visibility switches and optional expandable Details row. Switching back restores those settings. Show name and Name work across views.
+
+| View | YAML value | Availability |
+| --- | --- | --- |
+| More Info | `info` | Default for all entities. Omit `view` for the same behavior. |
+| Media browser | `media_browser` | Players with media browsing. Browse folders and use Back to return. Selecting media can immediately start playback on the chosen player. |
+| Clean areas | `clean_areas` | Vacuums with area cleaning. Configure mappings in HA, select rooms in order and press Start. |
+| History & activity | `history` | Uses HA’s combined view for one entity. HA may show just one section, depending on the entity and loaded integrations. |
+| Details | `details` | Native state information and attributes as the entire card. |
+| Related | `related` | Administrators can inspect linked items such as automations, devices and scripts. |
+| Add to | `add_to` | HA destinations for administrators and actions exposed by supported Companion clients. |
+| Voice assistants | `voice_assistants` | Administrators with a registered entity. Changes to exposure and aliases affect the real entity. |
+
+```yaml
+type: custom:native-more-info-card
+entity: media_player.kitchen
+view: media_browser
+show_name: true
+```
+
+```yaml
+type: custom:native-more-info-card
+entity: vacuum.downstairs
+view: clean_areas
+```
+
+Save the card to use the selected view. The editor preview is passive. Changing to an incompatible entity in the editor restores More Info. A saved view unavailable to the current viewer shows a message instead of switching to different controls. If a native component fails to load, try Retry or open More Info. The media browser has its own scrolling library. Give it a full-width section on narrow dashboards.
 
 ### Visual editor example
 
@@ -298,16 +329,19 @@ Physical phones, desktop Safari, non-admin permissions and integration-specific 
 
 ### Native-first design
 
-Home Assistant renders the controls and handles permissions, confirmations and service calls. The card embeds the Information view, applies your visibility settings and measures the result for the dashboard. It loads Details only when expanded.
+Home Assistant renders the controls and handles permissions, confirmations and service calls. The card mounts one selected view and measures it for the dashboard. The default Information view applies your visibility settings and loads optional Details when expanded.
 
 ```mermaid
 flowchart TD
     Config["Visual editor or YAML"] --> Card["Native More Info Card"]
     Data["Home Assistant state and registry"] --> Card
-    Card --> Info["Native Information view"]
+    Card --> Choice{"Selected view"}
+    Choice --> Info["Native Information view"]
+    Choice --> Other["Alternate native view"]
+    Other --> Layout["Dashboard layout"]
     Info --> Controls["Entity controls"]
     Info --> Members["Group member tiles, when available"]
-    Card --> Details["Details, when expanded"]
+    Info --> Details["Details, when expanded"]
     Controls --> Layout["Dashboard layout"]
     Members --> Layout
     Details --> Layout
