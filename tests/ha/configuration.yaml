@@ -58,6 +58,15 @@ input_number:
     max: 100
     step: 1
     initial: 50
+# Give the README editor preview a registered group with native favorites.
+cover:
+  - platform: group
+    name: Upstairs shutters
+    unique_id: upstairs_shutters
+    device_class: shutter
+    entities:
+      - cover.lab_shutter
+      - cover.lab_second_shutter
 template:
   - cover:
       - name: Lab Shutter
@@ -85,6 +94,14 @@ template:
           target: {entity_id: input_number.cover_a_tilt}
           data:
             value: "{{ tilt }}"
+      - name: Lab Second Shutter
+        unique_id: lab_second_shutter
+        device_class: shutter
+        position: "{{ states('input_number.cover_a_position') | int(0) }}"
+        open_cover:
+          event: test_second_shutter_open
+        close_cover:
+          event: test_second_shutter_close
       - name: Lab Gate
         unique_id: lab_gate
         device_class: gate
