@@ -11,7 +11,7 @@
 
 [Features](#features) · [Installation](#installation) · [Configuration](#configuration) · [Examples](#examples) · [Layout and sizing](#layout-and-sizing)
 
-[Native behavior](#native-behavior) · [Compatibility](#compatibility) · [Troubleshooting](#troubleshooting) · [Architecture](#architecture-and-development) · [Comparison](#comparing-more-info-cards)
+[Using the card](#using-the-card) · [Compatibility](#compatibility) · [Troubleshooting](#troubleshooting) · [Architecture](#architecture-and-development) · [Comparison](#comparing-more-info-cards)
 
 <img src="docs/images/hero.webp" alt="An annotated native shutter showing configurable groups, alongside overlapping light, climate, vacuum, timer and humidifier cards." width="100%">
 
@@ -165,7 +165,7 @@ show_buttons: false
 
 The shutter on the left shows all its controls. To get the layout on the right, turn off Show state, Show action buttons and Show favorite positions. Shutters that support both position and tilt keep the mode selector.
 
-<img src="docs/images/adaptive-visibility.webp" alt="The same simulated shutter with all native groups visible on the left and only its optional name and graphical control visible on the right. The annotated groups are name, state and last changed, graphical control, action buttons and favorite positions." width="100%">
+<img src="docs/images/shutter-controls.png" alt="The same shutter with all controls on the left and only the title, graphic and position or tilt selector on the right." width="100%">
 
 ```yaml
 type: custom:native-more-info-card
@@ -200,11 +200,7 @@ Expand Details to copy the entity ID, check the last change or inspect attribute
 
 <img src="docs/images/shutter-details.png" alt="The shutter is 100% open with Details collapsed on the left. The expanded section on the right shows its entity ID, state, timestamps and attributes." width="100%">
 
-| Editor setting | YAML | When the card loads |
-| --- | --- | --- |
-| Hidden (default) | Omit `details` or use `details: hidden` | No Details row. |
-| Collapsed | `details: collapsed` | Tap the row to expand it. |
-| Expanded | `details: expanded` | Information is already visible. |
+Choose Collapsed to show the row on the left. Tap it to see the information on the right.
 
 ```yaml
 type: custom:native-more-info-card
@@ -212,7 +208,7 @@ entity: cover.lab_shutter
 details: collapsed
 ```
 
-Tap `{}` to view read-only YAML. Closing Details resets the view to grouped rows. Each card opens independently.
+Use `details: expanded` to show the information immediately, or omit `details` to hide the row. Tap `{}` to view read-only YAML. Closing Details restores the grouped view.
 
 ## Layout and sizing
 
@@ -220,7 +216,7 @@ In a Sections dashboard, open the Layout tab to set the width. The card starts a
 
 ### Half-width Sections card
 
-Set each card to 6 columns and place them next to each other in the same section. Use the [gate example](#gate-with-action-buttons) with the same grid options for the left card. The YAML below configures the shutter on the right.
+Give each card 6 columns in the same section. Both devices in this example have Open and Close buttons, so the cards line up at their natural height. Use the YAML below for the shutter and the same `grid_options` for the [gate](#gate-with-action-buttons).
 
 <p align="center">
   <img src="docs/images/half-width.png" alt="A driveway gate and an office shutter side by side, each using six columns of a section." width="504">
@@ -232,7 +228,6 @@ entity: cover.office
 show_name: true
 name: Office shutter
 show_state: false
-show_buttons: false
 show_favorites: false
 grid_options:
   columns: 6
@@ -241,13 +236,15 @@ grid_options:
 
 ### Native width requirements
 
-The cover graphic scales to fit. Assist and media player controls can overflow on narrow cards. Give them the full section width where possible. In [layout tests](docs/domain-audit.md), these controls fit at 420 px but could overflow at 246 px.
+In a Sections dashboard, the card requests a minimum of 6 columns for most entities and 12 columns for Assist and media players. The cover graphic scales to fit. Other controls follow Home Assistant’s layout, so check the preview at your chosen width.
+
+In our [layout tests](docs/domain-audit.md), 53 of the 55 examples fit at 246 px, including lights, thermostats, fans, covers, sensors and vacuums. Only the Assist chat and the media player’s bottom controls overflowed. All 55 examples fit at 420 px.
 
 ### Home Assistant's eight-row editor limit
 
 The row picker stops at eight. The dashboard can still grow taller when Fit height to content is on. For fixed rows, the editor uses the measured preview height as a minimum. Explicit YAML constraints can override it.
 
-## Native behavior
+## Using the card
 
 ### What each entity shows
 
