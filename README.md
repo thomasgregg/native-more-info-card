@@ -83,40 +83,40 @@ entity: cover.living_room
 | `show_buttons` | `true` | Recognized native action-button group (when available) |
 | `show_favorites` | `true` | Native favorites or presets, when available |
 | `show_secondary_controls` | `true` | Recognized additional native controls |
-| `show_members` | `true` | **[Show group members](#group-members)** displays individual tiles below the group controls. |
+| `show_members` | `true` | [Show group members](#group-members) displays individual tiles below the group controls. |
 | `show_history` | `true` | Native history when available |
 | `show_logbook` | `true` | Native activity when available |
 | `details` | `hidden` | Initial display of [Details](#entity-details). Choose `hidden`, `collapsed` or `expanded`. |
 
 ### Visual editor example
 
-The editor shows the options supported by the selected entity. Here, a single shutter has the custom card title **Office shutter** and **Details** set to **Collapsed**.
+The editor shows the options supported by the selected entity. In this example, the card is named “Office shutter” and Details is set to Collapsed.
 
 <img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor with Details set to Collapsed and a closed Details row below the Office shutter controls." width="100%">
 
-Select a group with individual member tiles to see **[Show group members](#group-members)**. Turn it off to hide the tiles and keep the shared controls. The preview updates immediately.
+Select a group with individual member tiles to see [Show group members](#group-members). Turn it off to hide the tiles and keep the shared controls. The preview updates immediately.
 
-The preview cannot operate devices. Tap **Details** to expand or collapse it and **{}** to view read-only YAML. These actions leave the saved starting position unchanged.
+The preview cannot operate devices. Tap Details to expand or collapse it and `{}` to view read-only YAML. These actions leave the saved starting position unchanged.
 
-- **Show name** uses the entity’s friendly name when the name field is blank. A custom name applies only to this card and is kept when you turn the switch off.
-- **Show action buttons** controls the entire row, including Stop or Pause. Hidden actions remain available in Home Assistant’s More Info dialog. The editor keeps saved settings for temporarily unavailable controls.
-- **Details** always has a selection, indicated by the asterisk. Choosing **Hidden** restores the default and removes `details` from the card YAML.
+- Leave the name field blank to use the entity’s friendly name. A custom name applies only to this card and is kept when you turn off Show name.
+- Turn off Show action buttons to hide the whole row, including Stop or Pause. These actions remain available in Home Assistant’s More Info dialog. The editor keeps your settings if a control becomes temporarily unavailable.
+- The asterisk next to Details means a selection is required. Choosing Hidden restores the default and removes `details` from the card YAML.
 
 ## Examples
 
 ### Entity details
 
-Use **Details** to check a shutter’s position, see when it last changed or copy its entity ID without leaving the dashboard.
+Use Details to check a shutter’s position, see when it last changed or copy its entity ID without leaving the dashboard.
 
-The left panel shows the shutter card with **Details** collapsed. The right panel shows just the section that opens when you tap **Details**.
+The left panel shows the card with Details collapsed. The right panel shows what opens when you tap that row.
 
 <img src="docs/images/shutter-details.png" alt="The shutter is 100% open with Details collapsed on the left. The expanded section on the right shows its entity ID, state, timestamps and attributes." width="100%">
 
 | Editor setting | YAML | When the card loads |
 | --- | --- | --- |
-| **Hidden** (default) | Omit `details` or use `details: hidden` | The card has no Details row. |
-| **Collapsed** | `details: collapsed` | Tap **Details** to see the entity information. |
-| **Expanded** | `details: expanded` | The information is already visible. Tap **Details** to close it. |
+| Hidden (default) | Omit `details` or use `details: hidden` | The card has no Details row. |
+| Collapsed | `details: collapsed` | Tap Details to see the entity information. |
+| Expanded | `details: expanded` | The information is already visible. Tap Details to close it. |
 
 To reproduce the example, replace `cover.lab_shutter` with your own entity ID.
 
@@ -126,7 +126,7 @@ entity: cover.lab_shutter
 details: collapsed
 ```
 
-To hide the state above the controls, add `show_state: false`. You can still see the state and attributes in **Details**. Tap the braces button (`{}`) to switch between the grouped rows and read-only YAML. Each card opens and closes independently. Closing **Details** resets the view to the grouped rows.
+To hide the state above the controls, add `show_state: false`. You can still see the state and attributes in Details. Tap the braces button (`{}`) to switch between the grouped rows and read-only YAML. Each card opens and closes independently. Closing Details resets the view to the grouped rows.
 
 ### Full cover control
 
@@ -145,7 +145,7 @@ name: Shutter
 
 ### Compact graphical control
 
-Using the same entity, turn off **Show state**, **Show action buttons**, and **Show favorite positions** in the visual editor. The native graphical control and optional name remain visible, and the card fits its remaining content.
+Using the same entity, turn off Show state, Show action buttons, and Show favorite positions in the visual editor. The native graphical control and optional name remain visible, and the card fits its remaining content.
 
 ```yaml
 type: custom:native-more-info-card
@@ -178,9 +178,9 @@ Both cards control the same four living room lamps. The card on the left also le
 
 <img src="docs/images/group-members.png" alt="Two Living room cards. With Show group members on, four individual bulb tiles appear below the dimmer and power button. With it off, only the group controls remain." width="100%">
 
-**In the visual editor**, select the group entity and turn off **Show group members**. The preview updates immediately. You can toggle the switch to compare both layouts before selecting **Save**.
+In the visual editor, select the group entity and turn off Show group members. The preview updates immediately. You can toggle the switch to compare both layouts before selecting Save.
 
-**In YAML**, add `show_members: false` to your card. To reproduce the right-hand example, replace `light.living_room` with your light group’s entity ID.
+In YAML, add `show_members: false` to your card. To reproduce the right-hand example, replace `light.living_room` with your light group’s entity ID.
 
 ```yaml
 type: custom:native-more-info-card
@@ -189,9 +189,9 @@ show_name: true
 show_members: false
 ```
 
-Omit `show_members` or set it to `true` to restore the tiles. The setting affects only this card. You can always open the group’s full **More Info** dialog to adjust a single bulb.
+Omit `show_members` or set it to `true` to restore the tiles. The setting affects only this card. You can always open the group’s full More Info dialog to adjust a single bulb.
 
-**Don’t see the switch?** It appears only when Home Assistant shows a grid of member tiles for the selected entity. This also works for cover and switch groups with that grid. Old-style `group.*` entities use a separate list and don’t have this option.
+The switch appears only when Home Assistant shows a grid of member tiles for the selected entity. This also works for cover and switch groups with that grid. Old-style `group.*` entities use a separate list and don’t have this option.
 
 ### Visibility beyond covers
 
@@ -250,7 +250,7 @@ grid_options:
 
 ## Layout and sizing
 
-Cards default to the full width of a section and fit their content. You can change their width in Home Assistant's **Layout** tab. **Fit height to content** is recommended, because the card calculates the height of its visible native controls, including changes in theme, language and width.
+Cards fill the section width by default. To change the width, open the Layout tab. Leave Fit height to content enabled so the card adjusts when you change the visible controls, theme, language or width.
 
 Numeric row counts use the measured preview height as a minimum, so an undersized cell can expand instead of clipping the contents. The native cover graphical control scales to the available width. Other components retain their native geometry. The card does not replace Home Assistant's layout editor.
 
@@ -277,13 +277,13 @@ Home Assistant’s graphical row picker shows up to eight rows. The card can gro
 | 8 rows | 8 rows |
 | More than 8 rows | 8 rows |
 
-A card can still grow beyond eight rows without clipping or internal scrolling. With **Fit height to content** enabled, this picker limit does not affect the dashboard. Explicit YAML grid constraints can override Home Assistant's recommended minimum.
+A card can still grow beyond eight rows without clipping or internal scrolling. With Fit height to content enabled, this picker limit does not affect the dashboard. Explicit YAML grid constraints can override Home Assistant's recommended minimum.
 
 ## Themes and languages
 
 The card inherits the active Home Assistant theme, including custom themes and automatic system dark mode. It uses native typography, colors and card surfaces, without an independent theme or color scheme.
 
-The configuration editor and card-specific messages are translated into **English, German and French**. Home Assistant provides the translations for the embedded controls, state values and timestamps. Other languages use native translations where available, with English fallback for card-specific messages. Right-to-left direction is inherited from Home Assistant.
+The configuration editor and card-specific messages are translated into English, German and French. Home Assistant provides the translations for the embedded controls, state values and timestamps. Other languages use native translations where available, with English fallback for card-specific messages. Right-to-left direction is inherited from Home Assistant.
 
 Theme and language changes update the existing native controls without remounting them.
 
@@ -361,8 +361,8 @@ If a native visibility layout changes unexpectedly, the card deliberately leaves
 | Custom element doesn't exist | Check the resource URL, refresh the frontend and make sure only one card resource is loaded. |
 | No card in the card picker | Verify the Marketplace installation or manual resource and reload the dashboard. |
 | A visibility option is missing | The selected entity may not expose a recognized component for that capability. Check its normal More Info dialog. |
-| Details is missing | In the editor, change **Details** from **Hidden** to **Collapsed** or **Expanded**. If the selector is missing, refresh the dashboard. |
-| Stop is missing | Enable **Show action buttons** on a cover that supports Stop. |
+| Details is missing | In the editor, change Details from Hidden to Collapsed or Expanded. If the selector is missing, refresh the dashboard. |
+| Stop is missing | Enable Show action buttons on a cover that supports Stop. |
 | The row picker shows fewer rows than the card needs | Enable Fit height to content. See the eight-row limitation above. |
 | Controls look different after an HA update | Compare the entity's normal More Info dialog; report any card-specific regression. |
 
