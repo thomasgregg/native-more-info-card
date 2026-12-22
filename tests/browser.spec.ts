@@ -142,7 +142,7 @@ test("adaptive editor preserves hidden config and never mounts native controls",
     w.changes=[];w.editor.addEventListener("config-changed",(e:any)=>w.changes.push(e.detail.config));
   });
   const form=page.locator("ha-form");
-  await expect.poll(()=>form.evaluate((e:any)=>e.schema.map((s:any)=>s.name))).toEqual(["entity","show_name","show_state","show_control","show_buttons","show_favorites","details"]);
+  await expect.poll(()=>form.evaluate((e:any)=>e.schema.map((s:any)=>s.name))).toEqual(["entity","view","show_name","show_state","show_control","show_buttons","show_favorites","details"]);
   await page.evaluate(()=>{
     const w=window as any;const f=w.editor.querySelector("ha-form");
     f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,show_buttons:false}},bubbles:true}));
@@ -152,7 +152,7 @@ test("adaptive editor preserves hidden config and never mounts native controls",
     const w=window as any;const f=w.editor.querySelector("ha-form");
     f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,entity:"cover.b"}},bubbles:true}));
   });
-  await expect.poll(()=>form.evaluate((e:any)=>e.schema.map((s:any)=>s.name))).toEqual(["entity","show_name","show_state","show_control","show_buttons","details"]);
+  await expect.poll(()=>form.evaluate((e:any)=>e.schema.map((s:any)=>s.name))).toEqual(["entity","view","show_name","show_state","show_control","show_buttons","details"]);
   await expect(page.locator("native-more-info-card-editor ha-alert")).toHaveCount(0);
   expect(await page.evaluate(()=> (window as any).changes[1])).toEqual({entity:"cover.b",show_favorites:false,grid_options:{columns:6},show_buttons:false});
   await page.evaluate(()=>{
@@ -352,7 +352,7 @@ test("native visibility detects lazy domain controls, scopes discovery to its ed
   await expect(control).toBeHidden();
   await expect(page.locator("ha-future-control")).toBeVisible();
   await expect(page.locator("ha-state-control-toggle")).toBeVisible();
-  await expect.poll(()=>page.evaluate(()=> (window as any).editor.querySelector("ha-form").schema.map((s:any)=>s.name))).toEqual(["entity","show_name","show_state","show_control","show_history","details"]);
+  await expect.poll(()=>page.evaluate(()=> (window as any).editor.querySelector("ha-form").schema.map((s:any)=>s.name))).toEqual(["entity","view","show_name","show_state","show_control","show_history","details"]);
   const menus=page.locator("ha-more-info-control-select-container");
   const fields=()=>page.evaluate(()=>(window as any).editor.querySelector("ha-form").schema.map((s:any)=>s.name));
   await expect(menus).toBeHidden();

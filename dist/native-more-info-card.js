@@ -1,3 +1,345 @@
+// src/async.ts
+async function bounded(promise, ms) {
+  let timer;
+  try {
+    return await Promise.race([
+      Promise.resolve(promise),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Native component loading timed out")), ms);
+      })
+    ]);
+  } finally {
+    if (timer !== void 0) clearTimeout(timer);
+  }
+}
+
+// src/native-info-loader.ts
+var INFO_TAG = "ha-more-info-info";
+var NativeInfoLoader = class {
+  pending;
+  registry;
+  timeout;
+  constructor(registry, timeout = 8e3) {
+    this.registry = registry;
+    this.timeout = timeout;
+  }
+  load() {
+    if (this.registry.get(INFO_TAG)) return Promise.resolve();
+    if (this.pending) return this.pending;
+    this.pending = bounded(this.registry.whenDefined(INFO_TAG), this.timeout).then(() => void 0).finally(() => {
+      this.pending = void 0;
+    });
+    return this.pending;
+  }
+};
+
+// src/native-views.ts
+var views = {
+  info: { tag: INFO_TAG, target: "entityId", entry: true },
+  media_browser: { tag: "ha-media-player-browse", target: "entityId", domain: "media_player", feature: 131072 },
+  clean_areas: { tag: "ha-more-info-view-vacuum-clean-areas", target: "params", domain: "vacuum", feature: 16384 },
+  history: { tag: "ha-more-info-history-and-logbook", target: "entityId" },
+  details: { tag: "ha-more-info-details", target: "params" },
+  related: { tag: "ha-more-info-related", target: "params", entry: true, admin: true },
+  add_to: { tag: "ha-more-info-add-to", target: "entityId" },
+  voice_assistants: { tag: "ha-more-info-view-voice-assistants", target: "params", entry: true, admin: true }
+};
+var viewNames = Object.keys(views);
+function isView(value) {
+  return typeof value === "string" && Object.hasOwn(views, value);
+}
+function supportsView(view, hass, id) {
+  const spec = views[view];
+  const domain = id.split(".")[0];
+  const admin = hass.user?.is_admin === true;
+  if ("admin" in spec && !admin) return false;
+  if ("domain" in spec) {
+    return domain === spec.domain && !!(Number(hass.states[id]?.attributes.supported_features) & spec.feature);
+  }
+  if (view === "history") {
+    const components = hass.config?.components;
+    return domain !== "camera" && domain !== "configurator" && (!components || components.includes("history") || components.includes("logbook") && domain !== "counter" && domain !== "proximity");
+  }
+  if (view === "add_to") return admin || hass.auth?.external?.config?.hasEntityAddTo === true;
+  if (view === "voice_assistants") return !!hass.entities?.[id];
+  return true;
+}
+
+// src/native-view-loader.ts
+async function requestView(doc, view, hass, id) {
+  const win = doc.defaultView;
+  const registry = win.customElements;
+  const spec = views[view];
+  const media = view === "media_browser";
+  const voice = view === "voice_assistants";
+  if (!media && registry.get(spec.tag)) return;
+  if (!media && !voice && view !== "clean_areas") {
+    if (!registry.get(spec.tag)) throw new Error("Missing native view");
+    return;
+  }
+  const owner = voice ? "entity-registry-settings-editor" : "more-info-" + id.split(".")[0];
+  if (!registry.get(owner) && "domain" in spec) {
+    const helpers = await win.loadCardHelpers?.();
+    helpers?.importMoreInfoControl(spec.domain);
+  }
+  await registry.whenDefined(owner);
+  const control = doc.createElement(owner);
+  const action = media ? "_showBrowseMedia" : voice ? "_handleVoiceAssistantsClicked" : "_handleCleanAreas";
+  const start = Reflect.get(control, action);
+  if (typeof start !== "function") throw new Error("Missing native navigation");
+  let request;
+  control.addEventListener(media ? "show-dialog" : "show-child-view", (event) => {
+    request = event.detail;
+  }, { once: true });
+  if (voice) Object.assign(control, { hass });
+  else {
+    Object.assign(control, { stateObj: hass.states[id] });
+    if (!media) Object.assign(control, { _i18n: { localize: hass.localize } });
+  }
+  start.call(control);
+  if (media) {
+    const params = request?.dialogParams;
+    if (request?.dialogTag !== "dialog-media-player-browse" || params?.entityId !== id || params.action !== "play" || typeof params.mediaPickedCallback !== "function") {
+      throw new Error("Incompatible media browser");
+    }
+    if (!registry.get(spec.tag)) await request.dialogImport?.();
+    if (!registry.get(spec.tag)) throw new Error("Missing browser");
+    const pick = params.mediaPickedCallback;
+    return (detail, current) => {
+      Object.assign(control, { _api: current });
+      return pick(detail);
+    };
+  }
+  if (request?.viewTag !== spec.tag) throw new Error("Incompatible child view");
+  await request.viewImport?.();
+  if (!registry.get(spec.tag)) throw new Error("Missing child view");
+}
+function loadView(doc, view, hass, id) {
+  return bounded(requestView(doc, view, hass, id), 8e3);
+}
+
+// src/translations/en.ts
+var en_default = {
+  view: "View",
+  info: "More Info (default)",
+  media_browser: "Media browser",
+  clean_areas: "Clean areas",
+  history: "History & activity",
+  related: "Related",
+  add_to: "Add to",
+  voice_assistants: "Voice assistants",
+  back: "Back",
+  play_error: "Unable to play this item.",
+  unavailable_view: "This view is unavailable for this entity or user.",
+  details: "Details",
+  hidden: "Hidden",
+  collapsed: "Collapsed",
+  expanded: "Expanded",
+  toggle_yaml: "Toggle YAML mode",
+  entity: "Entity",
+  name: "Name",
+  show_name: "Show name",
+  show_state: "Show state",
+  show_control: "Show main control",
+  show_cover_control: "Show graphical control",
+  show_cover_favorites: "Show favorite positions",
+  show_buttons: "Show action buttons",
+  show_favorites: "Show favorites",
+  show_secondary_controls: "Show additional controls",
+  show_members: "Show group members",
+  show_history: "Show history",
+  show_logbook: "Show activity",
+  loading: "Loading native controls\u2026",
+  missing: "Entity not available.",
+  offline: "Home Assistant is disconnected.",
+  incompatible: "Native controls could not be loaded. Open More Info or retry.",
+  retry: "Retry",
+  open: "Show more information",
+  select_entity: "Select an entity in the card editor.",
+  no_still: "No camera snapshot available."
+};
+
+// src/translations/de.ts
+var de_default = {
+  view: "Ansicht",
+  info: "Detailansicht (Standard)",
+  media_browser: "Medienbrowser",
+  clean_areas: "Bereiche reinigen",
+  history: "Verlauf und Aktivit\xE4t",
+  related: "Verkn\xFCpfungen",
+  add_to: "Hinzuf\xFCgen zu",
+  voice_assistants: "Sprachassistenten",
+  back: "Zur\xFCck",
+  play_error: "Wiedergabe nicht m\xF6glich.",
+  unavailable_view: "Diese Ansicht ist f\xFCr diese Entit\xE4t oder diesen Benutzer nicht verf\xFCgbar.",
+  details: "Details",
+  hidden: "Ausgeblendet",
+  collapsed: "Eingeklappt",
+  expanded: "Ausgeklappt",
+  toggle_yaml: "YAML-Modus umschalten",
+  entity: "Entit\xE4t",
+  name: "Name",
+  show_name: "Name anzeigen",
+  show_state: "Zustand anzeigen",
+  show_control: "Hauptsteuerung anzeigen",
+  show_cover_control: "Grafische Steuerung anzeigen",
+  show_cover_favorites: "Bevorzugte Positionen anzeigen",
+  show_buttons: "Aktionsschaltfl\xE4chen anzeigen",
+  show_favorites: "Favoriten anzeigen",
+  show_secondary_controls: "Weitere Steuerungen anzeigen",
+  show_members: "Gruppenmitglieder anzeigen",
+  show_history: "Verlauf anzeigen",
+  show_logbook: "Aktivit\xE4t anzeigen",
+  loading: "Native Steuerung wird geladen\u2026",
+  missing: "Entit\xE4t nicht verf\xFCgbar.",
+  offline: "Verbindung zu Home Assistant unterbrochen.",
+  incompatible: "Native Steuerung konnte nicht geladen werden. \xD6ffne Detailansicht oder versuche es erneut.",
+  retry: "Erneut versuchen",
+  open: "Weitere Informationen anzeigen",
+  select_entity: "W\xE4hle im Karteneditor eine Entit\xE4t aus.",
+  no_still: "Kein Kamerabild verf\xFCgbar."
+};
+
+// src/translations/fr.ts
+var fr_default = {
+  view: "Vue",
+  info: "Plus d\u2019informations (par d\xE9faut)",
+  media_browser: "Navigateur de m\xE9dias",
+  clean_areas: "Nettoyer des pi\xE8ces",
+  history: "Historique et activit\xE9",
+  related: "\xC9l\xE9ments li\xE9s",
+  add_to: "Ajouter \xE0",
+  voice_assistants: "Assistants vocaux",
+  back: "Retour",
+  play_error: "Lecture impossible.",
+  unavailable_view: "Cette vue est indisponible pour cette entit\xE9 ou cet utilisateur.",
+  details: "D\xE9tails",
+  hidden: "Masqu\xE9s",
+  collapsed: "Repli\xE9s",
+  expanded: "D\xE9pli\xE9s",
+  toggle_yaml: "Basculer le mode YAML",
+  entity: "Entit\xE9",
+  name: "Nom",
+  show_name: "Afficher le nom",
+  show_state: "Afficher l\u2019\xE9tat",
+  show_control: "Afficher la commande principale",
+  show_cover_control: "Afficher la commande graphique",
+  show_cover_favorites: "Afficher les positions favorites",
+  show_buttons: "Afficher les boutons d\u2019action",
+  show_favorites: "Afficher les favoris",
+  show_secondary_controls: "Afficher les commandes suppl\xE9mentaires",
+  show_members: "Afficher les membres du groupe",
+  show_history: "Afficher l\u2019historique",
+  show_logbook: "Afficher l\u2019activit\xE9",
+  loading: "Chargement des commandes natives\u2026",
+  missing: "Entit\xE9 indisponible.",
+  offline: "Home Assistant est d\xE9connect\xE9.",
+  incompatible: "Impossible de charger les commandes natives. Ouvrez la fen\xEAtre Plus d\u2019informations ou r\xE9essayez.",
+  retry: "R\xE9essayer",
+  open: "Afficher plus d\u2019informations",
+  select_entity: "S\xE9lectionnez une entit\xE9 dans l\u2019\xE9diteur de carte.",
+  no_still: "Aucun instantan\xE9 disponible pour cette cam\xE9ra."
+};
+
+// src/localize.ts
+var translations = { en: en_default, de: de_default, fr: fr_default };
+var nativeKeys = {
+  entity: "ui.panel.lovelace.editor.card.generic.entity",
+  name: "ui.panel.lovelace.editor.card.generic.name",
+  show_name: "ui.panel.lovelace.editor.card.generic.show_name",
+  show_state: "ui.panel.lovelace.editor.card.generic.show_state",
+  open: "ui.panel.lovelace.cards.show_more_info",
+  retry: "ui.common.retry",
+  back: "ui.common.back",
+  media_browser: "ui.card.media_player.browse_media",
+  clean_areas: "ui.dialogs.more_info_control.vacuum.clean_areas",
+  related: "ui.dialogs.more_info_control.related",
+  add_to: "ui.dialogs.more_info_control.add_to.item",
+  voice_assistants: "ui.dialogs.entity_registry.editor.voice_assistants",
+  details: "ui.dialogs.more_info_control.details",
+  toggle_yaml: "ui.dialogs.more_info_control.toggle_yaml_mode"
+};
+function languageOf(hass) {
+  return (hass?.locale?.language || hass?.language || "en").trim().toLowerCase().replace(/_/g, "-") || "en";
+}
+function dictionaryMessage(dictionary, key) {
+  return dictionary?.[key]?.trim() || en_default[key];
+}
+function localize(hass, key) {
+  const language = languageOf(hass).split("-")[0];
+  const dictionary = Object.hasOwn(translations, language) ? translations[language] : void 0;
+  const fallback = dictionaryMessage(dictionary, key);
+  const nativeKey = nativeKeys[key];
+  if (nativeKey && hass?.localize) {
+    const native = hass.localize(nativeKey);
+    if (typeof native === "string" && native.trim() && native !== nativeKey && !(language !== "en" && dictionary && native === en_default[key] && fallback !== en_default[key])) return native;
+  }
+  return fallback;
+}
+
+// src/native-view-adapter.ts
+function createAlternate(body, name, id, hass, pick, current) {
+  const doc = body.ownerDocument;
+  const spec = views[name];
+  const el = doc.createElement(spec.tag);
+  if (!(spec.target in el) || "entry" in spec && !("entry" in el)) throw new Error("Unexpected native view");
+  if (spec.target === "params") Object.assign(el, { params: name === "voice_assistants" ? {} : { entityId: id } });
+  else Object.assign(el, { entityId: id });
+  if (name !== "add_to" && name !== "media_browser") {
+    if (!("hass" in el)) throw new Error("Missing HA context");
+    el.hass = hass;
+  }
+  if (name === "details") Object.assign(el, { yamlMode: false });
+  if (name === "clean_areas") el.addEventListener("close-child-view", (e) => e.stopPropagation());
+  if (name === "voice_assistants") {
+    el.addEventListener("entity-entry-updated", (event) => {
+      const entry = event.detail;
+      if (current() && entry?.entity_id === id) el.entry = entry;
+    });
+  }
+  if (name === "media_browser") {
+    if (!pick || !("navigateIds" in el) || !("action" in el)) throw new Error("Missing browser API");
+    const browser = el;
+    Object.assign(browser, { action: "play", navigateIds: [{ media_content_id: void 0, media_content_type: void 0 }] });
+    browser.style.height = "min(65dvh, 30rem)";
+    const back = doc.createElement("ha-button");
+    back.setAttribute("appearance", "plain");
+    back.textContent = localize(hass, "back");
+    back.hidden = true;
+    back.addEventListener("click", () => {
+      if (!current() || browser.navigateIds.length < 2) return;
+      browser.navigateIds = browser.navigateIds.slice(0, -1);
+      back.hidden = browser.navigateIds.length < 2;
+    });
+    body.append(back);
+    browser.addEventListener("media-browsed", (event) => {
+      event.stopPropagation();
+      const { ids, current: item } = event.detail ?? {};
+      if (!browser.isConnected || !Array.isArray(ids) || !ids.length) return;
+      if (item && ids !== browser.navigateIds) return;
+      browser.navigateIds = ids;
+      back.hidden = ids.length < 2;
+    });
+    browser.addEventListener("media-picked", async (event) => {
+      event.stopPropagation();
+      const api = current();
+      const detail = event.detail;
+      if (!api || !browser.isConnected || typeof detail?.item?.media_content_id !== "string" || typeof detail.item.media_content_type !== "string") return;
+      try {
+        await pick(detail, api);
+      } catch {
+        if (current()) browser.dispatchEvent(new CustomEvent("hass-notification", {
+          detail: { message: localize(api, "play_error") },
+          bubbles: true,
+          composed: true
+        }));
+      }
+    });
+    browser.addEventListener("close-dialog", (e) => e.stopPropagation());
+  }
+  return el;
+}
+
 // src/card-name.ts
 function entityName(hass, id) {
   const entity = hass.states[id];
@@ -75,6 +417,7 @@ function validateConfig(input, allowPickerDraft = false) {
   if (!input || typeof input !== "object") throw new Error("Specify an entity.");
   const config = input;
   if (!isEntityId(config.entity) && !(allowPickerDraft && config.entity === "")) throw new Error("Specify a valid entity ID.");
+  if (config.view !== void 0 && !isView(config.view)) throw new Error("Unknown native card view.");
   for (const option of VISIBILITY_OPTIONS) {
     if (config[option] !== void 0 && typeof config[option] !== "boolean") throw new Error(`${option} must be a boolean.`);
   }
@@ -276,126 +619,6 @@ function watchVisibility(editor, callback) {
   const dialog = dialogOf(editor);
   dialog?.addEventListener(eventName, callback);
   return () => dialog?.removeEventListener(eventName, callback);
-}
-
-// src/translations/en.ts
-var en_default = {
-  details: "Details",
-  hidden: "Hidden",
-  collapsed: "Collapsed",
-  expanded: "Expanded",
-  toggle_yaml: "Toggle YAML mode",
-  entity: "Entity",
-  name: "Name",
-  show_name: "Show name",
-  show_state: "Show state",
-  show_control: "Show main control",
-  show_cover_control: "Show graphical control",
-  show_cover_favorites: "Show favorite positions",
-  show_buttons: "Show action buttons",
-  show_favorites: "Show favorites",
-  show_secondary_controls: "Show additional controls",
-  show_members: "Show group members",
-  show_history: "Show history",
-  show_logbook: "Show activity",
-  loading: "Loading native controls\u2026",
-  missing: "Entity not available.",
-  offline: "Home Assistant is disconnected.",
-  incompatible: "Native controls could not be loaded. Open More Info or retry.",
-  retry: "Retry",
-  open: "Show more information",
-  select_entity: "Select an entity in the card editor.",
-  no_still: "No camera snapshot available."
-};
-
-// src/translations/de.ts
-var de_default = {
-  details: "Details",
-  hidden: "Ausgeblendet",
-  collapsed: "Eingeklappt",
-  expanded: "Ausgeklappt",
-  toggle_yaml: "YAML-Modus umschalten",
-  entity: "Entit\xE4t",
-  name: "Name",
-  show_name: "Name anzeigen",
-  show_state: "Zustand anzeigen",
-  show_control: "Hauptsteuerung anzeigen",
-  show_cover_control: "Grafische Steuerung anzeigen",
-  show_cover_favorites: "Bevorzugte Positionen anzeigen",
-  show_buttons: "Aktionsschaltfl\xE4chen anzeigen",
-  show_favorites: "Favoriten anzeigen",
-  show_secondary_controls: "Weitere Steuerungen anzeigen",
-  show_members: "Gruppenmitglieder anzeigen",
-  show_history: "Verlauf anzeigen",
-  show_logbook: "Aktivit\xE4t anzeigen",
-  loading: "Native Steuerung wird geladen\u2026",
-  missing: "Entit\xE4t nicht verf\xFCgbar.",
-  offline: "Verbindung zu Home Assistant unterbrochen.",
-  incompatible: "Native Steuerung konnte nicht geladen werden. \xD6ffne Detailansicht oder versuche es erneut.",
-  retry: "Erneut versuchen",
-  open: "Weitere Informationen anzeigen",
-  select_entity: "W\xE4hle im Karteneditor eine Entit\xE4t aus.",
-  no_still: "Kein Kamerabild verf\xFCgbar."
-};
-
-// src/translations/fr.ts
-var fr_default = {
-  details: "D\xE9tails",
-  hidden: "Masqu\xE9s",
-  collapsed: "Repli\xE9s",
-  expanded: "D\xE9pli\xE9s",
-  toggle_yaml: "Basculer le mode YAML",
-  entity: "Entit\xE9",
-  name: "Nom",
-  show_name: "Afficher le nom",
-  show_state: "Afficher l\u2019\xE9tat",
-  show_control: "Afficher la commande principale",
-  show_cover_control: "Afficher la commande graphique",
-  show_cover_favorites: "Afficher les positions favorites",
-  show_buttons: "Afficher les boutons d\u2019action",
-  show_favorites: "Afficher les favoris",
-  show_secondary_controls: "Afficher les commandes suppl\xE9mentaires",
-  show_members: "Afficher les membres du groupe",
-  show_history: "Afficher l\u2019historique",
-  show_logbook: "Afficher l\u2019activit\xE9",
-  loading: "Chargement des commandes natives\u2026",
-  missing: "Entit\xE9 indisponible.",
-  offline: "Home Assistant est d\xE9connect\xE9.",
-  incompatible: "Impossible de charger les commandes natives. Ouvrez la fen\xEAtre Plus d\u2019informations ou r\xE9essayez.",
-  retry: "R\xE9essayer",
-  open: "Afficher plus d\u2019informations",
-  select_entity: "S\xE9lectionnez une entit\xE9 dans l\u2019\xE9diteur de carte.",
-  no_still: "Aucun instantan\xE9 disponible pour cette cam\xE9ra."
-};
-
-// src/localize.ts
-var translations = { en: en_default, de: de_default, fr: fr_default };
-var nativeKeys = {
-  entity: "ui.panel.lovelace.editor.card.generic.entity",
-  name: "ui.panel.lovelace.editor.card.generic.name",
-  show_name: "ui.panel.lovelace.editor.card.generic.show_name",
-  show_state: "ui.panel.lovelace.editor.card.generic.show_state",
-  open: "ui.panel.lovelace.cards.show_more_info",
-  retry: "ui.common.retry",
-  details: "ui.dialogs.more_info_control.details",
-  toggle_yaml: "ui.dialogs.more_info_control.toggle_yaml_mode"
-};
-function languageOf(hass) {
-  return (hass?.locale?.language || hass?.language || "en").trim().toLowerCase().replace(/_/g, "-") || "en";
-}
-function dictionaryMessage(dictionary, key) {
-  return dictionary?.[key]?.trim() || en_default[key];
-}
-function localize(hass, key) {
-  const language = languageOf(hass).split("-")[0];
-  const dictionary = Object.hasOwn(translations, language) ? translations[language] : void 0;
-  const fallback = dictionaryMessage(dictionary, key);
-  const nativeKey = nativeKeys[key];
-  if (nativeKey && hass?.localize) {
-    const native = hass.localize(nativeKey);
-    if (typeof native === "string" && native.trim() && native !== nativeKey && !(language !== "en" && dictionary && native === en_default[key] && fallback !== en_default[key])) return native;
-  }
-  return fallback;
 }
 
 // src/native-details.ts
@@ -966,21 +1189,6 @@ var NativeVisibility = class {
   }
 };
 
-// src/async.ts
-async function bounded(promise, ms) {
-  let timer;
-  try {
-    return await Promise.race([
-      Promise.resolve(promise),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error("Native component loading timed out")), ms);
-      })
-    ]);
-  } finally {
-    if (timer !== void 0) clearTimeout(timer);
-  }
-}
-
 // src/entity-registry.ts
 var pending = /* @__PURE__ */ new WeakMap();
 function registryEntry(hass, entityId) {
@@ -1051,7 +1259,8 @@ var NativeCardEditor = class extends HTMLElement {
       this.form.addEventListener("value-changed", this.changed);
       this.append(this.form);
     }
-    const ready = !!hass.states[config.entity] && hass.connected !== false && hass.connection?.connected !== false;
+    const info = (config.view ?? "info") === "info";
+    const ready = info && !!hass.states[config.entity] && hass.connected !== false && hass.connection?.connected !== false;
     if (this.lookupKey !== config.entity || this.connection !== hass.connection || this.lookupReady !== ready) {
       this.lookupReady = ready;
       this.lookupKey = config.entity;
@@ -1067,23 +1276,26 @@ var NativeCardEditor = class extends HTMLElement {
         });
     }
     const entity = hass.states[config.entity];
-    this.available = readVisibility(this, config.entity) ?? discoverOptions(entity, this.registry);
+    this.available = info ? readVisibility(this, config.entity) ?? discoverOptions(entity, this.registry) : ["show_name"];
+    const choices = viewNames.filter((value) => value === config.view || supportsView(value, hass, config.entity)).map((value) => ({ value, label: localize(hass, value) }));
     const showName = optionEnabled(config, "show_name");
     const names = ["entity", ...(config.entity ? this.available : []).flatMap((key) => key === "show_name" && showName ? [key, "name"] : [key])];
     const labels = Object.fromEntries(names.map((name) => [name, localize(hass, name === "entity" ? "entity" : name === "name" ? "name" : config.entity.startsWith("cover.") && name === "show_control" ? "show_cover_control" : config.entity.startsWith("cover.") && name === "show_favorites" ? "show_cover_favorites" : optionLabels[name])]));
+    labels.view = localize(hass, "view");
     labels.details = localize(hass, "details");
     const options = DETAILS_MODES.map((value) => ({ value, label: localize(hass, value) }));
     const placeholder = showName ? entityName(hass, config.entity) : void 0;
-    const schemaKey = JSON.stringify([languageOf(hass), names, labels, placeholder, options]);
+    const schemaKey = JSON.stringify([languageOf(hass), names, labels, placeholder, options, choices, info]);
     this.form.hass = hass;
     if (this.schemaKey !== schemaKey) {
       this.schemaKey = schemaKey;
       this.form.computeLabel = (field) => labels[field.name];
       const schema = names.map((name) => name === "entity" ? { name, required: true, selector: { entity: {} } } : name === "name" ? { name, default: placeholder, selector: { text: {} } } : { name, selector: { boolean: {} } });
-      if (config.entity) schema.push({ name: "details", required: true, selector: { select: { mode: "dropdown", options } } });
+      if (config.entity) schema.splice(1, 0, { name: "view", required: true, selector: { select: { mode: "dropdown", options: choices } } });
+      if (config.entity && info) schema.push({ name: "details", required: true, selector: { select: { mode: "dropdown", options } } });
       this.form.schema = schema;
     }
-    const data = { entity: config.entity, details: config.details ?? "hidden", ...Object.fromEntries(this.available.map((key) => [key, optionEnabled(config, key)])), ...showName ? { name: config.name ?? "" } : {} };
+    const data = { entity: config.entity, view: config.view ?? "info", ...info ? { details: config.details ?? "hidden" } : {}, ...Object.fromEntries(this.available.map((key) => [key, optionEnabled(config, key)])), ...showName ? { name: config.name ?? "" } : {} };
     const dataKey = JSON.stringify(data);
     if (dataKey !== this.dataKey) {
       this.dataKey = dataKey;
@@ -1095,8 +1307,14 @@ var NativeCardEditor = class extends HTMLElement {
     const value = event.detail?.value;
     if (!value || !this.config || !isEntityId(value.entity)) return;
     const updated = { ...this.config, entity: value.entity };
-    if (value.entity === this.config.entity) {
-      if (isDetailsMode(value.details)) {
+    if (value.entity !== this.config.entity) {
+      if (updated.view && this.currentHass && !supportsView(updated.view, this.currentHass, value.entity)) delete updated.view;
+    } else {
+      if (isView(value.view) && value.view !== (this.config.view ?? "info")) {
+        if (value.view === "info") delete updated.view;
+        else if (this.currentHass && supportsView(value.view, this.currentHass, value.entity)) updated.view = value.view;
+      }
+      if ((this.config.view ?? "info") === "info" && isDetailsMode(value.details)) {
         if (value.details === "hidden") delete updated.details;
         else updated.details = value.details;
       }
@@ -1117,26 +1335,6 @@ var NativeCardEditor = class extends HTMLElement {
   };
 };
 if (!customElements.get("native-more-info-card-editor")) customElements.define("native-more-info-card-editor", NativeCardEditor);
-
-// src/native-info-loader.ts
-var INFO_TAG = "ha-more-info-info";
-var NativeInfoLoader = class {
-  pending;
-  registry;
-  timeout;
-  constructor(registry, timeout = 8e3) {
-    this.registry = registry;
-    this.timeout = timeout;
-  }
-  load() {
-    if (this.registry.get(INFO_TAG)) return Promise.resolve();
-    if (this.pending) return this.pending;
-    this.pending = bounded(this.registry.whenDefined(INFO_TAG), this.timeout).then(() => void 0).finally(() => {
-      this.pending = void 0;
-    });
-    return this.pending;
-  }
-};
 
 // src/native-info-adapter.ts
 function createNativeInfo(document2, entityId, hass) {
@@ -1286,6 +1484,8 @@ var NativeMoreInfoCard = class extends HTMLElement {
   status;
   body;
   native;
+  alternate;
+  viewer;
   camera;
   cameraFailed = false;
   visibility;
@@ -1316,7 +1516,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
   statusTextKey;
   setConfig(input) {
     const config = validateConfig(input, true);
-    if (this.config?.entity !== config.entity) {
+    if (this.config?.entity !== config.entity || (this.config?.view ?? "info") !== (config.view ?? "info")) {
       this.reset();
       this.minRows = void 0;
     }
@@ -1333,7 +1533,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     const themeChanged = this.currentHass?.themes !== hass.themes || this.currentHass?.selectedTheme !== hass.selectedTheme;
     this.currentHass = hass;
     this.render();
-    if (themeChanged && this.isConnected && this.native && this.measurementFrame === void 0) {
+    if (themeChanged && this.isConnected && (this.native || this.alternate) && this.measurementFrame === void 0) {
       this.measurementFrame = requestAnimationFrame(() => {
         this.measurementFrame = void 0;
         this.measureSize();
@@ -1372,7 +1572,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
   }
   getCardSize() {
     const rows = readPreviewRows(this);
-    return rows === void 0 ? cardSize(this.native || this.camera ? this.shell?.offsetHeight : void 0) : previewCardSize(rows);
+    return rows === void 0 ? cardSize(this.native || this.alternate || this.camera ? this.shell?.offsetHeight : void 0) : previewCardSize(rows);
   }
   observeSize() {
     if (this.resizeObserver || !this.shell) return;
@@ -1380,7 +1580,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.resizeObserver.observe(this.shell);
   }
   measureSize() {
-    if (!this.native && !this.camera || !this.isConnected || !this.shell || !this.status?.hidden) return;
+    if (!this.native && !this.alternate && !this.camera || !this.isConnected || !this.shell || !this.status?.hidden) return;
     const content = this.native?.shadowRoot?.querySelector(".content");
     if (this.heading?.isConnected) {
       const padded = content && parseFloat(getComputedStyle(content).paddingBlockStart) > 0;
@@ -1431,8 +1631,10 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.connection = void 0;
     this.visibility?.disconnect();
     this.visibility = void 0;
-    this.native?.remove();
+    this.body?.replaceChildren();
     this.native = void 0;
+    this.alternate = void 0;
+    this.viewer = void 0;
     if (this.body) this.body.inert = false;
     this.heading?.style.removeProperty("padding-block-end");
     this.clearStatus();
@@ -1459,7 +1661,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     }
     this.body.addEventListener("show-child-view", (event) => {
       event.stopPropagation();
-      if (this.isPreview || this.offline() || !this.native || !this.config) return;
+      if (this.isPreview || this.offline() || !this.native && !this.alternate || !this.config) return;
       this.childNavigation?.abort();
       const controller = this.childNavigation = new AbortController();
       const id = this.config.entity;
@@ -1537,7 +1739,9 @@ var NativeMoreInfoCard = class extends HTMLElement {
       this.showStatus("select_entity");
       return;
     }
+    const view = this.config.view ?? "info";
     if (this.offline()) {
+      if (this.alternate || this.loading && view !== "info") this.reset();
       this.clearCamera();
       if (!this.wasOffline) {
         this.registryGeneration++;
@@ -1558,11 +1762,27 @@ var NativeMoreInfoCard = class extends HTMLElement {
     }
     this.body.inert = false;
     if (!entity) {
-      if (this.native || this.camera || this.loading || this.failed) this.reset();
+      if (this.native || this.alternate || this.camera || this.loading || this.failed) this.reset();
       this.showStatus("missing");
       return;
     }
-    if (this.isPreview && id.startsWith("camera.")) {
+    if (view !== "info") {
+      const viewer = JSON.stringify([hass.user?.id, hass.user?.is_admin, hass.auth?.external?.config?.hasEntityAddTo]);
+      if ((this.alternate || this.loading || this.failed) && (this.viewer !== viewer || this.connection !== hass.connection)) this.reset();
+      if (!supportsView(view, hass, id)) {
+        if (this.alternate || this.loading || this.failed) this.reset();
+        this.showStatus("unavailable_view");
+        return;
+      }
+      this.viewer = viewer;
+      this.connection = hass.connection;
+      if (this.alternate) {
+        if ("hass" in this.alternate && this.alternate.hass !== hass) this.alternate.hass = hass;
+        this.clearStatus();
+        return;
+      }
+    }
+    if (view === "info" && this.isPreview && id.startsWith("camera.")) {
       this.body.inert = true;
       if (entity.state === "unavailable" || entity.state === "unknown") {
         this.clearCamera();
@@ -1599,7 +1819,40 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.loading = true;
     this.showStatus("loading");
     const generation = this.generation;
-    void loader.load().then(() => {
+    void loader.load().then(async () => {
+      if (generation !== this.generation || !this.isConnected) return;
+      if (view !== "info") {
+        const current = () => generation === this.generation && this.isConnected && !this.offline();
+        const pick = await loadView(this.ownerDocument, view, this.currentHass, id);
+        if (!current()) return;
+        const spec = views[view];
+        const entry = "entry" in spec ? await registryEntry(this.currentHass, id) : void 0;
+        if (!current()) return;
+        if (view === "voice_assistants" && !entry) throw new Error("Missing registry entry");
+        const body = this.body;
+        const element = createAlternate(
+          body,
+          view,
+          id,
+          this.currentHass,
+          pick,
+          () => current() && !this.isPreview && this.alternate === element ? this.currentHass : void 0
+        );
+        if ("entry" in spec) element.entry = entry;
+        this.alternate = element;
+        body.inert = this.isPreview;
+        element.inert = this.isPreview;
+        body.append(element);
+        await element.updateComplete;
+        if (!current()) return;
+        if (view === "history" && element.shadowRoot && !element.shadowRoot.querySelector("ha-more-info-history,ha-more-info-logbook")) {
+          throw new Error("No history or activity for this entity");
+        }
+        this.loading = false;
+        this.clearStatus();
+        this.measureSize();
+        return;
+      }
       if (generation !== this.generation || !this.isConnected) return;
       this.loading = false;
       if (this.offline() || !this.currentHass?.states?.[id]) {
@@ -1628,8 +1881,9 @@ var NativeMoreInfoCard = class extends HTMLElement {
       this.clearDetails();
       this.visibility?.disconnect();
       this.visibility = void 0;
-      this.native?.remove();
+      this.body?.replaceChildren();
       this.native = void 0;
+      this.alternate = void 0;
       this.render();
     });
   }

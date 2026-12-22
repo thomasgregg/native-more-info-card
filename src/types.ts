@@ -5,6 +5,9 @@ export interface EntityState {
 }
 
 export interface Hass {
+  config?: { components?: string[] };
+  user?: { is_admin?: boolean; id?: string };
+  auth?: { external?: { config?: { hasEntityAddTo?: boolean } } };
   states: Record<string, EntityState>;
   entities?: Record<string, unknown>;
   connection?: object & { connected?: boolean };
@@ -22,6 +25,7 @@ export interface Hass {
 export type DetailsMode = "hidden" | "collapsed" | "expanded";
 
 export interface CardConfig {
+  view?: import("./native-views.ts").View;
   details?: DetailsMode;
   type?: string;
   entity: string;

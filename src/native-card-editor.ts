@@ -1,3 +1,4 @@
+import { isView, supportsView, viewNames } from "./native-views.ts";
 import { readVisibility, watchVisibility } from "./visibility-preview-bridge.ts";
 import { DETAILS_MODES, isDetailsMode, isEntityId } from "./config.ts";
 import type { CardConfig, Hass } from "./types.ts";
@@ -47,7 +48,8 @@ class NativeCardEditor extends HTMLElement {
       this.form.addEventListener("value-changed",this.changed);
       this.append(this.form);
     }
-    const ready=!!hass.states[config.entity] && hass.connected!==false && hass.connection?.connected!==false;
+    const info=(config.view??"info")==="info";
+    const ready=info && !!hass.states[config.entity] && hass.connected!==false && hass.connection?.connected!==false;
     if(this.lookupKey!==config.entity || this.connection!==hass.connection || this.lookupReady!==ready){
       this.lookupReady=ready;
       this.lookupKey=config.entity;this.connection=hass.connection;
@@ -57,24 +59,28 @@ class NativeCardEditor extends HTMLElement {
         void registryEntry(hass,config.entity).then(value=>{if(epoch===this.epoch && this.isConnected){this.registry=value;this.sync();}});
     }
     const entity=hass.states[config.entity];
-    this.available=readVisibility(this,config.entity)??discoverOptions(entity,this.registry);
+    this.available=info ? readVisibility(this,config.entity)??discoverOptions(entity,this.registry) : ["show_name"];
+    const choices=viewNames.filter(value=>value===config.view || supportsView(value,hass,config.entity))
+      .map(value=>({value,label:localize(hass,value)}));
     const showName=optionEnabled(config,"show_name");
     const names=["entity",...(config.entity ? this.available : []).flatMap(key=>key==="show_name" && showName ? [key,"name"] : [key])];
     const labels = Object.fromEntries(names.map(name=>[name,localize(hass,name==="entity"?"entity":name==="name"?"name":config.entity.startsWith("cover.") && name==="show_control"?"show_cover_control":config.entity.startsWith("cover.") && name==="show_favorites"?"show_cover_favorites":optionLabels[name as VisibilityOption])]));
+    labels.view=localize(hass,"view");
     labels.details=localize(hass,"details");
     const options=DETAILS_MODES.map(value=>({value,label:localize(hass,value)}));
     const placeholder=showName?entityName(hass,config.entity):undefined;
-    const schemaKey=JSON.stringify([languageOf(hass),names,labels,placeholder,options]);
+    const schemaKey=JSON.stringify([languageOf(hass),names,labels,placeholder,options,choices,info]);
     this.form.hass=hass;
     if(this.schemaKey!==schemaKey){
       this.schemaKey=schemaKey;
       this.form.computeLabel=field=>labels[field.name];
       const schema: Field[]=names.map(name=>name==="entity"?{name,required:true,selector:{entity:{}}}:name==="name"?{name,default:placeholder,selector:{text:{}}}:{name,selector:{boolean:{}}});
       // Hidden is the default choice. A required HA select omits the redundant clear button.
-      if (config.entity) schema.push({name:"details",required:true,selector:{select:{mode:"dropdown",options}}});
+      if (config.entity) schema.splice(1,0,{name:"view",required:true,selector:{select:{mode:"dropdown",options:choices}}});
+      if (config.entity && info) schema.push({name:"details",required:true,selector:{select:{mode:"dropdown",options}}});
       this.form.schema=schema;
     }
-    const data={entity:config.entity,details:config.details??"hidden",...Object.fromEntries(this.available.map(key=>[key,optionEnabled(config,key)])),...(showName?{name:config.name??""}:{})};
+    const data={entity:config.entity,view:config.view??"info",...(info?{details:config.details??"hidden"}:{}),...Object.fromEntries(this.available.map(key=>[key,optionEnabled(config,key)])),...(showName?{name:config.name??""}:{})};
     const dataKey=JSON.stringify(data);
     if(dataKey!==this.dataKey){this.dataKey=dataKey;this.form.data=data;}
   }
@@ -84,8 +90,14 @@ class NativeCardEditor extends HTMLElement {
     if(!value || !this.config || !isEntityId(value.entity)) return;
     const updated={...this.config,entity:value.entity};
     // An entity switch must not copy the other entity's computed defaults.
-    if(value.entity===this.config.entity){
-      if(isDetailsMode(value.details)){
+    if(value.entity!==this.config.entity){
+      if(updated.view && this.currentHass && !supportsView(updated.view,this.currentHass,value.entity)) delete updated.view;
+    } else {
+      if(isView(value.view) && value.view!==(this.config.view??"info")){
+        if(value.view==="info")delete updated.view;
+        else if(this.currentHass && supportsView(value.view,this.currentHass,value.entity))updated.view=value.view;
+      }
+      if((this.config.view??"info")==="info" && isDetailsMode(value.details)){
         if(value.details==="hidden")delete updated.details;
         else updated.details=value.details;
       }

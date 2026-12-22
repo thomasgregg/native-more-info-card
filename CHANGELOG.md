@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.5.0-beta.1
+
+<!-- release-title: Choose which Home Assistant view opens on your dashboard -->
+
+Want your kitchen speaker to open directly in the media library? Select **Media browser** in the new **View** dropdown. For a robot vacuum, choose **Clean areas** to pick rooms and their cleaning order right on the dashboard.
+
+The selected view takes over the whole card. Switch back to **More Info** to restore your usual controls and optional Details row. Existing cards keep their current layout.
+
+### Try it
+
+1. Choose an entity in the visual editor.
+2. Select a view. Available choices depend on the entity, Home Assistant features and your account.
+3. Save the card to interact with it. Editor previews are passive.
+
+```yaml
+type: custom:native-more-info-card
+entity: media_player.kitchen
+view: media_browser
+show_name: true
+```
+
+You can also put **History & activity**, **Details**, **Related**, **Add to** or **Voice assistants** on their own card. The last three follow Home Assistant's account and client capabilities. Voice assistant changes apply to the real entity.
+
+### Beta testing
+
+The media browser uses Home Assistant's playback behavior. Picking a playable item can start playback immediately. Room selection requires a vacuum that supports area cleaning. Set up room mappings in Home Assistant first.
+
+These views use internal frontend components. Media, vacuum and voice settings also rely on HA's internal navigation functions. If your frontend cannot load a view, use Retry or open the original More Info dialog. Full entity settings, confirmation prompts and dialogs that require a pending action remain in their normal Home Assistant flows.
+
+Please report the HA version, entity domain, selected view and whether the same screen works after a full dashboard refresh. Keep private media, codes and household details out of screenshots.
+
 ## 0.4.0
 
 <!-- release-title: Keep group controls and hide individual members -->

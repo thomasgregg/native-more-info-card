@@ -47,6 +47,37 @@ test("native commands, state-dependent controls and visibility across simulated 
     await expect.poll(async()=>stateCheck(await getState(id)),{timeout:15000,message:id+" backend state"}).toBe(true);
     expect(command()).toEqual([[id.split(".")[0],service,id]]);
   };
+  // Load primary views before opening a dialog or mounting either domain's controls.
+  const baseline = calls.length;
+  const showView = async (entity:string,view:string,tag:string) => {
+    await card.evaluate((el:any,cfg)=>{ el.style.width="420px"; el.setConfig(cfg); },{entity,view,details:"expanded"});
+    await expect(card.locator(tag)).toHaveCount(1,{timeout:12000});
+    await expect(card.locator("ha-more-info-info, .card-actions")).toHaveCount(0);
+    await expect(page.locator("ha-more-info-dialog ha-adaptive-dialog, dialog-media-player-browse ha-dialog")).toHaveCount(0);
+  };
+  const browse = choose("media_player",s=>(s.attributes.supported_features & 131072)!==0);
+  await showView(browse,"media_browser","ha-media-player-browse");
+  const browser=card.locator("ha-media-player-browse");
+  await expect(browser).toHaveJSProperty("entityId",browse);
+  await expect(browser.locator(".content")).toBeVisible({timeout:15000});
+  await expect(browser.locator("ha-alert")).toHaveCount(0);
+  const cleaner = choose("vacuum",s=>s.entity_id.includes("ground_floor"));
+  await showView(cleaner,"clean_areas","ha-more-info-view-vacuum-clean-areas");
+  await expect(card.locator("ha-more-info-view-vacuum-clean-areas")).toBeVisible();
+  await showView("timer.audit_timer","details","ha-more-info-details");
+  await expect(card.locator("ha-more-info-details ha-grouped-list")).toHaveCount(2);
+  await showView("timer.audit_timer","history","ha-more-info-history-and-logbook");
+  await expect(card.locator("ha-more-info-history")).toHaveCount(1);
+  await expect(card.locator("ha-more-info-logbook")).toHaveCount(1);
+  await showView("timer.audit_timer","related","ha-more-info-related");
+  await expect(card.locator("ha-related-items")).toHaveCount(1);
+  await showView("timer.audit_timer","add_to","ha-more-info-add-to");
+  await expect(card.locator("ha-add-to-action-list")).toBeVisible();
+  const registered = choose("light",s=>!!s.attributes.supported_color_modes);
+  await showView(registered,"voice_assistants","ha-more-info-view-voice-assistants");
+  await expect(card.locator("entity-voice-settings")).toHaveCount(1);
+  expect(calls.slice(baseline)).toEqual([]);
+
   // Real helper commands, including state-dependent action row reconstruction.
   const timer="timer.audit_timer";
   await configure(timer);

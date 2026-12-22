@@ -1,6 +1,7 @@
 # Additional isolated simulation: HA's built-in demo integration implements
 # real service and feature contracts without physical devices.
 demo:
+media_source:
 history:
 logbook:
 counter:

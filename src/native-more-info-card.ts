@@ -1,3 +1,6 @@
+import { supportsView, views } from "./native-views.ts";
+import { loadView } from "./native-view-loader.ts";
+import { createAlternate, type NativeView } from "./native-view-adapter.ts";
 import { CameraPreview } from "./camera-preview.ts";
 import { defaultEntity, entitySuggestion } from "./entity-suggestion.ts";
 import { minimumColumns } from "./native-exceptions.ts";
@@ -28,6 +31,8 @@ class NativeMoreInfoCard extends HTMLElement {
   private status?: HTMLElement;
   private body?: HTMLElement;
   private native?: NativeInfo;
+  private alternate?: NativeView;
+  private viewer?: string;
   private camera?: CameraPreview;
   private cameraFailed = false;
   private visibility?: NativeVisibility;
@@ -58,7 +63,7 @@ class NativeMoreInfoCard extends HTMLElement {
     // HA sets preview only after setConfig. An empty picker draft must
     // show a prompt without mounting a device or choosing one on refresh.
     const config = validateConfig(input, true);
-    if (this.config?.entity !== config.entity) { this.reset(); this.minRows = undefined; }
+    if (this.config?.entity !== config.entity || (this.config?.view??"info") !== (config.view??"info")) { this.reset(); this.minRows = undefined; }
     if (this.inputConfig !== input) {
       releasePreviewRows(this,this.inputConfig);
       this.resizeObserver?.disconnect();
@@ -75,7 +80,7 @@ class NativeMoreInfoCard extends HTMLElement {
     this.render();
     // A native theme may change Sections row metrics without resizing the
     // shell. Re-measure once after HA commits the inherited CSS properties.
-    if(themeChanged && this.isConnected && this.native && this.measurementFrame===undefined) {
+    if(themeChanged && this.isConnected && (this.native || this.alternate) && this.measurementFrame===undefined) {
       this.measurementFrame=requestAnimationFrame(()=>{
         this.measurementFrame=undefined;
         this.measureSize();
@@ -114,7 +119,7 @@ class NativeMoreInfoCard extends HTMLElement {
   }
   public getCardSize() {
     const rows = readPreviewRows(this);
-    return rows===undefined ? cardSize(this.native || this.camera ? this.shell?.offsetHeight : undefined) : previewCardSize(rows);
+    return rows===undefined ? cardSize(this.native || this.alternate || this.camera ? this.shell?.offsetHeight : undefined) : previewCardSize(rows);
   }
 
   private observeSize() {
@@ -126,7 +131,7 @@ class NativeMoreInfoCard extends HTMLElement {
   private measureSize() {
     // Keep native content in its intrinsic flow. Only tell HA how many
     // rows it needs; never set a fixed height, clip or add a scrollbar.
-    if ((!this.native && !this.camera) || !this.isConnected || !this.shell || !this.status?.hidden) return;
+    if ((!this.native && !this.alternate && !this.camera) || !this.isConnected || !this.shell || !this.status?.hidden) return;
     // Only collapse the card header's bottom padding when the native
     // info wrapper already supplies top padding. Edge-to-edge content
     // (e.g. cameras) retains the ordinary HA card header spacing.
@@ -188,8 +193,10 @@ class NativeMoreInfoCard extends HTMLElement {
     this.connection = undefined;
     this.visibility?.disconnect();
     this.visibility = undefined;
-    this.native?.remove();
+    this.body?.replaceChildren();
     this.native = undefined;
+    this.alternate = undefined;
+    this.viewer = undefined;
     if (this.body) this.body.inert = false;
     this.heading?.style.removeProperty("padding-block-end");
     this.clearStatus();
@@ -224,7 +231,7 @@ class NativeMoreInfoCard extends HTMLElement {
     // child stack. Normal show-dialog events are passed through.
     this.body.addEventListener("show-child-view",event=>{
       event.stopPropagation();
-      if(this.isPreview || this.offline() || !this.native || !this.config) return;
+      if(this.isPreview || this.offline() || (!this.native && !this.alternate) || !this.config) return;
       this.childNavigation?.abort();
       const controller = this.childNavigation = new AbortController();
       const id = this.config.entity;
@@ -297,7 +304,9 @@ class NativeMoreInfoCard extends HTMLElement {
       this.showStatus("select_entity");
       return;
     }
+    const view = this.config.view ?? "info";
     if (this.offline()) {
+      if (this.alternate || (this.loading && view !== "info")) this.reset();
       this.clearCamera();
       if (!this.wasOffline) {
         this.registryGeneration++;
@@ -314,13 +323,30 @@ class NativeMoreInfoCard extends HTMLElement {
     if (reconnected) { this.resizeObserver?.disconnect(); this.resizeObserver=undefined; this.observeSize(); }
     this.body!.inert = false;
     if (!entity) {
-      if (this.native || this.camera || this.loading || this.failed) this.reset();
+      if (this.native || this.alternate || this.camera || this.loading || this.failed) this.reset();
       this.showStatus("missing");
       return;
     }
+    if (view !== "info") {
+      const viewer = JSON.stringify([hass.user?.id,hass.user?.is_admin,hass.auth?.external?.config?.hasEntityAddTo]);
+      if ((this.alternate || this.loading || this.failed) &&
+          (this.viewer !== viewer || this.connection !== hass.connection)) this.reset();
+      if (!supportsView(view,hass,id)) {
+        if (this.alternate || this.loading || this.failed) this.reset();
+        this.showStatus("unavailable_view");
+        return;
+      }
+      this.viewer = viewer;
+      this.connection = hass.connection;
+      if (this.alternate) {
+        if ("hass" in this.alternate && this.alternate.hass !== hass) this.alternate.hass = hass;
+        this.clearStatus();
+        return;
+      }
+    }
     // Camera players can connect on mount, even inside inert containers.
     // Assist uses the normal inert native view with speech disabled by HA.
-    if (this.isPreview && id.startsWith("camera.")) {
+    if (view === "info" && this.isPreview && id.startsWith("camera.")) {
       this.body!.inert = true;
       if (entity.state === "unavailable" || entity.state === "unknown") {
         this.clearCamera();
@@ -352,7 +378,35 @@ class NativeMoreInfoCard extends HTMLElement {
     this.loading = true;
     this.showStatus("loading");
     const generation = this.generation;
-    void loader.load().then(() => {
+    void loader.load().then(async () => {
+      if (generation !== this.generation || !this.isConnected) return;
+      if (view !== "info") {
+        const current = () => generation === this.generation && this.isConnected && !this.offline();
+        const pick = await loadView(this.ownerDocument,view,this.currentHass!,id);
+        if (!current()) return;
+        const spec = views[view];
+        const entry = "entry" in spec ? await registryEntry(this.currentHass!,id) : undefined;
+        if (!current()) return;
+        if (view === "voice_assistants" && !entry) throw new Error("Missing registry entry");
+        const body = this.body!;
+        const element = createAlternate(body,view,id,this.currentHass!,pick,
+          () => current() && !this.isPreview && this.alternate === element ? this.currentHass : undefined);
+        if ("entry" in spec) element.entry = entry;
+        this.alternate = element;
+        body.inert = this.isPreview;
+        element.inert = this.isPreview;
+        body.append(element);
+        await element.updateComplete;
+        if (!current()) return;
+        if (view === "history" && element.shadowRoot &&
+            !element.shadowRoot.querySelector("ha-more-info-history,ha-more-info-logbook")) {
+          throw new Error("No history or activity for this entity");
+        }
+        this.loading = false;
+        this.clearStatus();
+        this.measureSize();
+        return;
+      }
       if (generation !== this.generation || !this.isConnected) return;
       this.loading = false;
       if (this.offline() || !this.currentHass?.states?.[id]) { this.render(); return; }
@@ -379,8 +433,9 @@ class NativeMoreInfoCard extends HTMLElement {
       this.clearDetails();
       this.visibility?.disconnect();
       this.visibility = undefined;
-      this.native?.remove();
+      this.body?.replaceChildren();
       this.native = undefined;
+      this.alternate = undefined;
       this.render();
     });
   }

@@ -17,6 +17,12 @@ const nativeKeys: Partial<Record<Message, string>> = {
   show_state: "ui.panel.lovelace.editor.card.generic.show_state",
   open: "ui.panel.lovelace.cards.show_more_info",
   retry: "ui.common.retry",
+  back: "ui.common.back",
+  media_browser: "ui.card.media_player.browse_media",
+  clean_areas: "ui.dialogs.more_info_control.vacuum.clean_areas",
+  related: "ui.dialogs.more_info_control.related",
+  add_to: "ui.dialogs.more_info_control.add_to.item",
+  voice_assistants: "ui.dialogs.entity_registry.editor.voice_assistants",
   details: "ui.dialogs.more_info_control.details",
   toggle_yaml: "ui.dialogs.more_info_control.toggle_yaml_mode",
 };

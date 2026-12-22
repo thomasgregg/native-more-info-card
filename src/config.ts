@@ -1,3 +1,4 @@
+import { isView } from "./native-views.ts";
 import type { CardConfig, DetailsMode } from "./types.ts";
 import { VISIBILITY_OPTIONS } from "./visibility.ts";
 
@@ -14,6 +15,7 @@ export function validateConfig(input: unknown, allowPickerDraft = false): CardCo
   if (!input || typeof input !== "object") throw new Error("Specify an entity.");
   const config = input as CardConfig;
   if (!isEntityId(config.entity) && !(allowPickerDraft && config.entity === "")) throw new Error("Specify a valid entity ID.");
+  if (config.view !== undefined && !isView(config.view)) throw new Error("Unknown native card view.");
   for (const option of VISIBILITY_OPTIONS) {
     if (config[option] !== undefined && typeof config[option] !== "boolean") throw new Error(`${option} must be a boolean.`);
   }

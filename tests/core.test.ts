@@ -184,3 +184,29 @@ test("Details is optional and accepts only its three documented modes", () => {
   assert.equal(localize({states:{},language:"de"},"collapsed"),"Eingeklappt");
   assert.equal(localize({states:{},language:"it",localize:k=>k.endsWith(".details")?"Dettagli":undefined},"details"),"Dettagli");
 });
+
+import { supportsView, viewNames } from "../src/native-views.ts";
+
+test("view names are fixed, default routing stays open and choices follow HA capabilities",()=>{
+  for (const view of viewNames) assert.equal(validateConfig({entity:"lock.test", view}).view,view);
+  for (const view of [null, {}, "constructor", "__proto__", "ha-more-info-details", ""]) {
+    assert.throws(()=>validateConfig({entity:"custom.test",view}), /view/);
+  }
+  const guest={states:{}};
+  const admin={states:{},user:{is_admin:true},entities:{"alarm_control_panel.home":{}}};
+  assert.ok(supportsView("info",guest,"custom.test"));
+  assert.ok(supportsView("history",guest,"lock.test"));
+  assert.ok(!supportsView("history",guest,"camera.test"));
+  assert.ok(!supportsView("history",{...guest,config:{components:[]}},"lock.test"));
+  assert.ok(!supportsView("related",guest,"light.test"));
+  assert.ok(supportsView("related",admin,"lock.test"));
+  assert.ok(supportsView("voice_assistants",admin,"alarm_control_panel.home"));
+  assert.ok(!supportsView("voice_assistants",admin,"light.test"));
+  assert.ok(!supportsView("add_to",guest,"switch.test"));
+  assert.ok(supportsView("add_to",{...guest,auth:{external:{config:{hasEntityAddTo:true}}}},"switch.test"));
+  for (const [view,domain,feature] of [["clean_areas","vacuum",16384],["media_browser","media_player",131072]] as const) {
+    const id=domain+".test";
+    assert.ok(!supportsView(view,guest,id));
+    assert.ok(supportsView(view,{states:{[id]:{entity_id:id,state:"on",attributes:{supported_features:feature|1}}}},id));
+  }
+});

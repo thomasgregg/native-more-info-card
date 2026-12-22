@@ -274,7 +274,7 @@ test('real HA: cold start, native controls, correct state and interaction',async
     await nameInput.blur();
     await choose("collapsed");
     await expect(previewCard.locator(".card-actions")).toBeVisible();
-    await expect(editor.locator("ha-selector-select")).toBeInViewport({ratio:1});
+    await expect(editor.locator("ha-selector-select").last()).toBeInViewport({ratio:1});
     await expect(previewCard).toBeInViewport({ratio:1});
     await page.evaluate(()=>document.fonts.ready.then(()=>true));
     await page.screenshot({path:output+"/card-editor.png",animations:"disabled"});
@@ -311,7 +311,7 @@ test('real HA: cold start, native controls, correct state and interaction',async
     await page.setViewportSize(previous);
   }
   const buttonSwitch=editor.locator("ha-selector-boolean").filter({hasText:"Show action buttons"});
-  const detailsField=editor.locator("ha-selector-select ha-picker-field");
+  const detailsField=editor.locator("ha-selector-select ha-picker-field").last();
   await expect(detailsField).toHaveJSProperty("hideClearIcon",true);
   await expect(detailsField.getByRole("button",{name:"Clear",exact:true})).toHaveCount(0);
   const previewButtons=page.locator("hui-dialog-edit-card native-more-info-card ha-more-info-cover-buttons");
