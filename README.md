@@ -9,143 +9,159 @@
 [![License](https://img.shields.io/github/license/thomasgregg/native-more-info-card)](LICENSE)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.12.2%2B-03a9f4)](#compatibility)
 
-[Features](#features) · [Installation](#installation) · [Configuration](#configuration) · [Examples](#examples) · [Architecture](#architecture-and-development) · [Compatibility](#compatibility)
+[Features](#features) · [Installation](#installation) · [Configuration](#configuration) · [Examples](#examples) · [Layout and sizing](#layout-and-sizing)
+
+[Native behavior](#native-behavior) · [Compatibility](#compatibility) · [Troubleshooting](#troubleshooting) · [Architecture](#architecture-and-development) · [Comparison](#comparing-more-info-cards)
 
 <img src="docs/images/hero.webp" alt="An annotated native shutter showing configurable groups, alongside overlapping light, climate, vacuum, timer and humidifier cards." width="100%">
 
 </div>
 
-Instead of opening an entity’s More Info dialog every time, access its native Home Assistant controls directly on your dashboard. Native More Info Card uses Home Assistant’s own frontend components, so the controls look and behave just as they do in More Info.
-
-**All entity domains can be selected.** Home Assistant determines which native More Info components to display, including default state/history views and specialized controls for lights, climate, covers, switches, media players and many more. The card does not maintain a domain whitelist.
+Adjust a thermostat, dim a group of lights or check a sensor’s history without opening the More Info dialog. Select any entity and Home Assistant supplies its usual controls. Choose which parts to keep on your dashboard in the visual editor or YAML.
 
 ## Features
 
-- Home Assistant’s native controls and state views for any entity domain, including covers, lights, climate, fans, switches and sensors.
-- Native actions and confirmation behavior, adapted to the entity’s supported features.
-- Native state, last-changed information, history, activity and favorites where available.
-- Optional [Details](#entity-details) below the controls for the entity ID, timestamps, attributes and read-only YAML.
-- Option to hide [individual group members](#group-members) while keeping the group controls.
-- Configurable visibility for each logical group, plus an optional entity name or custom title.
-- A visual card editor that adapts to the selected entity; previews cannot operate devices.
-- Responsive layout in Sections and Masonry dashboards; natural height without internal scrollbars.
-- Native light, dark, system and custom themes.
-- English, German and French card configuration, with Home Assistant's own translations for native controls.
-- Frontend-only: no integration, additional entities, polling, external service, telemetry or backend configuration.
+- Use Home Assistant’s own controls, gestures and confirmations across all entity domains.
+- Show a custom title and choose which [controls and status information](#configuration) appear.
+- Keep a group’s shared controls and hide the [individual member tiles](#group-members).
+- Expand [Details](#entity-details) to see the entity ID, timestamps, attributes and read-only YAML.
+- Fit the card to its content in [Sections and Masonry](#layout-and-sizing) dashboards.
+- Follow Home Assistant’s [theme and language](#themes-and-languages).
+
+The card runs entirely in the frontend. It requires no extra integration, entities or external services and adds no polling or telemetry.
 
 ## Installation
 
-### Marketplace (recommended)
+Use one installation method so Home Assistant loads the card only once.
 
-Native More Info Card is available as a custom repository. Default Marketplace catalog inclusion requires review.
+### Marketplace (recommended)
 
 [![Open Native More Info Card in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=thomasgregg&repository=native-more-info-card&category=plugin)
 
-Open the repository with the button above, or add it manually:
-
-1. Open **Settings → Marketplace** and select **Add from link**.
-2. Enter `https://github.com/thomasgregg/native-more-info-card` and select **Dashboard** if prompted.
-3. Install **Native More Info Card**.
-4. Refresh the browser or Companion app frontend after installation.
+1. Open the custom repository with the button above. Alternatively, go to Settings → Marketplace → Add from link, enter `https://github.com/thomasgregg/native-more-info-card` and choose Dashboard if asked.
+2. Install Native More Info Card.
+3. Refresh your browser or reload the Companion app frontend.
 
 ### Manual installation
 
-1. Download [native-more-info-card.js](https://github.com/thomasgregg/native-more-info-card/releases/latest/download/native-more-info-card.js) or select a build from [GitHub Releases](https://github.com/thomasgregg/native-more-info-card/releases).
-2. Place the file in `/config/www/`.
-3. Under **Settings → Dashboards → Resources**, add `/local/native-more-info-card.js` with type **JavaScript module**. Enable Advanced Mode in your profile if Resources is not visible.
+1. Download [native-more-info-card.js](https://github.com/thomasgregg/native-more-info-card/releases/latest/download/native-more-info-card.js) from the latest stable release or choose a build from [GitHub Releases](https://github.com/thomasgregg/native-more-info-card/releases).
+2. Copy the file to `/config/www/`.
+3. In Settings → Dashboards → Resources, add `/local/native-more-info-card.js` as a JavaScript module. If Resources is missing, enable Advanced Mode in your profile.
 4. Refresh the frontend.
 
-Use either Marketplace or manual installation, not both. If migrating from a manually installed build, remove its old resource entry after the Marketplace-managed resource is installed. The existing card YAML does not need to change.
+Switching to Marketplace? Once it has installed the card, remove the old manual resource entry. Your card YAML stays the same.
 
 ### Add a card
 
-Edit your dashboard and select **Add card**.
+Edit your dashboard and select Add card.
 
-- **By entity** — Choose an entity, then select **Native More Info Card** under community suggestions. The card uses the entity you chose. Suggestions skip missing, unavailable, unknown or restored entities and entities with custom More Info overrides.
-- **By card** — Search for **Native More Info**. The preview uses a dimmable light, position-adjustable blind, shade, shutter or curtain, thermostat or speed-controlled fan when available. It checks unused entities first and skips hidden, diagnostic, configuration and identifiable group entities. You can change the selection to any supported entity. If the field is empty, choose an entity before saving.
+- By card — Search for Native More Info, choose an entity and save.
+- By entity — Choose the entity first, then select Native More Info Card from the community suggestions.
 
-You can also use the Manual card editor.
+For YAML, open the Manual card editor and replace the example ID with your own.
 
 ```yaml
 type: custom:native-more-info-card
-entity: cover.living_room
+entity: light.living_room
 ```
 
 ## Configuration
 
-| Option | Default | Description |
+| Option | Default | What it does |
 | --- | --- | --- |
-| `entity` | Required | Home Assistant entity ID |
-| `show_name` | `false` | Display a card title |
-| `name` | Entity name | Override the title when Show name is enabled |
-| `show_state` | `true` | Native state and last-changed time. When off, both stay hidden even if the state becomes unknown or unavailable. |
-| `show_control` | `true` | Recognized native main control (for covers, the graphical position or tilt control) |
-| `show_buttons` | `true` | Recognized native action-button group (when available) |
-| `show_favorites` | `true` | Native favorites or presets, when available |
-| `show_secondary_controls` | `true` | Recognized additional native controls |
-| `show_members` | `true` | [Show group members](#group-members) displays individual tiles below the group controls. |
-| `show_history` | `true` | Native history when available |
-| `show_logbook` | `true` | Native activity when available |
-| `details` | `hidden` | Initial display of [Details](#entity-details). Choose `hidden`, `collapsed` or `expanded`. |
+| `entity` | Required | Selects the Home Assistant entity. |
+| `show_name` | `false` | Shows a title above the controls. |
+| `name` | Entity name | Overrides the title on this card when Show name is on. |
+| `show_state` | `true` | Shows the state and last-changed time. Turn it off to hide both, even when the entity is unknown or unavailable. |
+| `show_control` | `true` | Shows the main control, such as a [light slider](#light-presets) or [shutter graphic](#compact-graphical-control). |
+| `show_buttons` | `true` | Shows the [action row](#vacuum-status), including Stop or Pause where available. |
+| `show_favorites` | `true` | Shows favorite colors, positions or presets. |
+| `show_secondary_controls` | `true` | Shows additional controls, such as a vacuum’s fan speed selector. |
+| `show_members` | `true` | [Show group members](#group-members) displays a tile for each member below the shared controls. |
+| `show_history` | `true` | Shows the history graph. |
+| `show_logbook` | `true` | Shows recent events under Activity. |
+| `details` | `hidden` | Sets the initial view of [Details](#entity-details). Choose `hidden`, `collapsed` or `expanded`. |
 
 ### Visual editor example
 
-The editor shows the options supported by the selected entity. In this example, the card is named “Office shutter” and Details is set to Collapsed.
+The editor shows only the options available for the selected entity. Here the shutter has a custom title and Details starts collapsed.
 
 <img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor with Details set to Collapsed and a closed Details row below the Office shutter controls." width="100%">
 
-Select a group with individual member tiles to see [Show group members](#group-members). Turn it off to hide the tiles and keep the shared controls. The preview updates immediately.
-
-The preview cannot operate devices. Tap Details to expand or collapse it and `{}` to view read-only YAML. These actions leave the saved starting position unchanged.
-
-- Leave the name field blank to use the entity’s friendly name. A custom name applies only to this card and is kept when you turn off Show name.
-- Turn off Show action buttons to hide the whole row, including Stop or Pause. These actions remain available in Home Assistant’s More Info dialog. The editor keeps your settings if a control becomes temporarily unavailable.
-- The asterisk next to Details means a selection is required. Choosing Hidden restores the default and removes `details` from the card YAML.
+- Leave Name blank to follow the entity’s friendly name. Turning off Show name preserves a custom title.
+- Select a group with member tiles to see [Show group members](#group-members). The preview updates as you toggle it.
+- The asterisk beside Details means a choice is required. Choose Hidden to remove the row and restore the default.
+- Expand Details or tap `{}` to view YAML in the [preview](#editor-preview). These actions leave the saved starting view unchanged.
 
 ## Examples
 
-### Entity details
+[Basic card](#basic-card) · [Group members](#group-members) · [Light presets](#light-presets) · [Vacuum](#vacuum-status) · [Shutter](#compact-graphical-control) · [Gate](#gate-with-action-buttons) · [Details](#entity-details) · [Half width](#half-width-sections-card)
 
-Use Details to check a shutter’s position, see when it last changed or copy its entity ID without leaving the dashboard.
+### Basic card
 
-The left panel shows the card with Details collapsed. The right panel shows what opens when you tap that row.
-
-<img src="docs/images/shutter-details.png" alt="The shutter is 100% open with Details collapsed on the left. The expanded section on the right shows its entity ID, state, timestamps and attributes." width="100%">
-
-| Editor setting | YAML | When the card loads |
-| --- | --- | --- |
-| Hidden (default) | Omit `details` or use `details: hidden` | The card has no Details row. |
-| Collapsed | `details: collapsed` | Tap Details to see the entity information. |
-| Expanded | `details: expanded` | The information is already visible. Tap Details to close it. |
-
-To reproduce the example, replace `cover.lab_shutter` with your own entity ID.
+Change the entity ID in the [first card](#add-a-card) to swap the light controls for a thermostat.
 
 ```yaml
 type: custom:native-more-info-card
-entity: cover.lab_shutter
-details: collapsed
+entity: climate.hallway
 ```
 
-To hide the state above the controls, add `show_state: false`. You can still see the state and attributes in Details. Tap the braces button (`{}`) to switch between the grouped rows and read-only YAML. Each card opens and closes independently. Closing Details resets the view to the grouped rows.
+The gallery shows six examples with Show name enabled. Replace the sample entity IDs with your own when copying the YAML.
 
-### Full cover control
+<p align="center">
+  <img src="docs/images/domain-gallery.png" alt="Home Assistant controls for a shutter, light, thermostat, humidifier, vacuum and timer." width="680">
+</p>
 
-Select an entity in the visual editor. The card detects the recognized native component groups available for that entity and exposes the corresponding visibility switches. The native groups are visible by default; the optional card name is off by default.
+### Group members
 
-<img src="docs/images/adaptive-visibility.webp" alt="The same simulated shutter with all native groups visible on the left and only its optional name and graphical control visible on the right. The annotated groups are name, state and last changed, graphical control, action buttons and favorite positions." width="100%">
+To use one dimmer for four bulbs, select the light group and turn off Show group members. The slider and power button still control all four lights. Open the group’s full More Info dialog to adjust an individual bulb.
 
-The full card shows the optional name and all available native controls:
+<img src="docs/images/group-members.png" alt="Two Living room cards. With Show group members on, four individual bulb tiles appear below the dimmer and power button. With it off, only the group controls remain." width="100%">
+
+To get the card on the right, use your group’s entity ID.
 
 ```yaml
 type: custom:native-more-info-card
-entity: cover.living_room
+entity: light.living_room
 show_name: true
-name: Shutter
+show_members: false
+```
+
+Turn the switch back on or omit `show_members` to restore the tiles. The switch appears for groups with a native tile grid, including light, cover and switch groups. Old-style `group.*` entities use a different list.
+
+### Light presets
+
+If you usually choose from saved colors, turn off Show main control. The card on the right keeps the power button, mode selector and favorites. The large brightness slider or color picker stays hidden as you change modes.
+
+<img src="docs/images/light-presets.png" alt="The same light with the brightness slider on the left and a shorter card with power, modes and favorite colors on the right." width="100%">
+
+```yaml
+type: custom:native-more-info-card
+entity: light.living_room
+show_name: true
+name: Light
+show_control: false
+```
+
+### Vacuum status
+
+Turn off Show action buttons to hide the command row. The card on the right still shows the vacuum’s status, fan speed and room selection.
+
+<img src="docs/images/vacuum-status.png" alt="Two docked vacuum controls. The right card omits the row of action buttons and keeps Fan speed and Cleaning by area." width="100%">
+
+```yaml
+type: custom:native-more-info-card
+entity: vacuum.downstairs
+show_name: true
+name: Vacuum
+show_buttons: false
 ```
 
 ### Compact graphical control
 
-Using the same entity, turn off Show state, Show action buttons, and Show favorite positions in the visual editor. The native graphical control and optional name remain visible, and the card fits its remaining content.
+The shutter on the left shows all its controls. To get the layout on the right, turn off Show state, Show action buttons and Show favorite positions. Shutters that support both position and tilt keep the mode selector.
+
+<img src="docs/images/adaptive-visibility.webp" alt="The same simulated shutter with all native groups visible on the left and only its optional name and graphical control visible on the right. The annotated groups are name, state and last changed, graphical control, action buttons and favorite positions." width="100%">
 
 ```yaml
 type: custom:native-more-info-card
@@ -157,11 +173,13 @@ show_buttons: false
 show_favorites: false
 ```
 
-No custom CSS or separate control implementation is needed. The underlying entity is unchanged.
+For the full control, remove the three lines set to `false`.
 
 ### Gate with action buttons
 
-Hide state and favorites while retaining the graphical gate and its action buttons.
+Turn off Show state to hide the status and timestamp. The gate graphic and the Open and Close buttons stay visible, as shown on the right.
+
+<img src="docs/images/gate-actions.png" alt="Two driveway gate cards with Open and Close buttons. The card on the right hides the state and last-changed time." width="100%">
 
 ```yaml
 type: custom:native-more-info-card
@@ -172,126 +190,114 @@ show_state: false
 show_favorites: false
 ```
 
-### Group members
+### Entity details
 
-Both cards control the same four living room lamps. The card on the left also lets you adjust each bulb separately. If you usually control the lamps together, you can save dashboard space by hiding the individual tiles, as shown on the right.
+Expand Details to copy the entity ID, check the last change or inspect attributes. The state remains available here even if you hide the header above the controls.
 
-<img src="docs/images/group-members.png" alt="Two Living room cards. With Show group members on, four individual bulb tiles appear below the dimmer and power button. With it off, only the group controls remain." width="100%">
+<img src="docs/images/shutter-details.png" alt="The shutter is 100% open with Details collapsed on the left. The expanded section on the right shows its entity ID, state, timestamps and attributes." width="100%">
 
-In the visual editor, select the group entity and turn off Show group members. The preview updates immediately. You can toggle the switch to compare both layouts before selecting Save.
-
-In YAML, add `show_members: false` to your card. To reproduce the right-hand example, replace `light.living_room` with your light group’s entity ID.
-
-```yaml
-type: custom:native-more-info-card
-entity: light.living_room
-show_name: true
-show_members: false
-```
-
-Omit `show_members` or set it to `true` to restore the tiles. The setting affects only this card. You can always open the group’s full More Info dialog to adjust a single bulb.
-
-The switch appears only when Home Assistant shows a grid of member tiles for the selected entity. This also works for cover and switch groups with that grid. Old-style `group.*` entities use a separate list and don’t have this option.
-
-### Visibility beyond covers
-
-The same configuration is valid across entity domains:
+| Editor setting | YAML | When the card loads |
+| --- | --- | --- |
+| Hidden (default) | Omit `details` or use `details: hidden` | No Details row. |
+| Collapsed | `details: collapsed` | Tap the row to expand it. |
+| Expanded | `details: expanded` | Information is already visible. |
 
 ```yaml
 type: custom:native-more-info-card
-entity: light.living_room
-show_name: true
+entity: cover.lab_shutter
+details: collapsed
 ```
 
-Replace the entity with a climate, fan, switch, sensor or any other entity.
-Visibility switches appear when their recognized component is rendered. The same option names are used across domains; not every entity has every role.
+Tap `{}` to view read-only YAML. Closing Details resets the view to grouped rows. Each card opens independently.
 
-| Example | Native components |
-| --- | --- |
-| Light | Brightness, color and color-temperature controls, effects, favorite colors |
-| Climate / humidifier | Target and current temperature or humidity, mode selection |
-| Fan | Speed or on/off control, direction, oscillation, presets |
-| Vacuum | Status animation, command buttons, speed, area selection |
-| Timer / counter | Duration or value and native action buttons |
-| Sensor / binary sensor | State and native history or activity |
-| Camera / media player | Native media controls and content, subject to the entity's capabilities |
+## Layout and sizing
 
-For a vacuum, hide its command row while retaining the status and the native secondary selector:
-
-```yaml
-type: custom:native-more-info-card
-entity: vacuum.downstairs
-show_name: true
-show_buttons: false
-```
-
-For a light, use the same main-control visibility setting regardless of whether the native brightness or color picker is currently selected:
-
-```yaml
-type: custom:native-more-info-card
-entity: light.living_room
-show_name: true
-show_control: false
-```
-
-This does not hide the native mode switcher or power action. Visibility is deliberately limited to recognized component groups, not individual buttons, security prompts or arbitrary CSS selectors.
+In a Sections dashboard, open the Layout tab to set the width. The card starts at 12 columns, the full width of a section. Leave Fit height to content enabled so it adjusts when you change the width, visible controls, theme or language. Masonry uses the measured card height automatically.
 
 ### Half-width Sections card
+
+Set each card to 6 columns and place them next to each other in the same section. Use the [gate example](#gate-with-action-buttons) with the same grid options for the left card. The YAML below configures the shutter on the right.
+
+<p align="center">
+  <img src="docs/images/half-width.png" alt="A driveway gate and an office shutter side by side, each using six columns of a section." width="504">
+</p>
 
 ```yaml
 type: custom:native-more-info-card
 entity: cover.office
+show_name: true
+name: Office shutter
 show_state: false
+show_buttons: false
 show_favorites: false
 grid_options:
   columns: 6
   rows: auto
 ```
 
-## Layout and sizing
-
-Cards fill the section width by default. To change the width, open the Layout tab. Leave Fit height to content enabled so the card adjusts when you change the visible controls, theme, language or width.
-
-Numeric row counts use the measured preview height as a minimum, so an undersized cell can expand instead of clipping the contents. The native cover graphical control scales to the available width. Other components retain their native geometry. The card does not replace Home Assistant's layout editor.
-
 ### Native width requirements
 
-Assist and media players recommend a full-width Sections card (12 columns).
-Their native controls fit the tested 420 px width but can overflow at 246 px.
-Use a wider card where possible; smaller mobile screens may still be constrained.
-The card does not clip the native content, scale it down or add scrollbars.
-
-The preview requests a camera snapshot through Home Assistant without opening a live player. A snapshot can wake the camera depending on its integration. Assist loads the native chat without accepting input. Both render normally on the dashboard.
-Native child-view actions such as vacuum room selection open the original
-More Info dialog directly at the requested native child view. Back from that first child returns to the dashboard, while deeper child views retain HA’s native Back navigation. Ordinary More Info dialogs are unchanged. If the dialog is dirty, protected by another modal, or a future HA version changes its structure, standard HA navigation remains the fallback. Standard dialogs such
-as Siren advanced controls open normally.
+The cover graphic scales to fit. Assist and media player controls can overflow on narrow cards. Give them the full section width where possible. In [layout tests](docs/domain-audit.md), these controls fit at 420 px but could overflow at 246 px.
 
 ### Home Assistant's eight-row editor limit
 
-Home Assistant’s graphical row picker shows up to eight rows. The card can grow taller on the dashboard.
+The row picker stops at eight. The dashboard can still grow taller when Fit height to content is on. For fixed rows, the editor uses the measured preview height as a minimum. Explicit YAML constraints can override it.
 
-| Natural content height | Minimum represented in the picker |
+## Native behavior
+
+### What each entity shows
+
+Home Assistant chooses the controls based on the entity and its capabilities. Open its More Info dialog to see what to expect. The card offers switches for recognized groups of controls. Individual buttons, confirmation prompts and unfamiliar controls keep their native behavior.
+
+| Entity | Examples of native controls |
 | --- | --- |
-| 3 rows | 3 rows |
-| 5 rows | 5 rows |
-| 8 rows | 8 rows |
-| More than 8 rows | 8 rows |
+| Light | Brightness, color, color temperature, effects and favorites |
+| Cover | Position, tilt, action buttons and favorite positions |
+| Climate or humidifier | Current and target temperature or humidity, mode selection |
+| Fan | Speed, power, direction, oscillation and presets |
+| Vacuum | Status animation, commands, fan speed and room selection |
+| Timer or counter | Duration or value and action buttons |
+| Sensor or binary sensor | State, history and activity |
 
-A card can still grow beyond eight rows without clipping or internal scrolling. With Fit height to content enabled, this picker limit does not affect the dashboard. Explicit YAML grid constraints can override Home Assistant's recommended minimum.
+Turning off Show action buttons hides the whole row, including Stop on a shutter. You can still use Stop in the full More Info dialog. The editor remembers your choices if a control temporarily disappears.
 
-## Themes and languages
+### Editor preview
 
-The card inherits the active Home Assistant theme, including custom themes and automatic system dark mode. It uses native typography, colors and card surfaces, without an independent theme or color scheme.
+The preview blocks device commands while you edit. Cameras request a still image, which can wake a camera depending on its integration. Assist loads the chat with input disabled. On the dashboard, both use their normal native views.
 
-The configuration editor and card-specific messages are translated into English, German and French. Home Assistant provides the translations for the embedded controls, state values and timestamps. Other languages use native translations where available, with English fallback for card-specific messages. Right-to-left direction is inherited from Home Assistant.
+### Navigation
 
-Theme and language changes update the existing native controls without remounting them.
+Actions such as choosing rooms for a vacuum open the relevant screen in Home Assistant’s More Info dialog. Back from that first screen returns to the dashboard. Deeper screens and ordinary dialogs use Home Assistant’s usual navigation.
+
+### Themes and languages
+
+The card inherits Home Assistant’s typography, text direction and theme, including custom themes and [dark mode](docs/images/dark-mode.png). The editor and card messages support English, German and French, with English fallback. Home Assistant translates the native controls, states and timestamps.
+
+## Compatibility
+
+Requires Home Assistant 2026.12.2 or newer. Sections and Masonry dashboards are supported. The [55-domain audit](docs/domain-audit.md) compares what the card renders with Home Assistant’s More Info dialog. Automated tests also exercise selected commands using simulated devices in Chromium, Firefox and WebKit.
+
+Physical phones, desktop Safari, non-admin permissions and integration-specific camera or media behavior need [separate checks](docs/release-checklist.md). Keep a physical emergency stop available wherever one is required.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| The picker omits the card or reports “Custom element doesn't exist” | Check the [installation](#installation), confirm only one card resource is loaded and refresh the frontend. |
+| No card suggestion for an entity | Use Add card → By card, search for Native More Info and select the entity manually. |
+| A visibility switch is missing | Compare the entity’s [native controls](#what-each-entity-shows) with the preview. For groups, check for a [member grid](#group-members). |
+| Details is missing | Set [Details](#entity-details) to Collapsed or Expanded. |
+| Stop is missing | Enable Show action buttons on a cover that supports Stop. |
+| The row picker shows too few rows | Enable Fit height to content. See the [eight-row limit](#home-assistants-eight-row-editor-limit). |
+| Controls look different after a Home Assistant update | Compare the full More Info dialog. If the card no longer recognizes a control, it leaves it visible. |
+
+[Report an issue](https://github.com/thomasgregg/native-more-info-card/issues/new) with your Home Assistant and card versions, browser or Companion app, entity domain and device class, relevant YAML and a screenshot with personal details removed.
 
 ## Architecture and development
 
 ### Native-first design
 
-The card embeds Home Assistant’s More Info view directly in the dashboard. Home Assistant chooses the controls for each entity and handles gestures, permissions, confirmations and service calls. The card controls which sections appear and measures the space they need.
+Home Assistant renders the controls and handles permissions, confirmations and service calls. The card embeds the Information view, applies your visibility settings and measures the result for the dashboard. It loads Details only when expanded.
 
 ```mermaid
 flowchart TD
@@ -306,71 +312,17 @@ flowchart TD
     Details --> Layout
 ```
 
-### How it works
+See the [architecture and test guide](docs/architecture.md) for component responsibilities, editor previews, layout measurements and instructions for running the tests.
 
-The visual editor uses the live preview to find the controls Home Assistant has rendered. For example, a light group can have a dimmer and a separate grid of bulb tiles. Turning off [Show group members](#group-members) hides that grid on this card. The dimmer still controls the group, and the full More Info dialog still shows the individual bulbs.
+[Contributing](CONTRIBUTING.md) · [Compatibility checks](.github/workflows/compatibility.yml) · [Release history](https://github.com/thomasgregg/native-more-info-card/releases) · [Download analytics](https://thomasgregg.github.io/hacs-downloads/?project=native-more-info-card)
 
-| Component | Responsibility |
-| --- | --- |
-| [Card](src/native-more-info-card.ts) | Passes the entity ID and Home Assistant’s live `hass` context to the native view. Keeps the same view mounted during ordinary state, theme and visibility changes. |
-| [Visual editor](src/native-card-editor.ts) | Offers the switches reported by the [preview](src/visibility-preview-bridge.ts). The preview blocks device commands while you edit. |
-| [Visibility](src/native-visibility.ts) | Shows or hides [recognized controls](src/native-roles.ts). The [member grid](src/native-members.ts) uses Home Assistant’s own section visibility setting. |
-| [Details](src/native-details.ts) | Loads the native Details view on expansion and removes it on collapse. The main controls stay mounted. |
-| [Sizing](src/card-layout.ts) | Uses the measured card height to calculate the space needed in Sections and Masonry. The [Layout editor](src/layout-preview-bridge.ts) receives measurements from its preview. |
-
-When you hide the last section of a sensor card, Home Assistant can leave a gap below the state, History or Activity. The card removes that leftover margin while preserving the theme’s padding. Showing the section again restores the original spacing.
-
-### Compatibility with Home Assistant
-
-Home Assistant loads each entity’s controls, so new domains can render without a separate implementation in the card. The card leaves unfamiliar controls visible. If Home Assistant changes its internal components, a visibility option may stop applying until the card recognizes the new layout.
-
-Camera previews use a still image. Assist previews are read-only. Actions that need a separate screen, such as selecting rooms for a vacuum, open Home Assistant’s native dialog.
-
-### Development and validation
-
-The [architecture and test plan](docs/architecture.md) explains how the card detects controls, handles group members and measures its layout. The [domain audit](docs/domain-audit.md) compares the card with the native dialog across 55 domains. Separate tests exercise selected commands and editor interactions using simulated devices.
-
-See [Contributing](CONTRIBUTING.md) to report an issue or propose a change. The [release checklist](docs/release-checklist.md) covers manual checks, including physical devices and Marketplace installation. Scheduled [compatibility checks](.github/workflows/compatibility.yml) run against Home Assistant Core and its matching frontend.
-
-## Compatibility
-
-| Area | Validation scope |
-| --- | --- |
-| Home Assistant | Minimum required version is 2026.12.2. |
-| Domains | All selectable; see [domain audit](docs/domain-audit.md) for lab coverage |
-| Cover characteristics | Position, tilt, Stop, binary open/close, feature-dependent buttons and favorites |
-| Dashboard | Sections and Masonry tested |
-| Browser | Chromium at desktop and mobile viewport sizes, plus automated Firefox and WebKit checks |
-| Themes | Default light/dark, system and custom themes |
-| Languages | English, German, French; native translations and English fallback |
-
-The [domain audit](docs/domain-audit.md) compares rendering across 55 domains. Automated command tests cover selected entities. Physical iOS and Android devices, desktop Safari, non-admin permissions and integration-specific camera or media behavior still need separate testing. Keep a physical emergency stop available wherever one is required.
-
-If a native visibility layout changes unexpectedly, the card deliberately leaves those controls visible rather than hiding an unrecognized component. Unsupported entities are not rendered as cover controls.
-
-## Troubleshooting
-
-| Symptom | What to check |
-| --- | --- |
-| Custom element doesn't exist | Check the resource URL, refresh the frontend and make sure only one card resource is loaded. |
-| No card in the card picker | Verify the Marketplace installation or manual resource and reload the dashboard. |
-| A visibility option is missing | The selected entity may not expose a recognized component for that capability. Check its normal More Info dialog. |
-| Details is missing | In the editor, change Details from Hidden to Collapsed or Expanded. If the selector is missing, refresh the dashboard. |
-| Stop is missing | Enable Show action buttons on a cover that supports Stop. |
-| The row picker shows fewer rows than the card needs | Enable Fit height to content. See the eight-row limitation above. |
-| Controls look different after an HA update | Compare the entity's normal More Info dialog; report any card-specific regression. |
-
-When reporting an issue, include the HA version, card version, browser/Companion app, entity domain and device class, relevant YAML, and a screenshot with personal details removed.
-
-[Report an issue](https://github.com/thomasgregg/native-more-info-card/issues/new) · [Release history](https://github.com/thomasgregg/native-more-info-card/releases) · [Download analytics](https://thomasgregg.github.io/hacs-downloads/?project=native-more-info-card)
-
-Download analytics use public GitHub release-asset counters, not data collected from your Home Assistant instance.
+Download counts come from public GitHub release counters. The card collects no usage data.
 
 ## Comparing More Info cards
 
-[Compare Native More Info Card, Thomas Lovén’s More Info Card and UIX Forge](docs/comparison.md) side by side. The guide covers control visibility, Details, compatibility and how to migrate an existing `custom:more-info-card` configuration.
+[Compare Native More Info Card, Thomas Lovén’s More Info Card and UIX Forge](docs/comparison.md) for differences in controls, Details and compatibility, plus migration instructions for `custom:more-info-card`.
 
-The [UIX More-info spark](https://uix.lf.technology/forge/sparks/more-info/) inspired the collapsible Details section in Native More Info Card.
+The [UIX More-info spark](https://uix.lf.technology/forge/sparks/more-info/) inspired the collapsible Details section.
 
 ## License
 
