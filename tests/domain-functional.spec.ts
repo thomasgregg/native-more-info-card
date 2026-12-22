@@ -49,11 +49,22 @@ test("native commands, state-dependent controls and visibility across simulated 
   };
   // Load primary views before opening a dialog or mounting either domain's controls.
   const baseline = calls.length;
-  const showView = async (entity:string,view:string,tag:string) => {
-    await card.evaluate((el:any,cfg)=>{ el.style.width="420px"; el.setConfig(cfg); },{entity,view,details:"expanded"});
+  const showView = async (entity:string,view:string,tag:string,inset=false) => {
+    await card.evaluate((el:any,cfg)=>{ el.style.width="420px"; el.setConfig(cfg); },{entity,view,details:"expanded",show_name:true});
     await expect(card.locator(tag)).toHaveCount(1,{timeout:12000});
     await expect(card.locator("ha-more-info-info, .card-actions")).toHaveCount(0);
     await expect(page.locator("ha-more-info-dialog ha-adaptive-dialog, dialog-media-player-browse ha-dialog")).toHaveCount(0);
+    // Check both sides of the gap after HA finishes loading the view.
+    await expect.poll(()=>card.evaluate((el,tag)=>{
+      const heading = el.querySelector("h1.card-header")!;
+      const view = el.querySelector(tag)!;
+      const content = view.shadowRoot?.querySelector(".content");
+      const top = (e:Element) => parseFloat(getComputedStyle(e).paddingBlockStart);
+      return {
+        title: parseFloat(getComputedStyle(heading).paddingBlockEnd) > 0,
+        native: top(view)>0 || (!!content && top(content)>0),
+      };
+    },tag),{timeout:12000,message:view+" title spacing"}).toEqual({title:!inset,native:inset});
   };
   const browse = choose("media_player",s=>(s.attributes.supported_features & 131072)!==0);
   await showView(browse,"media_browser","ha-media-player-browse");
@@ -79,16 +90,16 @@ test("native commands, state-dependent controls and visibility across simulated 
     ["media_player","play_media",{entity_id:browse,media_content_id:"media-source://tts/demo",media_content_type:"provider",announce:true}],
   ]);
   const cleaner = choose("vacuum",s=>s.entity_id.includes("ground_floor"));
-  await showView(cleaner,"clean_areas","ha-more-info-view-vacuum-clean-areas");
+  await showView(cleaner,"clean_areas","ha-more-info-view-vacuum-clean-areas",true);
   await expect(card.locator("ha-more-info-view-vacuum-clean-areas")).toBeVisible();
-  await showView("timer.audit_timer","details","ha-more-info-details");
+  await showView("timer.audit_timer","details","ha-more-info-details",true);
   await expect(card.locator("ha-more-info-details ha-grouped-list")).toHaveCount(2);
   await showView("timer.audit_timer","history","ha-more-info-history-and-logbook");
   await expect(card.locator("ha-more-info-history")).toHaveCount(1);
   await expect(card.locator("ha-more-info-logbook")).toHaveCount(1);
-  await showView("timer.audit_timer","related","ha-more-info-related");
+  await showView("timer.audit_timer","related","ha-more-info-related",true);
   await expect(card.locator("ha-related-items")).toHaveCount(1);
-  await showView("timer.audit_timer","add_to","ha-more-info-add-to");
+  await showView("timer.audit_timer","add_to","ha-more-info-add-to",true);
   await expect(card.locator("ha-add-to-action-list")).toBeVisible();
   const registered = choose("light",s=>!!s.attributes.supported_color_modes);
   await showView(registered,"voice_assistants","ha-more-info-view-voice-assistants");

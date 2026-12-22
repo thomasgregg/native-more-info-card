@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0-beta.2
+
+<!-- release-title: Remove extra space below card titles -->
+
+With **Show name** enabled, the title and some native views both added space above the first row. This was especially visible above **Context** in **Related**.
+
+The card now checks whether the selected view already provides that space. **Details**, **Related**, **Add to** and **Clean areas** keep their own Home Assistant padding. Views without top padding keep the normal card title spacing.
+
+Your existing cards need no configuration changes. Dashboard widths, font sizes and native controls stay as configured.
+
+To try it, switch between **Related** and **History & activity** with **Show name** enabled. If a gap still looks wrong, please include the view, theme and Home Assistant version in your report.
+
 ## 0.5.0-beta.1
 
 <!-- release-title: Choose which Home Assistant view opens on your dashboard -->

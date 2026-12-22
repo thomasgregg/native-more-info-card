@@ -1,5 +1,21 @@
 import type { CardConfig } from "./types.ts";
 
+// Check only the leading surface of the mounted view. Padding inside a
+// later row, a nested control or a scrolled list doesn't separate the title.
+export function hasLeadingPadding(view: HTMLElement | undefined): boolean {
+  if (!view || view.previousElementSibling) return false;
+  const padded = (element: Element) => {
+    const style = getComputedStyle(element);
+    return style.display !== "none" && style.display !== "contents" &&
+      parseFloat(style.paddingBlockStart) > 0;
+  };
+  if (padded(view)) return true;
+  // HA uses either a direct content wrapper or an outer domain container.
+  const first = view.shadowRoot?.firstElementChild;
+  const content = first?.matches(".container") ? first.firstElementChild : first;
+  return !!content?.matches(".content") && padded(content);
+}
+
 // Home Assistant's card and Sections sizing contracts. The fallback is only
 // metadata for a detached/loading Masonry card, never applied to the DOM.
 const CARD_SIZE_UNIT=50;

@@ -4,7 +4,7 @@ import { createAlternate, type NativeView } from "./native-view-adapter.ts";
 import { CameraPreview } from "./camera-preview.ts";
 import { defaultEntity, entitySuggestion } from "./entity-suggestion.ts";
 import { minimumColumns } from "./native-exceptions.ts";
-import { cardSize, gridOptions, measuredRows, fixedGridRows } from "./card-layout.ts";
+import { cardSize, gridOptions, measuredRows, fixedGridRows, hasLeadingPadding } from "./card-layout.ts";
 import { readPreviewRows, publishPreviewRows, releasePreviewRows, previewGridOptions, previewCardSize } from "./layout-preview-bridge.ts";
 import { cardHost, publishVisibility, clearVisibility } from "./visibility-preview-bridge.ts";
 import { NativeDetails } from "./native-details.ts";
@@ -131,13 +131,9 @@ class NativeMoreInfoCard extends HTMLElement {
   private measureSize() {
     // Report the native shell size. HA owns scrolling within its own views.
     if ((!this.native && !this.alternate && !this.camera) || !this.isConnected || !this.shell || !this.status?.hidden) return;
-    // Only collapse the card header's bottom padding when the native
-    // info wrapper already supplies top padding. Edge-to-edge content
-    // (e.g. cameras) retains the ordinary HA card header spacing.
-    const content = this.native?.shadowRoot?.querySelector(".content");
     if (this.heading?.isConnected) {
-      const padded = content && parseFloat(getComputedStyle(content).paddingBlockStart) > 0;
-      const padding = padded ? "0px" : "";
+      // Leave HA's own padding intact. Only suppress a duplicate title gap.
+      const padding = hasLeadingPadding(this.native ?? this.alternate) ? "0px" : "";
       if (this.heading.style.paddingBlockEnd !== padding) this.heading.style.paddingBlockEnd = padding;
     }
     const height = this.shell.getBoundingClientRect().height;

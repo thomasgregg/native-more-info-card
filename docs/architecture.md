@@ -81,7 +81,7 @@ The picker displays up to eight rows. This limit applies to the detached picker�
 
 ## Title, Details and theme
 
-- The [title](../src/card-name.ts) is hidden by default. When enabled it follows the entity’s display name unless the user supplies a card-local override. Clearing the name restores automatic naming. Hiding the title preserves the override. The slotted header drops its bottom padding only when the Information view already supplies top padding.
+- The [title](../src/card-name.ts) is hidden by default. When enabled it follows the entity’s display name unless the user supplies a card-local override. Clearing the name restores automatic naming. Hiding the title preserves the override. The slotted header drops its bottom padding only when the selected native view or its leading content wrapper already supplies top padding. HA still controls the view’s own spacing. Switching views or themes recomputes the gap.
 - [NativeDetails](../src/native-details.ts) mounts `ha-more-info-details` only while expanded. Its header and content are siblings. If the expansion panel is unavailable, the header uses a native Home Assistant button. The expanded header lets the native view supply the gap. Collapsing restores the header padding and removes the view and YAML toggle. Reopening starts with grouped rows. The editor preserves the chosen starting mode and omits `details` for the hidden default.
 - Home Assistant supplies the theme, text direction and native control labels. The [localization helper](../src/localize.ts) uses equivalent Home Assistant translations where available, then bundled English, German or French messages with per-message English fallback.
 

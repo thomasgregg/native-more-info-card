@@ -476,6 +476,17 @@ function minimumColumns(entityId) {
 }
 
 // src/card-layout.ts
+function hasLeadingPadding(view) {
+  if (!view || view.previousElementSibling) return false;
+  const padded = (element) => {
+    const style = getComputedStyle(element);
+    return style.display !== "none" && style.display !== "contents" && parseFloat(style.paddingBlockStart) > 0;
+  };
+  if (padded(view)) return true;
+  const first = view.shadowRoot?.firstElementChild;
+  const content = first?.matches(".container") ? first.firstElementChild : first;
+  return !!content?.matches(".content") && padded(content);
+}
 var CARD_SIZE_UNIT = 50;
 var UNMEASURED_CARD_SIZE = 6;
 var PICKER_MAX_ROWS = 8;
@@ -1586,10 +1597,8 @@ var NativeMoreInfoCard = class extends HTMLElement {
   }
   measureSize() {
     if (!this.native && !this.alternate && !this.camera || !this.isConnected || !this.shell || !this.status?.hidden) return;
-    const content = this.native?.shadowRoot?.querySelector(".content");
     if (this.heading?.isConnected) {
-      const padded = content && parseFloat(getComputedStyle(content).paddingBlockStart) > 0;
-      const padding = padded ? "0px" : "";
+      const padding = hasLeadingPadding(this.native ?? this.alternate) ? "0px" : "";
       if (this.heading.style.paddingBlockEnd !== padding) this.heading.style.paddingBlockEnd = padding;
     }
     const height = this.shell.getBoundingClientRect().height;

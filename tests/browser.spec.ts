@@ -692,6 +692,41 @@ test('one camera still per preview, failed and obsolete requests never mount a s
   await expect(page.locator("ha-more-info-info")).toBeVisible();
 });
 
+test("titles follow native padding through theme changes and ignore padding in later rows", async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.defineNative();
+    customElements.define("ha-more-info-details",class extends HTMLElement {
+      hass:any=null; params:any=null;
+      constructor() {
+        super();
+        this.attachShadow({mode:"open"}).innerHTML =
+          '<div class="content" style="padding-block-start:var(--test-inset)">First row</div>' +
+          '<div class="content" style="padding-block-start:2em">Later row</div>';
+      }
+    });
+    const c:any=document.createElement("native-more-info-card");
+    c.style.setProperty("--test-inset","1em");
+    c.hass=w.hassFor();
+    c.setConfig({entity:"cover.a",view:"details",show_name:true});
+    document.body.append(c);
+  });
+  const card=page.locator("native-more-info-card");
+  const title=card.locator("h1.card-header");
+  const padding=()=>title.evaluate((h:HTMLElement)=>h.style.paddingBlockEnd);
+  await expect.poll(padding).toBe("0px");
+  for(const inset of ["0px","1.5em"]) {
+    await card.evaluate((c:any,value)=>{
+      c.style.setProperty("--test-inset",value);
+      c.hass={...c.hass,themes:{}};
+    },inset);
+    await expect.poll(padding).toBe(inset==="0px"?"":"0px");
+  }
+  await card.evaluate((c:any)=>c.setConfig({entity:"cover.a",view:"details",show_name:false}));
+  await expect(title).toHaveCount(0);
+  await expect(card.getByText("First row")).toBeVisible();
+});
+
 test("View replaces the card body, preserves More Info options and tracks account changes", async({page})=>{
   await page.evaluate(()=>{
     const w=window as any;
