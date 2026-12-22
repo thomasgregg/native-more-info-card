@@ -25,6 +25,7 @@ Instead of opening an entity’s More Info dialog every time, access its native 
 - Native actions and confirmation behavior, adapted to the entity’s supported features.
 - Native state, last-changed information, history, activity and favorites where available.
 - Optional [Details](#entity-details) below the controls for the entity ID, timestamps, attributes and read-only YAML.
+- Option to hide [individual group members](#group-members) while keeping the group controls (beta).
 - Configurable visibility for each logical group, plus an optional entity name or custom title.
 - A visual card editor that adapts to the selected entity; previews cannot operate devices.
 - Responsive layout in Sections and Masonry dashboards; natural height without internal scrollbars.
@@ -92,7 +93,7 @@ The asterisk next to **Details** means the editor always keeps a selection. **Hi
 | `show_buttons` | `true` | Recognized native action-button group (when available) |
 | `show_favorites` | `true` | Native favorites or presets, when available |
 | `show_secondary_controls` | `true` | Recognized additional native controls |
-| `show_members` | `true` | Individual tiles in Home Assistant’s native group member grid |
+| `show_members` | `true` | Show [individual group members](#group-members) below the group controls (beta). |
 | `show_history` | `true` | Native history when available |
 | `show_logbook` | `true` | Native activity when available |
 | `details` | `hidden` | Initial display of [Details](#entity-details). Choose `hidden`, `collapsed` or `expanded`. |
@@ -173,15 +174,26 @@ show_favorites: false
 
 ### Group members
 
-If you control several lamps together, turn off **Show group members** in the visual editor to keep the group dimmer and power button while hiding the individual bulb tiles. The preview updates immediately. You can turn the switch back on before saving or access individual bulbs in the full More Info dialog.
+**Available in [v0.4.0-beta.1](https://github.com/thomasgregg/native-more-info-card/releases/tag/v0.4.0-beta.1).** If you use Marketplace, select this beta and refresh your dashboard after installation.
+
+Both cards control the same four living room lamps. The card on the left also lets you adjust each bulb separately. If you usually control the lamps together, you can save dashboard space by hiding the individual tiles, as shown on the right.
+
+<img src="docs/images/group-members.png" alt="Two Living room cards. With Show group members on, four individual bulb tiles appear below the dimmer and power button. With it off, only the group controls remain." width="100%">
+
+**In the visual editor**, select the group entity and turn off **Show group members**. The preview updates immediately. You can toggle the switch to compare both layouts before selecting **Save**.
+
+**In YAML**, add `show_members: false` to your card. To reproduce the right-hand example, replace `light.living_room` with your light group’s entity ID.
 
 ```yaml
 type: custom:native-more-info-card
 entity: light.living_room
+show_name: true
 show_members: false
 ```
 
-The switch appears only when the preview detects a supported member grid. It also works for other groups that use this grid, including covers and switches. Old-style `group.*` entities use a separate list and remain unchanged.
+Omit `show_members` or set it to `true` to restore the tiles. The setting affects only this card. You can always open the group’s full **More Info** dialog to adjust a single bulb.
+
+**Don’t see the switch?** It appears only when Home Assistant shows a grid of member tiles for the selected entity. This also works for cover and switch groups with that grid. Old-style `group.*` entities use a separate list and don’t have this option.
 
 ### Visibility beyond covers
 
