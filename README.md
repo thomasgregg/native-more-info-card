@@ -174,7 +174,7 @@ show_favorites: false
 
 ### Group members
 
-**Available in [v0.4.0-beta.1](https://github.com/thomasgregg/native-more-info-card/releases/tag/v0.4.0-beta.1).** If you use Marketplace, select this beta and refresh your dashboard after installation.
+**Available in [v0.4.0-beta.2](https://github.com/thomasgregg/native-more-info-card/releases/tag/v0.4.0-beta.2).** If you use Marketplace, select this beta and refresh your dashboard after installation.
 
 Both cards control the same four living room lamps. The card on the left also lets you adjust each bulb separately. If you usually control the lamps together, you can save dashboard space by hiding the individual tiles, as shown on the right.
 

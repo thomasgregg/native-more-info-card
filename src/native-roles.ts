@@ -40,6 +40,37 @@ export function routedElement(view: NativeInfo): HTMLElement | undefined {
   return Array.from(content?.shadowRoot?.children ?? []).find(el=>el.localName.startsWith("more-info-")) as HTMLElement | undefined;
 }
 
+// HA gives each summary row a bottom margin for the next section. Its
+// router remains mounted even when it renders nothing. Only trim a gap
+// created by this card hiding the tail of a known summary layout.
+export function trailingSummaryRow(
+  router: HTMLElement | undefined, entity: EntityState, hide: Set<HTMLElement>, hidingMembers: boolean,
+): HTMLElement | undefined {
+  if (!router?.shadowRoot || !router.parentElement ||
+      "custom_ui_more_info" in entity.attributes || "custom_ui_state_card" in entity.attributes) return;
+  const rows = Array.from(router.parentElement.children) as HTMLElement[];
+  if (rows.pop() !== router || rows[0]?.localName !== "state-card-content") return;
+  let index = 1;
+  if (rows[index]?.localName === "ha-more-info-history") index++;
+  if (rows[index]?.localName === "ha-more-info-logbook") index++;
+  if (index !== rows.length) return;
+
+  // Ignore Lit markers and fallback style tags. A specialized control,
+  // a loading view or any unfamiliar content keeps all its own spacing.
+  const root = router.shadowRoot;
+  if (Array.from(root.childNodes).some(n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())) return;
+  const children = Array.from(root.children).filter(el => el.localName !== "style");
+  const [control, grid] = children;
+  if (control && (control.localName !== "more-info-default" || !control.shadowRoot ||
+      control.shadowRoot.childElementCount || control.shadowRoot.textContent?.trim() || control.childNodes.length)) return;
+  if (children.length > 2 || (grid && (!hidingMembers || grid.localName !== "hui-section" ||
+      !grid.hasAttribute("hidden")))) return;
+
+  let last = rows.length - 1;
+  while (last >= 0 && hide.has(rows[last])) last--;
+  if (last >= 0 && (grid || last < rows.length - 1)) return rows[last];
+}
+
 export function inspectNativeRoles(view: NativeInfo, config: CardConfig, entity: EntityState): VisibilityScan {
   const root = view.shadowRoot;
   const content = direct(direct(root,".container"),".content");

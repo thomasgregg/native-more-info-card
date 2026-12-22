@@ -536,6 +536,24 @@ function routedElement(view) {
   const content = nativeRouter(view);
   return Array.from(content?.shadowRoot?.children ?? []).find((el) => el.localName.startsWith("more-info-"));
 }
+function trailingSummaryRow(router, entity, hide, hidingMembers) {
+  if (!router?.shadowRoot || !router.parentElement || "custom_ui_more_info" in entity.attributes || "custom_ui_state_card" in entity.attributes) return;
+  const rows = Array.from(router.parentElement.children);
+  if (rows.pop() !== router || rows[0]?.localName !== "state-card-content") return;
+  let index = 1;
+  if (rows[index]?.localName === "ha-more-info-history") index++;
+  if (rows[index]?.localName === "ha-more-info-logbook") index++;
+  if (index !== rows.length) return;
+  const root = router.shadowRoot;
+  if (Array.from(root.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())) return;
+  const children = Array.from(root.children).filter((el) => el.localName !== "style");
+  const [control, grid] = children;
+  if (control && (control.localName !== "more-info-default" || !control.shadowRoot || control.shadowRoot.childElementCount || control.shadowRoot.textContent?.trim() || control.childNodes.length)) return;
+  if (children.length > 2 || grid && (!hidingMembers || grid.localName !== "hui-section" || !grid.hasAttribute("hidden"))) return;
+  let last = rows.length - 1;
+  while (last >= 0 && hide.has(rows[last])) last--;
+  if (last >= 0 && (grid || last < rows.length - 1)) return rows[last];
+}
 function inspectNativeRoles(view, config, entity) {
   const root = view.shadowRoot;
   const content = direct(direct(root, ".container"), ".content");
@@ -847,6 +865,7 @@ var NativeVisibility = class {
     this.view = view;
     this.discovered = discovered;
     this.observer = new MutationObserver(() => this.schedule());
+    this.view.addEventListener("section-visibility-changed", this.sectionChanged);
   }
   config;
   entity;
@@ -860,6 +879,9 @@ var NativeVisibility = class {
   active = true;
   queued = false;
   waiting = /* @__PURE__ */ new WeakSet();
+  // A grid can become hidden after the router renders, without changing
+  // its children. Recheck the margin when HA commits the visibility change.
+  sectionChanged = () => this.schedule();
   update(config, entity) {
     this.config = config;
     this.entity = entity;
@@ -867,6 +889,7 @@ var NativeVisibility = class {
   }
   disconnect() {
     this.active = false;
+    this.view.removeEventListener("section-visibility-changed", this.sectionChanged);
     this.members.disconnect();
     this.scrollBoundary.disconnect();
     this.observer.disconnect();
@@ -930,6 +953,10 @@ var NativeVisibility = class {
     this.reconcile(this.hidden, hide, "display", "none");
     this.reconcile(this.constrained, constrain ?? /* @__PURE__ */ new Set(), "max-width", "100%");
     const trim = scan.trimMargins ?? /* @__PURE__ */ new Set();
+    if (hideMembers && hasMembers || config.show_history === false || config.show_logbook === false) {
+      const row = trailingSummaryRow(router ?? nativeRouter(this.view), entity, hide, hideMembers && hasMembers);
+      if (row) trim.add(row);
+    }
     for (const stack of trimStacks ?? []) {
       const children = Array.from(stack.children);
       let lastVisible = children.length - 1;

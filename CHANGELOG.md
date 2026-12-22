@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0-beta.2
+
+<!-- release-title: Remove extra space below hidden group members -->
+
+Hiding individual sensors could leave a blank strip at the bottom of the card. For example, a window group showing only **Closed** had more space below the status than above it.
+
+The card now removes the leftover gap when you hide the last section, whether the last visible row is the state, History or Activity. Turn the section back on and the original spacing returns. Cards with default visibility keep their existing layout.
+
+### Try it
+
+Open a group in the visual editor and turn off **Show group members**, or set `show_members: false` in YAML. The preview updates immediately. Individual members remain available in Home Assistant’s full More Info dialog.
+
+Refresh your dashboard after updating. No configuration changes are required if you already use beta.1.
+
+[See the side-by-side example](https://github.com/thomasgregg/native-more-info-card/blob/v0.4.0-beta.2/README.md#group-members) · [Share feedback on #3](https://github.com/thomasgregg/native-more-info-card/issues/3)
+
 ## 0.4.0-beta.1
 
 <!-- release-title: Keep group controls and hide individual members -->

@@ -1,5 +1,5 @@
 import type { CardConfig, EntityState, NativeInfo } from "./types.ts";
-import { inspectNativeRoles, nativeRouter, routedElement } from "./native-roles.ts";
+import { inspectNativeRoles, nativeRouter, routedElement, trailingSummaryRow } from "./native-roles.ts";
 import type { VisibilityOption } from "./visibility.ts";
 import { NativeMembers } from "./native-members.ts";
 import { NativeScrollBoundary } from "./native-scroll-boundary.ts";
@@ -18,8 +18,12 @@ export class NativeVisibility {
   private active = true;
   private queued = false;
   private waiting = new WeakSet<HTMLElement>();
+  // A grid can become hidden after the router renders, without changing
+  // its children. Recheck the margin when HA commits the visibility change.
+  private readonly sectionChanged = () => this.schedule();
   constructor(private view: NativeInfo, private discovered?: (roles: Set<VisibilityOption>)=>void) {
     this.observer = new MutationObserver(()=>this.schedule());
+    this.view.addEventListener("section-visibility-changed", this.sectionChanged);
   }
   update(config: CardConfig, entity: EntityState) {
     this.config = config;
@@ -28,6 +32,7 @@ export class NativeVisibility {
   }
   disconnect() {
     this.active = false;
+    this.view.removeEventListener("section-visibility-changed", this.sectionChanged);
     this.members.disconnect();
     this.scrollBoundary.disconnect();
     this.observer.disconnect();
@@ -102,6 +107,10 @@ export class NativeVisibility {
     // sibling selectors. Neutralize ONLY the former inter-control margin
     // of a visible item followed exclusively by explicitly hidden items.
     const trim = scan.trimMargins ?? new Set<HTMLElement>();
+    if ((hideMembers && hasMembers) || config.show_history === false || config.show_logbook === false) {
+      const row = trailingSummaryRow(router ?? nativeRouter(this.view), entity, hide, hideMembers && hasMembers);
+      if (row) trim.add(row);
+    }
     for(const stack of trimStacks??[]) {
       const children = Array.from(stack.children) as HTMLElement[];
       let lastVisible = children.length-1;

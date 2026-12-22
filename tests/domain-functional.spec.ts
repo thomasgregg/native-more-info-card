@@ -167,6 +167,54 @@ test("native commands, state-dependent controls and visibility across simulated 
     expect(await main.evaluate((node, old) => node === old, original)).toBe(true);
   }
 
+  // The native default view keeps its router even when the last visible
+  // component is the state, history or activity. Check actual spacing on
+  // the same mounted card in all three engines, including grid restoration.
+  const windows = "binary_sensor.summary_spacing_lab";
+  const contact = choose("binary_sensor", s => !s.attributes.entity_id);
+  const created = await request.post(origin + "/api/states/" + windows, {headers, data: {
+    state: "off", attributes: {device_class: "window", entity_id: [contact], friendly_name: "Windows"},
+  }});
+  expect(created.ok()).toBe(true);
+  await expect.poll(() => card.evaluate((el: any, id) => !!el.hass.states[id], windows)).toBe(true);
+  const summary = card.locator("ha-more-info-info");
+  const spacing = () => summary.evaluate(el => {
+    const body = el.shadowRoot!.querySelector<HTMLElement>(".content")!;
+    const rows = Array.from(body.children).filter(row =>
+      row.localName !== "more-info-content" && row.getBoundingClientRect().height > 0);
+    const last = rows.at(-1) as HTMLElement | undefined;
+    const grid = body.querySelector("more-info-content")?.shadowRoot?.querySelector<HTMLElement>("hui-section");
+    const gap = last && body.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom;
+    return {
+      last: last?.localName, hidden: grid?.hidden,
+      balanced: gap !== undefined && Math.abs(gap - parseFloat(getComputedStyle(body).paddingBottom)) < 1,
+      margins: rows.map(row => (row as HTMLElement).style.marginBottom),
+    };
+  });
+  for (const width of [420, 231]) {
+    for (const show_history of [true, false]) {
+      for (const show_logbook of [true, false]) {
+        const last = show_logbook ? "ha-more-info-logbook" : show_history ? "ha-more-info-history" : "state-card-content";
+        const margins = Array(1 + Number(show_history) + Number(show_logbook)).fill("");
+        for (const show_members of [true, false, true]) {
+          await card.evaluate((el: any, cfg) => {
+            el.style.width = cfg.width + "px";
+            el.setConfig(cfg.options);
+          }, {width, options: {entity: windows, show_history, show_logbook, show_members,
+            grid_options: {columns: width === 420 ? 12 : 6, rows: width === 420 ? "auto" : 2}}});
+          await expect.poll(spacing).toEqual({last, hidden: !show_members, balanced: !show_members,
+            margins: show_members ? margins : [...margins.slice(1), "0px"]});
+        }
+      }
+    }
+  }
+  await configure(contact);
+  await expect.poll(spacing).toMatchObject({margins: ["", "", ""]});
+  await configure(contact, {show_logbook: false});
+  await expect.poll(spacing).toMatchObject({balanced: true, margins: ["", "0px"]});
+  await configure(contact);
+  await expect.poll(spacing).toMatchObject({margins: ["", "", ""]});
+
   // Capture real simulated controls, without private household data.
   if(process.env.CAPTURE_README==="1"){
     await page.setViewportSize({width:1500,height:1850});
