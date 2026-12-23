@@ -333,15 +333,15 @@ cards:
 
 </details>
 
-## Layout and sizing
+### Card layouts in Sections
 
-In a Sections dashboard, open the Layout tab to set the width. The card starts at 12 columns, the full width of a section. Leave Fit height to content enabled so it adjusts when you change the width, visible controls, theme or language. Masonry uses the measured card height automatically.
+<a name="place-two-cards-side-by-side"></a>
 
-### Place two cards side by side
+#### Place cards side by side
 
-Fit two controls on one row while letting each card adjust to its contents. Give each card six columns in the same section and leave **Fit height to content** on.
+A section has 12 columns. To put two cards on the same row, add them to the same section and set each to six columns in **Layout**. Leave **Fit height to content** on so each card adjusts to its controls.
 
-Here a gate and a shutter both have Open and Close buttons, so their controls line up.
+In this example, the gate and shutter both show their names and action buttons.
 
 <p align="center">
   <img src="docs/images/half-width.png" alt="A driveway gate and an office shutter side by side, each using six columns of a section." width="504">
@@ -366,18 +366,22 @@ grid_options:
 
 </details>
 
-### Native width requirements
+<a name="three-graphics-in-one-row"></a>
 
-The Layout tab normally allows six columns. More Info for Assist and media players, plus Browse media, request all twelve. The other views start with a six-column minimum regardless of entity.
+#### Compact graphical controls
 
-On a narrow phone, even six columns can be too tight for a light’s color controls. If the buttons overlap, give the card more columns or use the full section width. Fit height to content helps with wrapped text, but it cannot make a row of buttons narrower.
+If you only need the main control for a cover, such as a blind, gate or shutter, you can fit up to three cards in one row. Each card needs at least four of the section’s 12 columns.
 
-### Three graphics in one row
+1. Add a card for each cover. Keep **Show graphical control** on.
+2. Turn off the name, state, action buttons and favorites. Set **Details** to **Hidden**.
+3. In **Layout**, enable precise sizing and choose four columns for each card.
 
-For a single responsive graphic, turn off the name, state, action buttons, favorites and Details. A gate or shutter with no tilt selector or member tiles can then use four columns. Enable precise sizing in Layout to choose four. Repeat the card for each entity.
+The four-column option is available when the graphic stands alone. Covers with a position/tilt selector or group member tiles need more space. Hiding the action buttons also hides **Stop** on the card. You can still use it in the full More Info dialog.
 
 <details>
 <summary>Show YAML</summary>
+
+Use this YAML once per card, changing `entity` for each cover. The name and Details are hidden by default.
 
 ```yaml
 type: custom:native-more-info-card
@@ -392,11 +396,25 @@ grid_options:
 
 </details>
 
-A fixed row count can also shorten this graphic or the native Browse media viewport. The browser reserves space for the title and Back button. Other controls keep their native dimensions. Check that you can still reach every action you need, including Stop.
+## Layout and sizing
+
+In a Sections dashboard, open **Layout** to set the width. Cards start at the full width of a section. Leave **Fit height to content** on to adjust the height when the width, controls, theme or language change. Masonry uses the measured card height automatically.
+
+### Native width requirements
+
+Most cards can go down to [six columns](#place-cards-side-by-side). A [standalone cover graphic](#compact-graphical-controls) can go down to four. More Info for Assist and media players, as well as Browse media, require all 12 columns in the editor.
+
+On a narrow phone, even six columns can be too tight for a light’s color controls. If the buttons overlap, give the card more columns or use the full section width. Fit height to content helps with wrapped text, but it cannot make a row of buttons narrower.
+
+In our [layout tests](docs/domain-audit.md), 65 of the 67 examples fit at 246 px. Only the Assist chat and the media player’s bottom controls overflowed. All 67 examples fit at 420 px.
+
+### Fixed height
+
+Turn off **Fit height to content** and choose a row count to shorten a standalone cover graphic or the [media browser](#browse-media). The media library scrolls within the space left below the title and Back button. Other controls keep their native dimensions.
 
 ### Override minimums in YAML
 
-For experimental layouts, Home Assistant lets you lower either minimum in `grid_options`. The example requests a three-column, four-row cell. The two `min_` values let Home Assistant accept it even when the content needs more space.
+Four cards in one row would leave just three columns per card. To try that layout, you can override the minimums in `grid_options`. This example requests three columns and four rows, even if the controls need more room.
 
 <details>
 <summary>Show YAML</summary>
@@ -414,10 +432,6 @@ grid_options:
 </details>
 
 **These limits also apply when you reopen Layout.** They change the grid cell only. Native sliders and buttons can spill into another card or become difficult to tap. Test on your smallest screen. To keep automatic height, use `rows: auto` and omit `min_rows`. Remove both minimums to restore the normal limits.
-
-In our [layout tests](docs/domain-audit.md), 65 of the 67 examples fit at 246 px. Only the Assist chat and the media player’s bottom controls overflowed. All 67 examples fit at 420 px.
-
-If the activity text wraps or the media library feels cramped, try giving that card a full section. The media browser scrolls within the card.
 
 ### Home Assistant's eight-row editor limit
 
