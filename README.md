@@ -412,25 +412,26 @@ The card inherits Home Assistant’s typography, text direction and theme, inclu
 
 ### Native-first design
 
-The editor and dashboard share one set of rules for choosing a view. The editor uses them to build the View menu. When someone opens the dashboard, the card checks the selected view against the current entity, user and client before loading the native component.
+The [view registry](src/native-views.ts) lists the eight native views and their requirements. The editor uses it to build the **View** menu. On the dashboard, the card rechecks those requirements as the entity’s capabilities, user permissions or app features change.
 
 ```mermaid
 flowchart TD
-    Registry["View registry"] -->|Available choices| Editor["Visual editor"]
-    Editor --> Config["Entity and view"]
+    Registry["View registry"] --> Editor["Visual editor"]
+    Editor --> Config{"Selected view"}
     YAML["Manual YAML"] --> Config
-    Registry --> Check{"Can this viewer use the view?"}
-    Config --> Check
-    Check -->|No| Message["Show an unavailable message"]
-    Check -->|Yes| Choice{"Selected view"}
-    Choice -->|More Info| Info["HA chooses the entity controls"]
-    Info --> Options["Apply visibility and optional Details"]
-    Choice -->|Other view| Direct["Mount the selected HA component"]
-    Options --> Shell["Measure the card for the dashboard"]
-    Direct --> Shell
+    Config -->|More Info| Info["More Info adapter"]
+    Info --> Controls["Home Assistant selects controls"]
+    Controls --> Options["Apply visibility and Details settings"]
+    Config -->|Other views| Check{"Still available?"}
+    Registry -.-> Check
+    Check -->|No| Message["Show unavailable message"]
+    Check -->|Yes| Loader["Load the native component"]
+    Loader --> Adapter["View adapter connects inputs and events"]
+    Options --> Layout["Shared card layout and sizing"]
+    Adapter --> Layout
 ```
 
-The card supplies the title, layout and any navigation the embedded view needs. Home Assistant supplies the controls, permissions and device actions. The [architecture guide](docs/architecture.md) traces a media selection from the dashboard to the player and explains how to add a view.
+For example, in **Browse media**, the adapter keeps track of the current folder and handles **Back**. Home Assistant displays the library, enforces permissions and plays the selected track. The [architecture guide](docs/architecture.md) covers playback, live updates, recovery and how to add a view.
 
 [Contributing](CONTRIBUTING.md) · [Compatibility checks](.github/workflows/compatibility.yml) · [Release history](https://github.com/thomasgregg/native-more-info-card/releases) · [Download analytics](https://thomasgregg.github.io/hacs-downloads/?project=native-more-info-card)
 
