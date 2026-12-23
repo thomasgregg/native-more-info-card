@@ -11,7 +11,7 @@
 
 [Features](#features) · [Installation](#installation) · [Configuration](#configuration) · [Examples](#examples) · [Layout and sizing](#layout-and-sizing)
 
-[Using the card](#using-the-card) · [Compatibility](#compatibility) · [Troubleshooting](#troubleshooting) · [Architecture](#architecture-and-development) · [Comparison](#comparing-more-info-cards)
+[Compatibility](#compatibility) · [Troubleshooting](#troubleshooting) · [Architecture](#architecture-and-development) · [Comparison](#comparing-more-info-cards)
 
 <img src="docs/images/hero.webp" alt="An annotated native shutter showing configurable groups, alongside overlapping light, climate, vacuum, timer and humidifier cards." width="100%">
 
@@ -67,7 +67,11 @@ type: custom:native-more-info-card
 entity: light.living_room
 ```
 
+<a name="using-the-card"></a>
+
 ## Configuration
+
+Choose an entity and a [view](#choose-a-view). The default **More Info** view lets you show or hide groups of controls. To see which controls your entity supports, open its More Info dialog in Home Assistant.
 
 | Option | Default | What it does |
 | --- | --- | --- |
@@ -76,14 +80,16 @@ entity: light.living_room
 | `show_name` | `false` | Shows a title above the controls. |
 | `name` | Entity name | Overrides the title on this card when Show name is on. |
 | `show_state` | `true` | Shows the state and last-changed time. Turn it off to hide both, even when the entity is unknown or unavailable. |
-| `show_control` | `true` | Shows the [main control](#compact-controls). Turn it off to [keep favorites within reach](#favorites). |
-| `show_buttons` | `true` | Shows the [action row](#compact-controls), including Stop or Pause where available. |
-| `show_favorites` | `true` | Shows favorite colors, positions or presets. |
+| `show_control` | `true` | Shows the [main control](#compact-controls), such as a slider or dial. For covers, the editor calls this **Show graphical control**. |
+| `show_buttons` | `true` | Shows the [entire action row](#compact-controls), including Stop or Pause where available. |
+| `show_favorites` | `true` | Shows [favorite colors](#favorites), positions or presets. |
 | `show_secondary_controls` | `true` | Shows additional controls, such as a vacuum’s fan speed selector. |
 | `show_members` | `true` | [Show group members](#group-controls) displays a tile for each member below the shared controls. |
 | `show_history` | `true` | Shows the history graph. |
-| `show_logbook` | `true` | Shows recent events under Activity. |
+| `show_logbook` | `true` | Shows recent events. The editor calls this **Show activity**. |
 | `details` | `hidden` | Sets how the [Details row](#expandable-details) opens in More Info. Choose `hidden`, `collapsed` or `expanded`. |
+
+<a name="editor-preview"></a>
 
 ### Visual editor example
 
@@ -94,7 +100,11 @@ Preview how much space the card will take and decide which controls to keep befo
 - Leave Name blank to follow the entity’s friendly name. Turning off Show name preserves a custom title.
 - Select a group with member tiles to see [Show group members](#group-controls). The preview updates as you toggle it.
 - Choose Hidden under Details to remove the row.
-- Expand Details or tap `{}` to view YAML in the [preview](#editor-preview). These actions leave the saved starting view unchanged.
+- Expand Details and tap `{}` to inspect the YAML without changing how the card opens.
+
+The preview blocks device commands and disables chat input in Assist. For cameras, it requests a still image, which can wake some cameras.
+
+<a name="navigation"></a>
 
 ### Choose a view
 
@@ -102,7 +112,7 @@ Use **View** to open a native screen directly on your dashboard. Each card displ
 
 1. Select the **Entity** in the card editor.
 2. Open **View** and choose one of the screens available for that entity and your account.
-3. Optionally enable **Show name**, then **Save**. Use the controls on the dashboard. The preview blocks device commands.
+3. Optionally enable **Show name**, then **Save**. Use the controls on the dashboard.
 
 <img src="docs/images/view-gallery.png" alt="Previews of all eight views, in table order. More Info, History &amp; activity, Details, Related, Add to, Voice assistants, Browse media and Clean areas." width="100%">
 
@@ -129,9 +139,11 @@ The selected view fills the card. Switch back to **More Info** to restore your c
 
 <a name="start-with-the-native-controls"></a>
 
+<a name="what-each-entity-shows"></a>
+
 #### Native controls
 
-Choose an entity from any domain. Here are a few examples of the controls Home Assistant provides.
+Controls depend on the device. For example, two lights may both support dimming, but only one may offer a color picker. The gallery shows examples from six domains.
 
 <p align="center">
   <img src="docs/images/domain-gallery.png" alt="Home Assistant controls for a shutter, light, thermostat, humidifier, vacuum and timer." width="840">
@@ -153,7 +165,7 @@ name: Climate
 
 #### Compact controls
 
-Hide the state, buttons and favorites to save space.
+Hide the state, buttons and favorites to save space. Turning off **Show action buttons** also hides **Stop** on the shutter card. You can still use **Stop** in the entity’s full More Info dialog.
 
 <p align="center">
   <img src="docs/images/shutter-controls.png" alt="The same shutter with all controls on the left and only the title, graphic and position or tilt selector on the right." width="840">
@@ -251,7 +263,7 @@ details: collapsed
 
 #### Browse media
 
-Browse folders and play tracks directly on the dashboard.
+Browse folders and play tracks directly on the dashboard. **Back** takes you up one folder inside the card.
 
 <p align="center">
   <img src="docs/images/media-browser.png" alt="Kitchen speaker showing the media folders on the left and the tracks in Acoustic mornings on the right." width="840">
@@ -275,7 +287,7 @@ name: Kitchen speaker
 
 #### Clean areas
 
-Choose which rooms the vacuum should clean.
+Choose which rooms the vacuum should clean. In **More Info**, tapping **By area** opens the room picker in a dialog. **Back** returns to the dashboard. Choose **Clean areas** to keep the picker on the dashboard.
 
 <p align="center">
   <img src="docs/images/clean-areas.png" alt="Downstairs room picker with Kitchen selected first and Living Room second." width="420">
@@ -298,7 +310,7 @@ name: Downstairs
 
 #### History & activity
 
-Pair the shutter controls with a timeline of recent changes.
+Turn on **Show history** or **Show activity** in **More Info** to see a graph or recent events below the controls. To put them alongside the controls instead, add a second card for the same entity and choose **History & activity**.
 
 <p align="center">
   <img src="docs/images/controls-and-history.png" alt="A shutter’s position and tilt controls on the left and the same shutter’s history and activity on the right." width="840">
@@ -364,35 +376,6 @@ If the activity text wraps or the media library feels cramped, try giving that c
 
 The row picker stops at eight. The dashboard can still grow taller when Fit height to content is on. For fixed rows, the editor uses the measured preview height as a minimum. Explicit YAML constraints can override it.
 
-## Using the card
-
-### What each entity shows
-
-Open the entity’s More Info dialog to see which controls Home Assistant provides. Two entities in the same domain can offer different controls because their integrations expose different capabilities.
-
-| What you want to see | Where to find it |
-| --- | --- |
-| The current state and when it last changed | **More Info** → **Show state** |
-| The main slider, dial, graphic or other interactive control | **More Info** → **Show main control** or **Show graphical control** |
-| Commands, saved presets or secondary settings | Use the corresponding visibility switches in **More Info**. Each switch applies to a whole group of controls. |
-| A graph or a timeline of recent events | Enable **Show history** or **Show activity** in More Info, or choose **History & activity** to give them the full card. |
-| Entity ID, timestamps and attributes | Choose **Details** or expand the [Details row](#expandable-details) in More Info. |
-| Another native screen for this entity | Check the [View menu](#choose-a-view) after selecting the entity. |
-
-The editor remembers your choices if a control temporarily disappears. Individual buttons, confirmation prompts and unfamiliar controls keep their native behavior.
-
-### Editor preview
-
-The preview blocks device commands while you edit. Cameras request a still image, which can wake a camera depending on its integration. Assist loads the chat with input disabled. On the dashboard, both use their normal native views.
-
-### Navigation
-
-With **More Info** selected, tapping **By area** opens the room picker in a dialog. Back returns to the dashboard. With **Clean areas** selected, the picker stays on the dashboard. In **Browse media**, Back moves up through folders within the card.
-
-### Themes and languages
-
-The card inherits Home Assistant’s typography, text direction and theme, including custom themes and [dark mode](docs/images/dark-mode.png). The editor and card messages support English, German and French, with English fallback. Home Assistant translates the native controls, states and timestamps.
-
 ## Compatibility
 
 The card supports Sections and Masonry dashboards. See the [installation requirements](hacs.json) for the minimum Home Assistant release.
@@ -400,6 +383,10 @@ The card supports Sections and Masonry dashboards. See the [installation require
 We [compare the card with Home Assistant’s More Info dialog](docs/domain-audit.md) using one simulated entity from each of the [67 domains in the guide](docs/entity-views.md). The same test opens the shared views available to the lab administrator. Separate tests exercise selected commands and interactions in Chromium, Firefox and WebKit.
 
 Physical phones, desktop Safari, non-admin permissions and integration-specific camera or media behavior need [separate checks](docs/release-checklist.md). Keep a physical emergency stop available wherever one is required.
+
+### Themes and languages
+
+The card inherits Home Assistant’s typography, text direction and theme, including custom themes and [dark mode](docs/images/dark-mode.png). The editor and card messages support English, German and French, with English fallback. Home Assistant translates the native controls, states and timestamps.
 
 ## Troubleshooting
 
@@ -410,7 +397,8 @@ Physical phones, desktop Safari, non-admin permissions and integration-specific 
 | The View menu is missing | Select an entity first. If the menu is still missing, check the [installation](#installation) and refresh the frontend. In Marketplace, enable pre-releases to see all available builds. |
 | Browse media or Clean areas is missing | Check the entity’s More Info dialog for **Browse media** or **Cleaning → By area**. A player can support playback without browsing. Switching to an incompatible entity resets View to More Info. |
 | A saved view is unavailable | Check the current account’s permissions and the entity’s capabilities. If a component fails to load, try Retry or open More Info. |
-| A visibility switch is missing | Select More Info. Compare the entity’s [native controls](#what-each-entity-shows) with the preview. [Show group members](#group-controls) requires a member tile grid. Legacy `group.*` lists stay visible. |
+| A visibility switch is missing | Select **More Info** and compare the entity’s [native controls](#native-controls) with the preview. If a control temporarily disappears, the editor remembers your setting. |
+| Show group members is missing | Check whether the group has a [grid of member tiles](#group-controls). Legacy `group.*` lists stay visible. |
 | Details is missing | Set [Details](#expandable-details) to Collapsed or Expanded. |
 | Stop is missing | Enable Show action buttons on a cover that supports Stop. |
 | The row picker shows too few rows | Enable Fit height to content. See the [eight-row limit](#home-assistants-eight-row-editor-limit). |
