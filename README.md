@@ -341,11 +341,16 @@ In a Sections dashboard, open the Layout tab to set the width. The card starts a
 
 Fit two controls on one row while letting each card adjust to its contents. Give each card six columns in the same section and leave **Fit height to content** on.
 
-Here a gate and a shutter both have Open and Close buttons, so their controls line up. Use the YAML below for the shutter. For the gate, change `entity` to `cover.driveway_gate` and `name` to `Driveway gate`.
+Here a gate and a shutter both have Open and Close buttons, so their controls line up.
 
 <p align="center">
   <img src="docs/images/half-width.png" alt="A driveway gate and an office shutter side by side, each using six columns of a section." width="504">
 </p>
+
+<details>
+<summary>Show YAML</summary>
+
+Use this YAML for the shutter. For the gate, change `entity` to `cover.driveway_gate` and `name` to `Driveway gate`.
 
 ```yaml
 type: custom:native-more-info-card
@@ -358,6 +363,8 @@ grid_options:
   columns: 6
   rows: auto
 ```
+
+</details>
 
 ### Native width requirements
 
