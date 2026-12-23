@@ -1,0 +1,17 @@
+# Extra lab dependencies resolved against the installed Core constraints.
+aiohasupervisor
+async-timeout
+gazetteer-matcher
+ha-ffmpeg
+hassil
+home-assistant-intents
+infrared-protocols
+mutagen
+numpy
+pymicro-vad
+PyOTP
+PyQRCode
+pyspeex-noise
+PyTurboJPEG
+rf-protocols
+unicode-rbnf

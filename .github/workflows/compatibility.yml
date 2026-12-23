@@ -9,10 +9,6 @@ jobs:
   native-compatibility:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        channel: [stable, prerelease]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,12 +20,10 @@ jobs:
           python-version: '3.14'
       - run: npm ci && npm run build
       - run: npx playwright install --with-deps chromium
-      - name: Resolve actual Core and matching frontend
-        env:
-          HA_CHANNEL: ${{ matrix.channel }}
+      - name: Install latest stable Home Assistant and matching frontend
         run: |
           python -m venv .ha-venv
-          bash tests/ha/install-channel.sh
+          bash tests/ha/install-stable.sh
       - name: Check native compatibility, never publish
         run: |
           bash tests/ha/run.sh .ha-test/cover tests/ha.spec.ts

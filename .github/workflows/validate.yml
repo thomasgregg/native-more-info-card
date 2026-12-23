@@ -61,10 +61,10 @@ jobs:
           python-version: '3.14'
       - run: npm ci && npm run build
       - run: npx playwright install --with-deps chromium
-      - name: Install exact Home Assistant test baseline
+      - name: Install latest stable Home Assistant and matching frontend
         run: |
           python -m venv .ha-venv
-          .ha-venv/bin/python -m pip install -r tests/ha/requirements.txt
+          bash tests/ha/install-stable.sh
       - name: Start disposable lab and run native tests
         run: |
           CAPTURE_EDITOR=1 bash tests/ha/run.sh .ha-test/cover tests/ha.spec.ts
@@ -108,7 +108,7 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: |
           python -m venv .ha-venv
-          .ha-venv/bin/python -m pip install -r tests/ha/requirements.txt
+          bash tests/ha/install-stable.sh
       - run: bash tests/ha/run.sh .ha-test/functional tests/domain-functional.spec.ts
       - name: Lab logs
         if: always()

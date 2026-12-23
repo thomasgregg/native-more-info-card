@@ -18,7 +18,7 @@ npm run build
 npx playwright install --with-deps chromium
 npm run test:browser
 python -m venv .ha-venv
-.ha-venv/bin/python -m pip install -r tests/ha/requirements.txt
+bash tests/ha/install-stable.sh
 bash tests/ha/run.sh .ha-test/functional tests/domain-functional.spec.ts
 ```
 

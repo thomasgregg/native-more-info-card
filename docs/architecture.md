@@ -1,21 +1,87 @@
 # Architecture and validation
 
-By default, the card embeds Home Assistant’s [Information view](https://github.com/home-assistant/frontend/blob/20261125.5/src/dialogs/more-info/ha-more-info-info.ts) and optionally its Details view. Home Assistant renders the controls and handles interactions, permissions, confirmations and service calls. The card manages configuration, visibility, layout and the lifetime of those views. The [README diagram](../README.md#native-first-design) shows how the pieces fit together.
+Each card displays **one primary view for one entity**. A vacuum illustrates the distinction. The default card displays the controls Home Assistant would put in More Info. Tapping **By area** opens a dialog. With `view: clean_areas`, the card mounts the same room picker directly. Both paths use Home Assistant’s area mappings and cleaning command.
+
+[Overview diagram](../README.md#native-first-design) · [View registry](#selecting-a-primary-view) · [Media browser](#from-folder-to-playback) · [Lifecycle](#updates-and-recovery) · [Adding a view](#adding-a-view) · [Validation](#validation)
 
 ## From entity selection to rendering
 
-1. The [picker](../src/entity-suggestion.ts) looks for a suitable example among unused entities, then tries the fallback list. Adding a card by entity uses the selected ID directly if it is available. If no example qualifies, the editor asks for an entity. The manual selector accepts all domains.
-2. The [card](../src/native-more-info-card.ts) creates an `ha-card` shell. The [loader](../src/native-info-loader.ts) shares a pending wait for `ha-more-info-info` across cards. If the component fails to load, the card offers a retry and a link to the normal More Info dialog.
-3. The [adapter](../src/native-info-adapter.ts) sets the entity ID and passes through the original `hass` object. Home Assistant’s [router](https://github.com/home-assistant/frontend/blob/20261125.5/src/dialogs/more-info/more-info-content.ts) selects and loads the entity control. The [registry helper](../src/entity-registry.ts) shares in-flight requests for the same connection and entity. It discards completed requests so later lookups can get fresh metadata.
-4. Ordinary state, theme and visibility updates reuse the mounted view. Entity changes and disconnection release observers, controllers and local overrides. Generation checks prevent a late load or registry response from updating a replacement view.
+1. **Choose an entity.** The [picker](../src/entity-suggestion.ts) suggests an unused entity when possible. Adding by entity uses the selected ID. The manual selector accepts all domains, including those from custom integrations.
+2. **Choose a view.** The [editor](../src/native-card-editor.ts) filters the [view registry](../src/native-views.ts) with `supportsView`. The [configuration validator](../src/config.ts) accepts only known view names. Omitting `view` selects `info`. A dashboard can contain two cards for the same entity with different views.
+3. **Check the live context.** The [card](../src/native-more-info-card.ts) checks the connection and entity state, then rechecks the selected alternate view against the current user, client and entity. These checks guide the UI. Home Assistant enforces permissions on the underlying operations.
+4. **Load the component.** All views share the [initial wait](../src/native-info-loader.ts) for `ha-more-info-info` to be registered. Only the default path mounts it. The [Information adapter](../src/native-info-adapter.ts) sets `entityId`, passes the original `hass` object and lets [HA’s router](https://github.com/home-assistant/frontend/blob/20261125.7/src/dialogs/more-info/more-info-content.ts) select the domain controls. Other views use the loader and adapter described below.
+5. **Measure the result.** The card hosts the component inside an `ha-card` in the light DOM so Home Assistant’s context and events reach it. The [same layout code](#spacing-and-sizing) measures both paths. Only More Info inspects control groups and attaches the expandable Details row.
 
 ## Selecting a primary view
 
-The [view registry](../src/native-views.ts) describes HA tags, target properties, entity features and account conditions for the editor and runtime. It is independent of the visibility profiles. Only the default Information view mounts the control inspector and expansion panel. An entity or view change invalidates pending work. Alternate views also unmount when access changes or HA disconnects.
+The [registry](../src/native-views.ts) describes **which component to use and what it needs**. Each record specifies a tag, an input property and optional requirements for a domain, feature, administrator or entity registry entry. The editor and dashboard both call `supportsView`, which also handles conditions such as loaded integrations and Companion app capabilities.
 
-The [view loader](../src/native-view-loader.ts) uses the already registered More Info modules where possible. Media, vacuum and voice settings rely on internal frontend handlers. A detached native owner emits its request locally. The card validates the expected request and invokes HA’s own importer. Nothing is clicked or attached to the live dialog. The media callback is used only for a selection on the current live card. The [adapter](../src/native-view-adapter.ts) owns the local path and Back button. It gives HA’s virtualized media library a viewport, leaving scrolling to HA. This is the exception to the usual intrinsic sizing rule.
+| YAML view | Home Assistant component | How the card connects it |
+| --- | --- | --- |
+| `info` | `ha-more-info-info` | Pass the entity ID and update its registry entry when available. HA chooses the controls. |
+| `media_browser` | `ha-media-player-browse` | Require a media player with `BROWSE_MEDIA`. Keep the folder path local and use HA’s playback callback. |
+| `clean_areas` | `ha-more-info-view-vacuum-clean-areas` | Require a vacuum with `CLEAN_AREA`. Pass the entity ID in `params`. Consume the close event so the picker stays on the dashboard. |
+| `history` | `ha-more-info-history-and-logbook` | Pass the entity ID. Check the available integrations and verify that HA rendered at least one of the two sections. |
+| `details` | `ha-more-info-details` | Pass the entity ID in `params` and start in grouped mode. The same component also powers the optional More Info row. |
+| `related` | `ha-more-info-related` | Require an administrator. Supply the entity ID in `params` and look up its registry entry. |
+| `add_to` | `ha-more-info-add-to` | Pass the entity ID for an administrator or a client advertising `hasEntityAddTo`. HA supplies the actions. |
+| `voice_assistants` | `ha-more-info-view-voice-assistants` | Require an administrator and a registered entity. Pass the entry and accept updates for that entity only. |
 
-The supported contracts are pinned to the test baseline. An incompatible request or missing definition goes through the normal loading failure UI. Never accept arbitrary tags, handlers or imports from card YAML. Entity settings and vacuum mapping require the dialog’s unsaved-change tracking. Code prompts require an explicit operation. Keep those flows in the original dialog.
+### Loading and adapting views
+
+The [loader](../src/native-view-loader.ts) first checks which components the browser has already registered. Home Assistant loads some screens only when a dialog requests them. For **Clean areas** and **Voice assistants**, the loader can ask a detached native control for its `show-child-view` request, check the tag and call its importer. For **Browse media**, the loader needs a fresh playback callback for the chosen player even if the browser component is already registered.
+
+The [adapter](../src/native-view-adapter.ts) creates the element and supplies its inputs. It also handles events normally received by a dialog, such as closing a room picker or going back one folder. These small differences live in the adapter. The room tiles, media list and history charts all come from Home Assistant.
+
+**Compatibility boundary.** The loader calls internal Home Assistant handlers on detached elements. It never clicks a visible button or opens a hidden dialog. Those handlers, event payloads and component properties can change between frontend releases. The loader checks the request before importing anything. YAML cannot supply a tag, importer or callback.
+
+### From folder to playback
+
+A [media card](../README.md#media-browser) has two different kinds of interaction. Opening a folder changes the path in that card. Choosing a playable item can send a command to the configured player.
+
+```mermaid
+sequenceDiagram
+    participant User as Dashboard user
+    participant Browser as HA media browser
+    participant Card as Card loader and adapter
+    participant HA as HA player control
+    Card->>HA: Request the player’s browse dialog parameters
+    HA-->>Card: Emit show-dialog with importer and callback
+    Card->>Browser: Mount for the selected player
+    User->>Browser: Open a folder
+    Browser-->>Card: media-browsed
+    Card->>Browser: Set the new folder path
+    Card->>Card: Show Back below the title
+    User->>Browser: Select a track
+    Browser-->>Card: media-picked
+    Card->>Card: Check the active card and item
+    Card->>HA: Call the player’s playback callback
+    HA->>HA: Send the native play_media request
+```
+
+Before mounting, the loader checks the expected dialog tag, target player, play action and callback. On selection, the adapter checks the item ID and type and obtains the current Home Assistant connection only for the active, live card. The adapter ignores picks from a preview or a detached browser. Home Assistant handles playback details, including announcement behavior for text-to-speech.
+
+### Updates and recovery
+
+| Event | Card behavior |
+| --- | --- |
+| State, title, theme or visibility changes | Reuse the mounted view and update its inputs. Recheck size when the content or theme changes. |
+| Entity, primary view or preview mode changes | Release the previous view, cancel pending navigation and invalidate outstanding loads. Keep saved More Info options when switching views. |
+| The editor changes to an incompatible entity | Reset the selection to More Info. |
+| A saved view loses a required feature or permission | Remove the alternate view and show an unavailable message. Preserve the saved view in the YAML and the editor’s list so the user can correct it. |
+| The viewer or connection changes | Rebuild the alternate view using the new context. While offline, remove alternate views and disable interaction with retained More Info controls. |
+| An internal component fails to load | Offer **Retry** and **Open More Info**. A response for a previous entity or view cannot replace the current one. |
+
+For example, if the user switches from a vacuum to a shutter while the room picker is loading, the late result must never replace the shutter. The card increments a generation counter when it resets. Each asynchronous load checks that counter before attaching a result. The [entity registry helper](../src/entity-registry.ts) shares only in-flight requests for the same connection and entity. Completed requests leave the cache, so later lookups can pick up changes.
+
+### Adding a view
+
+Start with the native screen. If the goal is to hide a row in More Info, use the [visibility inspector](#adaptive-visibility-and-editor). If the screen can stand on its own, follow the existing view path.
+
+1. Add the tag, target property and capability requirements to the registry. Add localized labels and test both supported and unsupported cases. The editor and YAML validator derive their choices from the registry.
+2. Reuse the existing loader and adapter when the component accepts standard inputs. Add handling only for a specific import, property or event that Home Assistant normally supplies through a dialog.
+3. Check what happens when the screen closes, changes entity or loses its connection. Flows that depend on pending actions, unsaved edits or code prompts stay in the native dialog so Home Assistant can complete them.
+4. Test a cold load before opening More Info, a passive preview, a live action with a simulated entity, and cleanup after switching views. Check the title with and without native top padding. Document the capability requirement and an example.
 
 ## Adaptive visibility and editor
 
@@ -45,6 +111,8 @@ Home Assistant places the member grid immediately after the entity control in th
 ## Spacing and sizing
 
 The default view keeps content in normal document flow. It adds no fixed content height or internal scrollbar. The cover wrapper can shrink to the available width. Assist and media players request a full-width section because their native controls can overflow narrow cards.
+
+**Media browser is the exception.** Home Assistant renders only the library items near the visible area. The [adapter](../src/native-view-adapter.ts) gives that component a viewport of `min(65dvh, 30rem)` so it can calculate which items to render. This height is set by the card. Home Assistant owns the scrolling. Other views do not inherit that height.
 
 ### Spacing between sections
 
@@ -81,13 +149,15 @@ The picker displays up to eight rows. This limit applies to the detached picker�
 
 ## Title, Details and theme
 
-- The [title](../src/card-name.ts) is hidden by default. When enabled it follows the entity’s display name unless the user supplies a card-local override. Clearing the name restores automatic naming. Hiding the title preserves the override. The slotted header drops its bottom padding only when the selected native view or its leading content wrapper already supplies top padding. HA still controls the view’s own spacing. Switching views or themes recomputes the gap.
-- [NativeDetails](../src/native-details.ts) mounts `ha-more-info-details` only while expanded. Its header and content are siblings. If the expansion panel is unavailable, the header uses a native Home Assistant button. The expanded header lets the native view supply the gap. Collapsing restores the header padding and removes the view and YAML toggle. Reopening starts with grouped rows. The editor preserves the chosen starting mode and omits `details` for the hidden default.
+- The [title](../src/card-name.ts) is hidden by default. When enabled it follows the entity’s display name unless the user supplies a card-local override. Clearing the name restores automatic naming. Hiding the title preserves the override. The card header drops its bottom padding only when the selected native view or its leading content wrapper already supplies top padding. HA still controls the view’s own spacing. Switching views or themes recomputes the gap.
+- In More Info, [NativeDetails](../src/native-details.ts) mounts `ha-more-info-details` only while expanded. Its header and content are siblings. If the expansion panel is unavailable, the header uses a native Home Assistant button. The expanded header lets the native view supply the gap. Collapsing restores the header padding and removes the view and YAML toggle. Reopening starts with grouped rows. The editor preserves the chosen starting mode and omits `details` for the hidden default. With `view: details`, the card mounts the grouped native component directly, without the expansion panel or YAML toggle.
 - Home Assistant supplies the theme, text direction and native control labels. The [localization helper](../src/localize.ts) uses equivalent Home Assistant translations where available, then bundled English, German or French messages with per-message English fallback.
 
 ## Navigation and scrolling
 
-The [child-view adapter](../src/native-child-navigation.ts) opens the requested native dialog screen for actions such as vacuum room selection. Back from that first screen returns to the dashboard. Deeper screens and ordinary dialogs keep Home Assistant’s navigation. Unfamiliar layouts or a dialog that cannot safely close fall back to native behavior.
+From the default More Info view, the [child-view adapter](../src/native-child-navigation.ts) opens the requested native dialog screen for actions such as vacuum room selection. Back from that first screen returns to the dashboard. Deeper screens and ordinary dialogs keep Home Assistant’s navigation. Unfamiliar layouts or a dialog that cannot safely close fall back to native behavior.
+
+When the card mounts Clean areas directly, the native picker stays in the card. Media browser keeps a separate folder path for each card. Back moves one level up and disappears at the root. A late response for a folder the user already left cannot move the card back into it. Neither the path nor the vacuum’s selected rooms are saved in dashboard YAML.
 
 The [Assist scroll boundary](../src/native-scroll-boundary.ts) confines the native chat bubble’s smooth block-start scroll to the embedded message area. It restores the original method when the bubble leaves the view. Other scroll requests and ordinary dialogs remain under Home Assistant’s control.
 
@@ -97,15 +167,15 @@ The [validation workflow](../.github/workflows/validate.yml) runs unit tests, br
 
 | Suite | Coverage |
 | --- | --- |
-| Unit tests and [browser fixtures](../tests/browser.spec.ts) | Configuration, loading, stale responses, recovery, preview isolation and cleanup. The browser fixtures use test doubles in Chromium, Firefox and WebKit. |
+| [Unit tests](../tests/core.test.ts) and [browser fixtures](../tests/browser.spec.ts) | View eligibility, configuration, folder navigation, stale responses, failed imports, retries, preview isolation and cleanup. The browser fixtures use test doubles in Chromium, Firefox and WebKit. |
 | [Home Assistant editor and controls](../tests/ha.spec.ts) | Cold start, cover commands, layout, themes, languages and Details. A light group test toggles members, saves and reopens the editor, and checks that the full dialog still contains all four bulbs. |
 | [Domain audit](../tests/domain-audit.spec.ts) | Compares the card’s native components with Home Assistant’s dialog across 55 domains in Chromium. |
 | [Interactions](../tests/domain-interactions.spec.ts) | Native switch and helper commands, visibility and editor behavior. |
-| [Functional tests](../tests/domain-functional.spec.ts) | Selected device commands and state changes in Chromium, Firefox and WebKit. Cover and light tests check header visibility during state loss and recovery. Light, cover and switch groups retain their controls when membership changes while tiles are hidden. A window group test checks the final row’s spacing at two widths with History, Activity and members toggled. A single sensor checks margin restoration without a grid. |
+| [Functional tests](../tests/domain-functional.spec.ts) | Selected device commands and state changes in Chromium, Firefox and WebKit. Checks all seven alternate views before opening a dialog, tests title spacing and verifies media playback requests against the demo player. Cover and light tests check header visibility during state loss and recovery. Light, cover and switch groups retain their controls when membership changes while tiles are hidden. A window group test checks the final row’s spacing at two widths with History, Activity and members toggled. A single sensor checks margin restoration without a grid. |
 
 ### Run the isolated HA test
 
-Use Node.js 24 and Python 3.14 from the repository root. The [test dependencies](../tests/ha/requirements.txt) pin Home Assistant Core and its matching frontend. Each run needs a fresh directory because the tests create a disposable user and complete onboarding. The [launcher](../tests/ha/run.sh) binds to loopback and stops the server on exit. Use only disposable test configurations.
+Use Node.js 24 and Python 3.14 from the repository root. The [lab installer](../tests/ha/install-stable.sh) uses the latest stable Home Assistant Core release and resolves its matching frontend from the integration manifest. Each run needs a fresh directory because the tests create a disposable user and complete onboarding. The [launcher](../tests/ha/run.sh) binds to loopback and stops the server on exit. Use only disposable test configurations.
 
 ```sh
 npm ci
@@ -116,7 +186,7 @@ npx playwright install --with-deps chromium firefox webkit
 npm run test:browser
 
 python3.14 -m venv .ha-venv
-.ha-venv/bin/python -m pip install -r tests/ha/requirements.txt
+bash tests/ha/install-stable.sh
 lab=$(mktemp -d)
 CAPTURE_EDITOR=1 bash tests/ha/run.sh "$lab/editor" tests/ha.spec.ts
 bash tests/ha/run.sh "$lab/domains" tests/domain-audit.spec.ts
@@ -131,4 +201,4 @@ HA_TEST_BROWSER=firefox bash tests/ha/run.sh "$lab/firefox" tests/domain-functio
 HA_TEST_BROWSER=webkit bash tests/ha/run.sh "$lab/webkit" tests/domain-functional.spec.ts
 ```
 
-The `native-ha-evidence` artifact includes the editor, shutter Details and group member screenshots plus the domain audit. CI also checks that the bundle rebuilds cleanly and validates HACS packaging. Stable publication requires a manual workflow run from the main branch. The [compatibility workflow](../.github/workflows/compatibility.yml) tests stable and prerelease Core packages with their matching frontends without publishing the card.
+The `native-ha-evidence` artifact includes the editor, shutter Details and group member screenshots plus the domain audit. CI also checks that the bundle rebuilds cleanly and validates HACS packaging. Stable publication requires a manual workflow run from the main branch. The [compatibility workflow](../.github/workflows/compatibility.yml) tests the latest stable Home Assistant release without publishing the card.

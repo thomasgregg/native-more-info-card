@@ -19,11 +19,12 @@
 
 Instead of opening an entity’s More Info dialog every time, access its native Home Assistant controls directly on your dashboard. Native More Info Card uses Home Assistant’s own frontend components, so the controls look and behave just as they do in More Info.
 
-**All entity domains can be selected.** Home Assistant determines which native More Info components to display, including default state/history views and specialized controls for lights, climate, covers, switches, media players and many more. The card does not maintain a domain whitelist.
+**All entity domains can be selected.** Home Assistant determines which native More Info components to display, including default state/history views and specialized controls for lights, climate, covers, switches, media players and many more.
 
 ## Features
 
 - Use Home Assistant’s own controls, gestures and confirmations across all entity domains.
+- Open the [media browser](#media-browser) or [vacuum room picker](#clean-areas) directly on your dashboard with [View](#choose-a-view) in the 0.5.0 beta.
 - Show a custom title and choose which [controls and status information](#configuration) appear.
 - Keep a group’s shared controls and hide the [individual member tiles](#group-members).
 - Expand [Details](#entity-details) to see the entity ID, timestamps, attributes and read-only YAML.
@@ -41,6 +42,8 @@ The card runs entirely in the frontend. It requires no extra integration, entiti
 1. Open the custom repository with the button above. Alternatively, go to Settings → Marketplace → Add from link, enter `https://github.com/thomasgregg/native-more-info-card` and choose Dashboard if asked.
 2. Install Native More Info Card.
 3. Refresh your browser or reload the Companion app frontend.
+
+To try **View**, select the [0.5.0 beta](https://github.com/thomasgregg/native-more-info-card/releases/tag/v0.5.0-beta.2) with pre-releases enabled in Marketplace, then refresh the frontend. The stable 0.4.0 release uses More Info on every card.
 
 ### Manual installation
 
@@ -74,59 +77,52 @@ entity: light.living_room
 | `show_name` | `false` | Shows a title above the controls. |
 | `name` | Entity name | Overrides the title on this card when Show name is on. |
 | `show_state` | `true` | Shows the state and last-changed time. Turn it off to hide both, even when the entity is unknown or unavailable. |
-| `show_control` | `true` | Shows the main control, such as a [light slider](#light-presets) or [shutter graphic](#compact-graphical-control). |
+| `show_control` | `true` | Shows the main control, such as a [light slider](#light-presets) or [shutter graphic](#shutters-and-gates). |
 | `show_buttons` | `true` | Shows the [action row](#vacuum-status), including Stop or Pause where available. |
 | `show_favorites` | `true` | Shows favorite colors, positions or presets. |
 | `show_secondary_controls` | `true` | Shows additional controls, such as a vacuum’s fan speed selector. |
 | `show_members` | `true` | [Show group members](#group-members) displays a tile for each member below the shared controls. |
 | `show_history` | `true` | Shows the history graph. |
 | `show_logbook` | `true` | Shows recent events under Activity. |
-| `details` | `hidden` | Sets the initial view of [Details](#entity-details). Choose `hidden`, `collapsed` or `expanded`. |
+| `details` | `hidden` | Sets how the [Details row](#entity-details) opens in More Info. Choose `hidden`, `collapsed` or `expanded`. |
 
 ### Choose a view
 
-Available in the **0.5.0 beta**. Select the entity first, then choose **View**. The selected screen fills the card. Only the default **More Info** view uses the control visibility switches and optional expandable Details row. Switching back restores those settings. Show name and Name work across views.
+With **View** in the **0.5.0 beta**, you can go straight to a screen that normally takes another tap. To keep both screens visible, add two cards for the same entity and give each a different view.
 
-| View | YAML value | Availability |
+1. Select the **Entity** in the card editor.
+2. Open **View** and choose one of the screens available for that entity and your account.
+3. Optionally enable **Show name**, then **Save**. Use the controls on the dashboard. The preview blocks device commands.
+
+<img src="docs/images/view-editor.png" alt="The View menu for a simulated vacuum. Clean areas is selected, and the preview shows four rooms." width="100%">
+
+The selected view fills the card. Switch back to **More Info** to restore your control switches and optional Details row. Existing cards keep their settings.
+
+| View | YAML value | What appears |
 | --- | --- | --- |
-| More Info | `info` | Default for all entities. Omit `view` for the same behavior. |
-| Media browser | `media_browser` | Players with media browsing. Browse folders and use Back to return. Selecting media can immediately start playback on the chosen player. |
-| Clean areas | `clean_areas` | Vacuums with area cleaning. Configure mappings in HA, select rooms in order and press Start. |
-| History & activity | `history` | Uses HA’s combined view for one entity. HA may show just one section, depending on the entity and loaded integrations. |
-| Details | `details` | Native state information and attributes as the entire card. |
-| Related | `related` | Administrators can inspect linked items such as automations, devices and scripts. |
-| Add to | `add_to` | HA destinations for administrators and actions exposed by supported Companion clients. |
-| Voice assistants | `voice_assistants` | Administrators with a registered entity. Changes to exposure and aliases affect the real entity. |
-
-```yaml
-type: custom:native-more-info-card
-entity: media_player.kitchen
-view: media_browser
-show_name: true
-```
-
-```yaml
-type: custom:native-more-info-card
-entity: vacuum.downstairs
-view: clean_areas
-```
-
-Save the card to use the selected view. The editor preview is passive. Changing to an incompatible entity in the editor restores More Info. A saved view unavailable to the current viewer shows a message instead of switching to different controls. If a native component fails to load, try Retry or open More Info. The media browser has its own scrolling library. Give it a full-width section on narrow dashboards.
+| More Info | `info` | The usual entity controls. This is the default when you omit `view`. |
+| [Browse media](#media-browser) | `media_browser` | The chosen player’s library, if the integration supports browsing. |
+| [Clean areas](#clean-areas) | `clean_areas` | The room picker for a vacuum that supports area cleaning. |
+| History & activity | `history` | The entity’s native More Info history and activity sections. Home Assistant may show just one. This is separate from the History Graph dashboard card. |
+| [Details](#entity-details) | `details` | Entity information and attributes as grouped rows. |
+| Related | `related` | Linked devices, automations and scripts. Requires an administrator. |
+| Add to | `add_to` | Destinations available to administrators or actions provided by a supported Companion app. |
+| Voice assistants | `voice_assistants` | Exposure and aliases for a registered entity. Requires an administrator. Changes apply to the entity everywhere. |
 
 ### Visual editor example
 
-The editor shows only the options available for the selected entity. Here the shutter has a custom title and Details starts collapsed.
+With **View** set to **More Info**, the editor shows the controls available for the selected entity. Here the shutter has a custom title and Details starts collapsed.
 
 <img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor with Details set to Collapsed and a closed Details row below the Office shutter controls." width="100%">
 
 - Leave Name blank to follow the entity’s friendly name. Turning off Show name preserves a custom title.
 - Select a group with member tiles to see [Show group members](#group-members). The preview updates as you toggle it.
-- The asterisk beside Details means a choice is required. Choose Hidden to remove the row and restore the default.
+- Choose Hidden under Details to remove the row.
 - Expand Details or tap `{}` to view YAML in the [preview](#editor-preview). These actions leave the saved starting view unchanged.
 
 ## Examples
 
-[Basic card](#basic-card) · [Group members](#group-members) · [Light presets](#light-presets) · [Vacuum](#vacuum-status) · [Shutter](#compact-graphical-control) · [Gate](#gate-with-action-buttons) · [Details](#entity-details) · [Half width](#half-width-sections-card)
+[Basic card](#basic-card) · [Group members](#group-members) · [Light presets](#light-presets) · [Vacuum](#vacuum-status) · [Clean areas](#clean-areas) · [Media browser](#media-browser) · [Shutters and gates](#shutters-and-gates) · [Details](#entity-details) · [Half width](#half-width-sections-card)
 
 ### Basic card
 
@@ -190,9 +186,48 @@ name: Vacuum
 show_buttons: false
 ```
 
-### Compact graphical control
+### Clean areas
 
-The shutter on the left shows all its controls. To get the layout on the right, turn off Show state, Show action buttons and Show favorite positions. Shutters that support both position and tilt keep the mode selector.
+On the left, tap **By area** to choose rooms. On the right, **View → Clean areas** puts that same picker directly on the dashboard.
+
+<img src="docs/images/clean-areas.png" alt="Downstairs vacuum in More Info on the left. On the right, Kitchen is selected first and Living Room second in the room picker." width="100%">
+
+Here, **Kitchen** was selected first and **Living Room** second. Tap **Start cleaning (2)** to send the selection to the vacuum. Some vacuums choose their own route.
+
+```yaml
+type: custom:native-more-info-card
+entity: vacuum.downstairs
+view: clean_areas
+show_name: true
+name: Downstairs
+```
+
+Replace `vacuum.downstairs` with a Roborock or other vacuum that supports area cleaning. If **More Info → Cleaning → By area** shows **No areas mapped**, an administrator can use **Configure** to link rooms on the vacuum’s map to Home Assistant areas. The screenshot uses a simulated vacuum.
+
+### Media browser
+
+Select your speaker and choose **View → Browse media**. After saving, open **My media** to browse local folders. In this example, tapping **Acoustic mornings** on the left shows the tracks on the right.
+
+<p align="center">
+  <img src="docs/images/media-folders.png" alt="Kitchen speaker showing folders including Acoustic mornings and Dinner jazz." width="49%">
+  <img src="docs/images/media-tracks.png" alt="The same card inside Acoustic mornings, showing playable tracks and a Back button." width="49%">
+</p>
+
+Scroll within the card to see more tracks or tap **Back** to return to the folders. **Selecting a track can start playback immediately** on the configured speaker.
+
+```yaml
+type: custom:native-more-info-card
+entity: media_player.kitchen
+view: media_browser
+show_name: true
+name: Kitchen speaker
+```
+
+Replace `media_player.kitchen` with your player’s entity ID. Check for **Browse media** in its More Info dialog. A player can support play and pause without offering a library, even when Home Assistant’s sidebar shows **Media**. The screenshots use a simulated player with sample folders. Your sources depend on the integration.
+
+### Shutters and gates
+
+The shutter on the left has all its controls. On the right, only the title, position slider and tilt selector remain. You can apply the same settings to a gate.
 
 <img src="docs/images/shutter-controls.png" alt="The same shutter with all controls on the left and only the title, graphic and position or tilt selector on the right." width="100%">
 
@@ -206,22 +241,7 @@ show_buttons: false
 show_favorites: false
 ```
 
-For the full control, remove the three lines set to `false`.
-
-### Gate with action buttons
-
-Turn off Show state to hide the status and timestamp. The gate graphic and the Open and Close buttons stay visible, as shown on the right.
-
-<img src="docs/images/gate-actions.png" alt="Two driveway gate cards with Open and Close buttons. The card on the right hides the state and last-changed time." width="100%">
-
-```yaml
-type: custom:native-more-info-card
-entity: cover.driveway_gate
-show_name: true
-name: Driveway gate
-show_state: false
-show_favorites: false
-```
+To keep **Open**, **Stop** and **Close** where available, remove `show_buttons: false`. The [half-width example](#half-width-sections-card) shows a gate and a shutter with their buttons visible.
 
 ### Entity details
 
@@ -239,13 +259,15 @@ details: collapsed
 
 Use `details: expanded` to show the information immediately, or omit `details` to hide the row. Tap `{}` to view read-only YAML. Closing Details restores the grouped view.
 
+To show **only** the grouped information in the beta, select **View → Details** (`view: details`). The expandable row and its YAML toggle are available in **More Info**.
+
 ## Layout and sizing
 
 In a Sections dashboard, open the Layout tab to set the width. The card starts at 12 columns, the full width of a section. Leave Fit height to content enabled so it adjusts when you change the width, visible controls, theme or language. Masonry uses the measured card height automatically.
 
 ### Half-width Sections card
 
-Give each card 6 columns in the same section. Both devices in this example have Open and Close buttons, so the cards line up at their natural height. Use the YAML below for the shutter and the same `grid_options` for the [gate](#gate-with-action-buttons).
+Give each card 6 columns in the same section. Both devices have Open and Close buttons, so the cards line up at their natural height. For the gate, change `entity` to `cover.driveway_gate` and `name` to `Driveway gate`.
 
 <p align="center">
   <img src="docs/images/half-width.png" alt="A driveway gate and an office shutter side by side, each using six columns of a section." width="504">
@@ -269,6 +291,8 @@ In a Sections dashboard, the card requests a minimum of 6 columns for most entit
 
 In our [layout tests](docs/domain-audit.md), 53 of the 55 examples fit at 246 px, including lights, thermostats, fans, covers, sensors and vacuums. Only the Assist chat and the media player’s bottom controls overflowed. All 55 examples fit at 420 px.
 
+If the activity text wraps or the media library feels cramped, try giving that card a full section. The media browser scrolls within the card.
+
 ### Home Assistant's eight-row editor limit
 
 The row picker stops at eight. The dashboard can still grow taller when Fit height to content is on. For fixed rows, the editor uses the measured preview height as a minimum. Explicit YAML constraints can override it.
@@ -285,13 +309,12 @@ You can select entities from any Home Assistant domain, including those from cus
 | Cover | Position, tilt, action buttons and favorite positions |
 | Climate or humidifier | Current and target temperature or humidity, mode selection |
 | Fan | Speed, power, direction, oscillation and presets |
-| Vacuum | Status animation, commands, fan speed and room selection |
+| Media player | Playback, volume and, on supported players, the [media browser](#media-browser) |
+| Vacuum | Status animation, commands, fan speed and [room selection](#clean-areas) |
 | Timer or counter | Duration or value and action buttons |
 | Sensor or binary sensor | State, history and activity |
 
-The card offers switches for recognized groups of controls. Individual buttons, confirmation prompts and unfamiliar controls keep their native behavior.
-
-Turning off Show action buttons hides the whole row, including Stop on a shutter. You can still use Stop in the full More Info dialog. The editor remembers your choices if a control temporarily disappears.
+The card offers switches for recognized groups of controls and remembers your choices if a control temporarily disappears. Individual buttons, confirmation prompts and unfamiliar controls keep their native behavior.
 
 ### Editor preview
 
@@ -299,7 +322,7 @@ The preview blocks device commands while you edit. Cameras request a still image
 
 ### Navigation
 
-Actions such as choosing rooms for a vacuum open the relevant screen in Home Assistant’s More Info dialog. Back from that first screen returns to the dashboard. Deeper screens and ordinary dialogs use Home Assistant’s usual navigation.
+With **More Info** selected, tapping **By area** opens the room picker in a dialog. Back returns to the dashboard. With **Clean areas** selected, the picker stays on the dashboard. In **Browse media**, Back moves up through folders within the card.
 
 ### Themes and languages
 
@@ -317,7 +340,10 @@ Physical phones, desktop Safari, non-admin permissions and integration-specific 
 | --- | --- |
 | The picker omits the card or reports “Custom element doesn't exist” | Check the [installation](#installation), confirm only one card resource is loaded and refresh the frontend. |
 | No card suggestion for an entity | Use Add card → By card, search for Native More Info and select the entity manually. |
-| A visibility switch is missing | Compare the entity’s [native controls](#what-each-entity-shows) with the preview. For groups, check for a [member grid](#group-members). |
+| The View menu is missing | Check the [installed card version](#installation), refresh the frontend and select an entity. |
+| Browse media or Clean areas is missing | Check the player’s [browsing support](#media-browser) or the vacuum’s [area cleaning support](#clean-areas). Changing to an incompatible entity in the editor resets View to More Info. |
+| A saved view is unavailable | Check the current account’s permissions and the entity’s capabilities. If a component fails to load, try Retry or open More Info. |
+| A visibility switch is missing | Select More Info. Compare the entity’s [native controls](#what-each-entity-shows) with the preview. For groups, check for a [member grid](#group-members). |
 | Details is missing | Set [Details](#entity-details) to Collapsed or Expanded. |
 | Stop is missing | Enable Show action buttons on a cover that supports Stop. |
 | The row picker shows too few rows | Enable Fit height to content. See the [eight-row limit](#home-assistants-eight-row-editor-limit). |
@@ -329,25 +355,25 @@ Physical phones, desktop Safari, non-admin permissions and integration-specific 
 
 ### Native-first design
 
-Home Assistant renders the controls and handles permissions, confirmations and service calls. The card mounts one selected view and measures it for the dashboard. The default Information view applies your visibility settings and loads optional Details when expanded.
+The editor and dashboard share one set of rules for choosing a view. For example, the editor offers **Clean areas** when the vacuum supports it. The dashboard checks again for the current viewer, then embeds Home Assistant’s room picker. Home Assistant handles the room selection and cleaning command.
 
 ```mermaid
 flowchart TD
-    Config["Visual editor or YAML"] --> Card["Native More Info Card"]
-    Data["Home Assistant state and registry"] --> Card
-    Card --> Choice{"Selected view"}
-    Choice --> Info["Native Information view"]
-    Choice --> Other["Alternate native view"]
-    Other --> Layout["Dashboard layout"]
-    Info --> Controls["Entity controls"]
-    Info --> Members["Group member tiles, when available"]
-    Info --> Details["Details, when expanded"]
-    Controls --> Layout["Dashboard layout"]
-    Members --> Layout
-    Details --> Layout
+    Registry["View registry"] -->|Available choices| Editor["Visual editor"]
+    Editor --> Config["Entity and view"]
+    YAML["Manual YAML"] --> Config
+    Registry --> Check{"Can this viewer use the view?"}
+    Config --> Check
+    Check -->|No| Message["Show an unavailable message"]
+    Check -->|Yes| Choice{"Selected view"}
+    Choice -->|More Info| Info["HA chooses the entity controls"]
+    Info --> Options["Apply visibility and optional Details"]
+    Choice -->|Other view| Direct["Mount the selected HA component"]
+    Options --> Shell["Measure the card for the dashboard"]
+    Direct --> Shell
 ```
 
-See the [architecture and test guide](docs/architecture.md) for component responsibilities, editor previews, layout measurements and instructions for running the tests.
+The card supplies the title, layout and any navigation the embedded view needs. Home Assistant supplies the controls, permissions and device actions. The [architecture guide](docs/architecture.md) traces a media selection from the dashboard to the player and explains how to add a view.
 
 [Contributing](CONTRIBUTING.md) · [Compatibility checks](.github/workflows/compatibility.yml) · [Release history](https://github.com/thomasgregg/native-more-info-card/releases) · [Download analytics](https://thomasgregg.github.io/hacs-downloads/?project=native-more-info-card)
 
