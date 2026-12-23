@@ -1,5 +1,6 @@
 import { supportsView, viewNames } from "../src/native-views.ts";
-import { cardSize, contentRows, gridOptions, pickerCardSize, PICKER_MAX_ROWS } from "../src/card-layout.ts";
+import { minimumColumns } from "../src/native-exceptions.ts";
+import { fitSurface, requestedRows, cardSize, contentRows, gridOptions, pickerCardSize, PICKER_MAX_ROWS } from "../src/card-layout.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cardName } from "../src/card-name.ts";
@@ -222,4 +223,38 @@ test("Activity alone can show text sensors but cannot plot numeric measurements"
   }
   const guest={states:{},user:{is_admin:false},entities:{[id]:{}}};
   assert.ok(!supportsView("voice_assistants",guest,id));
+});
+
+test("width follows the selected view and only recognized graphics qualify",()=>{
+  for (const entity of ["media_player.a","conversation.a","switch.a","custom.a"]) {
+    for (const view of viewNames) {
+      const full = view==="media_browser" || (view==="info" && /^(media_player|conversation)\./.test(entity));
+      assert.equal(minimumColumns({entity,view}),full?12:6);
+    }
+  }
+  assert.equal(minimumColumns({entity:"cover.gate"},true),4);
+  assert.equal(minimumColumns({entity:"cover.gate",view:"details"},true),6);
+});
+
+test("row budgets preserve surrounding content, respect themes and have a stable floor",()=>{
+  const metrics={row:56,gap:8};
+  assert.deepEqual(fitSurface(350,300,2,3,metrics),{minRows:3,target:134});
+  assert.deepEqual(fitSurface(184,134,2,3,metrics),{minRows:3,target:134});
+  assert.deepEqual(fitSurface(350,300,2,1,metrics),{minRows:3,target:120});
+  assert.deepEqual(fitSurface(350,300,2,undefined,metrics),{minRows:3,target:undefined});
+  assert.deepEqual(fitSurface(550,480,4,6,metrics),{minRows:6,target:306});
+  assert.deepEqual(fitSurface(550,480,4,6,{row:40,gap:5}),{minRows:6,target:195});
+  assert.deepEqual(fitSurface(110,60,2,3,metrics),{minRows:2,target:134});
+});
+
+test("preserve explicit HA grid limits and read only numeric row requests",()=>{
+  const entity="light.a";
+  const grid_options={columns:3,rows:4,min_rows:1,min_columns:1};
+  const config=validateConfig({entity,grid_options});
+  assert.deepEqual(config.grid_options,grid_options);
+  assert.equal(requestedRows(config),4);
+  assert.equal(requestedRows({entity,layout_options:{grid_rows:3}}),3);
+  for(const rows of [0,-1,"auto","4",Infinity,NaN]) {
+    assert.equal(requestedRows({entity,grid_options:{rows}}),undefined);
+  }
 });

@@ -3,6 +3,8 @@ import { views, type View } from "./native-views.ts";
 import type { Hass } from "./types.ts";
 import type { loadView } from "./native-view-loader.ts";
 
+export const MEDIA_VIEWPORT = "min(65dvh, 30rem)";
+
 export type NativeView = HTMLElement & {
   hass?: Hass;
   entry?: unknown;
@@ -40,7 +42,7 @@ export function createAlternate(
     Object.assign(browser, { action:"play", navigateIds:[{media_content_id:undefined,media_content_type:undefined}] });
     // HA virtualizes the library and needs a definite viewport. Only its
     // own scroller scrolls. The card adds no scrolling container.
-    browser.style.height = "min(65dvh, 30rem)";
+    browser.style.height = MEDIA_VIEWPORT;
     const back = doc.createElement("ha-button");
     back.setAttribute("appearance","plain");
     const updateBack = () => {

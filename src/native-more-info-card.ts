@@ -1,12 +1,12 @@
 import { watchOptions } from "./registry-updates.ts";
 import { supportsView, views } from "./native-views.ts";
 import { loadView } from "./native-view-loader.ts";
-import { createAlternate, type NativeView } from "./native-view-adapter.ts";
+import { createAlternate, MEDIA_VIEWPORT, type NativeView } from "./native-view-adapter.ts";
 import { CameraPreview } from "./camera-preview.ts";
 import { defaultEntity, entitySuggestion } from "./entity-suggestion.ts";
 import { minimumColumns } from "./native-exceptions.ts";
-import { cardSize, gridOptions, measuredRows, fixedGridRows, hasLeadingPadding } from "./card-layout.ts";
-import { readPreviewRows, publishPreviewRows, releasePreviewRows, previewGridOptions, previewCardSize } from "./layout-preview-bridge.ts";
+import { cardSize, gridOptions, gridMetrics, contentRows, fitSurface, requestedRows, hasLeadingPadding } from "./card-layout.ts";
+import { readPreviewSize, publishPreviewSize, releasePreviewSize, previewGridOptions, previewCardSize } from "./layout-preview-bridge.ts";
 import { cardHost, publishVisibility, clearVisibility } from "./visibility-preview-bridge.ts";
 import { NativeDetails } from "./native-details.ts";
 import { NativeVisibility } from "./native-visibility.ts";
@@ -43,6 +43,8 @@ class NativeMoreInfoCard extends HTMLElement {
   private measurementFrame?: number;
   private childNavigation?: AbortController;
   private minRows?: number;
+  private graphic?: HTMLElement;
+  private minColumns?: number;
   public layout?: string;
 
   static getConfigElement() { return document.createElement("native-more-info-card-editor"); }
@@ -65,9 +67,9 @@ class NativeMoreInfoCard extends HTMLElement {
     // HA sets preview only after setConfig. An empty picker draft must
     // show a prompt without mounting a device or choosing one on refresh.
     const config = validateConfig(input, true);
-    if (this.config?.entity !== config.entity || (this.config?.view??"info") !== (config.view??"info")) { this.reset(); this.minRows = undefined; }
+    if (this.config?.entity !== config.entity || (this.config?.view??"info") !== (config.view??"info")) { this.reset(); this.minRows = undefined; this.minColumns = undefined; }
     if (this.inputConfig !== input) {
-      releasePreviewRows(this,this.inputConfig);
+      releasePreviewSize(this,this.inputConfig);
       this.resizeObserver?.disconnect();
       this.resizeObserver = undefined;
     }
@@ -115,13 +117,14 @@ class NativeMoreInfoCard extends HTMLElement {
   }
 
   public getGridOptions() {
-    const rows = readPreviewRows(this);
-    const minColumns=minimumColumns(this.config?.entity);
-    return rows===undefined ? gridOptions(this.minRows,minColumns) : previewGridOptions(rows,minColumns);
+    const preview = readPreviewSize(this);
+    if (preview) return previewGridOptions(preview.minRows,preview.minColumns);
+    return gridOptions(this.minRows,minimumColumns(this.config,!!this.graphic));
   }
   public getCardSize() {
-    const rows = readPreviewRows(this);
-    return rows===undefined ? cardSize(this.native || this.alternate || this.camera ? this.shell?.offsetHeight : undefined) : previewCardSize(rows);
+    const preview = readPreviewSize(this);
+    return preview ? previewCardSize(preview.rows) :
+      cardSize(this.native || this.alternate || this.camera ? this.shell?.offsetHeight : undefined);
   }
 
   private observeSize() {
@@ -140,13 +143,33 @@ class NativeMoreInfoCard extends HTMLElement {
     }
     const height = this.shell.getBoundingClientRect().height;
     if (height <= 0) return;
-    const rows = measuredRows(this, height);
-    publishPreviewRows(this,this.inputConfig,rows);
-    if (rows === this.minRows) return;
-    this.minRows = rows;
-    // Auto rows already grow naturally. Masonry rebuilds its edit
-    // cards on card-updated, so do not notify it or detached previews.
-    if (this.layout==="grid" && this.config && fixedGridRows(this.config)) {
+    const metrics = gridMetrics(this);
+    const rows = contentRows(height, metrics.row, metrics.gap);
+    const requested = this.layout === "grid" && this.config ? requestedRows(this.config) : undefined;
+    const minColumns = minimumColumns(this.config, !!this.graphic);
+    let minRows = rows;
+    const surface = this.graphic ?? (this.config?.view === "media_browser" ? this.alternate : undefined);
+    const surfaceHeight = surface?.getBoundingClientRect().height;
+    if (surface && surfaceHeight) {
+      const fit = fitSurface(height,surfaceHeight,this.graphic ? 2 : views.media_browser.viewportRows,requested,metrics);
+      minRows = fit.minRows;
+      if (this.graphic) {
+        // The visibility adapter already owns and restores this width cap.
+        const cap = fit.target === undefined ? "100%" : `min(100%, ${fit.target}px)`;
+        if (surface.style.maxWidth !== cap) surface.style.setProperty("max-width",cap,"important");
+      } else {
+        const viewport = fit.target === undefined ? MEDIA_VIEWPORT : `${fit.target}px`;
+        if (surface.style.height !== viewport) surface.style.height = viewport;
+      }
+    }
+    publishPreviewSize(this,this.inputConfig,{rows,minRows,minColumns});
+    const widthChanged = minColumns !== (this.minColumns ?? minimumColumns(this.config));
+    if (minRows === this.minRows && !widthChanged) return;
+    this.minRows = minRows;
+    this.minColumns = minColumns;
+    // Auto height flows naturally. A newly recognized responsive graphic
+    // can change the width limit even if the height stays the same.
+    if (this.layout==="grid" && (requested !== undefined || widthChanged)) {
       this.dispatchEvent(new CustomEvent("card-updated",{bubbles:true,composed:true}));
     }
   }
@@ -183,7 +206,7 @@ class NativeMoreInfoCard extends HTMLElement {
     this.childNavigation?.abort();
     this.childNavigation = undefined;
     clearVisibility(this);
-    releasePreviewRows(this,this.inputConfig);
+    releasePreviewSize(this,this.inputConfig);
     this.generation++;
     this.registryGeneration++;
     this.loading = false;
@@ -192,6 +215,7 @@ class NativeMoreInfoCard extends HTMLElement {
     this.connection = undefined;
     this.visibility?.disconnect();
     this.visibility = undefined;
+    this.graphic = undefined;
     this.body?.replaceChildren();
     this.native = undefined;
     this.alternate = undefined;
@@ -310,7 +334,7 @@ class NativeMoreInfoCard extends HTMLElement {
       if (!this.wasOffline) {
         this.registryGeneration++;
         this.wasOffline = true;
-        releasePreviewRows(this,this.inputConfig);
+        releasePreviewSize(this,this.inputConfig);
       }
       this.clearDetails();
       this.body!.inert = true;
@@ -431,7 +455,14 @@ class NativeMoreInfoCard extends HTMLElement {
       this.observeSize();
       this.visibility = new NativeVisibility(native, this.isPreview ? roles=>{
         if(this.isPreview && this.config?.entity===id)publishVisibility(this,id,roles);
-      } : undefined);
+      } : undefined, graphic => {
+        if (this.graphic && this.graphic !== graphic && this.graphic.isConnected &&
+            this.graphic.style.maxWidth.startsWith("min(")) {
+          this.graphic.style.setProperty("max-width","100%","important");
+        }
+        this.graphic = graphic;
+        if (this.visibility && this.isConnected) this.measureSize();
+      });
       this.visibility.update(this.config!, this.currentHass.states[id]);
       this.clearStatus();
       this.fetchEntry(native, id);
@@ -443,6 +474,7 @@ class NativeMoreInfoCard extends HTMLElement {
       this.clearDetails();
       this.visibility?.disconnect();
       this.visibility = undefined;
+      this.graphic = undefined;
       this.body?.replaceChildren();
       this.native = undefined;
       this.alternate = undefined;

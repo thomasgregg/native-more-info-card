@@ -150,6 +150,17 @@ test("isolated native domain matrix",async({page,request})=>{
       await card.evaluate((el:any)=>el.style.width="246px");
       await page.waitForTimeout(200);
       row.narrow=await geometry();
+      // Additional widths are diagnostic. Advanced YAML may deliberately
+      // choose sizes below HA's Layout picker recommendations.
+      row.grid = {};
+      for (const columns of [3,4,6,9,12]) {
+        await card.evaluate(async (el:any,n)=>{
+          el.style.width=((504+8)*n/12-8)+"px";
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        },columns);
+        row.grid[columns]=await geometry();
+      }
+      await card.evaluate((el:any)=>el.style.width="246px");
       // Real More Info dialog is the comparison for the selected entity.
       await card.evaluate((el,id)=>el.dispatchEvent(new CustomEvent("hass-more-info",{detail:{entityId:id},bubbles:true,composed:true})),state.entity_id);
       const dialog=page.locator("ha-more-info-dialog");

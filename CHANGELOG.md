@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0-beta.1
+
+<!-- release-title: Smaller cards in Sections -->
+
+Try three cards side by side in a section. A single responsive gate or shutter graphic can now go down to four columns. Hide the state, action buttons and favorites, leave the name and Details off, and use a device without a second mode or member tiles. In Layout, enable precise sizing to select four columns.
+
+- Fixed rows can shorten a standalone graphic or the Browse media viewport. Fit height to content keeps the natural layout.
+- Details and other shared views use their own width limits, even on a media player or Assist entity.
+- For an experimental layout, you can override the minimums in YAML. Home Assistant applies those limits to the Layout editor too. Controls can overflow, overlap or become hard to use.
+
+Thanks to [@smorling-cmd](https://github.com/smorling-cmd) for [the room dashboard example](https://github.com/thomasgregg/native-more-info-card/issues/4). Native light and fan sliders still have their original dimensions. A 3 × 4 dimmer with labels and buttons may not fit.
+
 ## 0.5.0
 
 <!-- release-title: Native views on your dashboard -->

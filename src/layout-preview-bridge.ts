@@ -6,8 +6,9 @@ import { gridOptions, pickerCardSize, PICKER_MAX_ROWS } from "./card-layout.ts";
 // when the width slider moves. Never match by entity or serialized config.
 type Card = HTMLElement & { preview?: boolean; layout?: string };
 type HuiCard = HTMLElement & { config?: object };
-type Measurement = { source: WeakRef<Card>; rows: number };
-type Report = { key: object; rows: number | undefined };
+export type PreviewSize = { rows: number; minRows: number; minColumns: number };
+type Measurement = { source: WeakRef<Card>; size: PreviewSize };
+type Report = { key: object; size: PreviewSize | undefined };
 const measurements = new WeakMap<object, Measurement>();
 const probes = new Set<WeakRef<Card>>();
 const reports = new WeakMap<Card, Report>();
@@ -31,11 +32,11 @@ function isDialogPreview(card: Card): boolean {
   }
   return false;
 }
-function currentRows(key: object): number | undefined {
+function currentSize(key: object): PreviewSize | undefined {
   const measurement = measurements.get(key);
   const source = measurement?.source.deref();
   if (!source || !isDialogPreview(source) || parentConfig(source) !== key) return undefined;
-  return measurement?.rows;
+  return measurement?.size;
 }
 function track(card: Card) {
   let found = false;
@@ -50,39 +51,40 @@ function track(card: Card) {
   }
 }
 function notify(key: object) {
-  const rows = currentRows(key);
+  const size = currentSize(key);
   for (const ref of probes) {
     const probe = ref.deref();
     if (!probe || !isProbe(probe)) { probes.delete(ref); continue; }
     if (parentConfig(probe) !== key) continue;
     const previous = reports.get(probe);
-    if (previous?.key === key && previous.rows === rows) continue;
-    reports.set(probe, {key,rows});
+    if (previous?.key === key && previous.size === size) continue;
+    reports.set(probe, {key,size});
     // Bubbles only through the detached hui-card; HA's layout editor listens
     // there. Never send this event to the mounted Masonry/dashboard tree.
     probe.dispatchEvent(new CustomEvent("card-updated",{bubbles:true,composed:true}));
   }
 }
-export function readPreviewRows(card: Card): number | undefined {
+export function readPreviewSize(card: Card): PreviewSize | undefined {
   if (typeof WeakRef === "undefined" || !isProbe(card)) return undefined;
   const key = parentConfig(card);
   if (!key) return undefined;
   track(card);
-  const rows = currentRows(key);
-  reports.set(card,{key,rows});
-  return rows;
+  const size = currentSize(key);
+  reports.set(card,{key,size});
+  return size;
 }
-export function publishPreviewRows(card: Card, input: object | undefined, rows: number) {
+export function publishPreviewSize(card: Card, input: object | undefined, size: PreviewSize) {
   if (typeof WeakRef === "undefined" || !input || !isDialogPreview(card) || parentConfig(card) !== input) return;
   const current = measurements.get(input);
-  if (current?.source.deref() === card && current.rows === rows) return;
-  measurements.set(input,{source:new WeakRef(card),rows});
+  if (current?.source.deref() === card && current.size.rows === size.rows &&
+      current.size.minRows === size.minRows && current.size.minColumns === size.minColumns) return;
+  measurements.set(input,{source:new WeakRef(card),size});
   // HA assigns the updated config to its detached parent during its Lit
   // update. Retry once on the next frame, never poll or mount another view.
   queueMicrotask(()=>notify(input));
   requestAnimationFrame(()=>notify(input));
 }
-export function releasePreviewRows(card: Card, input: object | undefined) {
+export function releasePreviewSize(card: Card, input: object | undefined) {
   if (!input || measurements.get(input)?.source.deref() !== card) return;
   measurements.delete(input);
   queueMicrotask(()=>notify(input));

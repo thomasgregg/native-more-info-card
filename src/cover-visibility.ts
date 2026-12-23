@@ -95,6 +95,16 @@ export const coverProfile: VisibilityProfile = {
     // The native dialog centers an intrinsically sized main wrapper. In a
     // narrow dashboard card its child can overflow despite max-width:100%.
     // Constrain the wrapper, preserving native SVG geometry and interaction.
-    return {roots,hide,constrain:new Set([parts.main]),trimStacks:new Set([parts.controls])};
+    // Accept only the known single-control shape. A mode selector,
+    // a member section or an unfamiliar sibling keeps the usual minimum.
+    const only = (root: ParentNode, element: HTMLElement) =>
+      Array.from(root.children).every(el => el === element || el.localName === "style" || hide.has(el as HTMLElement));
+    const singleGraphic = v.control && !v.state && !v.buttons && !v.favorites &&
+      !coverHasBothModes(entity) && content && contentRoot && cover &&
+      content.childElementCount === 1 && content.firstElementChild?.localName === "more-info-content" &&
+      only(contentRoot,cover) && only(coverRoot,parts.controls) &&
+      only(parts.controls,parts.main) && only(parts.main,parts.control)
+      ? parts.main : undefined;
+    return {roots,hide,singleGraphic,constrain:new Set([parts.main]),trimStacks:new Set([parts.controls])};
   },
 };

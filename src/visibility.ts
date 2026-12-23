@@ -18,6 +18,8 @@ export interface VisibilityScan {
   available?: Set<VisibilityOption>;
   /** Native wrappers that must not exceed the card content width. */
   constrain?: Set<HTMLElement>;
+  /** A responsive square with no other visible native controls. */
+  singleGraphic?: HTMLElement;
   /** Native sibling-margin stacks where a hidden tail must not leave a gap. */
   trimStacks?: Set<HTMLElement>;
   /** Extra terminal margins owned by a known, empty trailing control group. */

@@ -42,12 +42,30 @@ function pixels(value:string,fallback:number):number {
   const match=value.trim().match(/^(\d+(?:\.\d+)?)px$/);
   return match?Number(match[1]):fallback;
 }
-export function measuredRows(element:HTMLElement,height:number):number {
+export function gridMetrics(element:HTMLElement) {
   const style=getComputedStyle(element);
-  return contentRows(height,pixels(style.getPropertyValue("--row-height"),56)||56,pixels(style.getPropertyValue("--row-gap"),8));
+  return {
+    row: pixels(style.getPropertyValue("--row-height"),56)||56,
+    gap: pixels(style.getPropertyValue("--row-gap"),8),
+  };
 }
-export function fixedGridRows(config:CardConfig):boolean {
+export function requestedRows(config:CardConfig):number | undefined {
   const rows=(config.grid_options as {rows?:unknown}|undefined)?.rows ??
     (config.layout_options as {grid_rows?:unknown}|undefined)?.grid_rows;
-  return typeof rows==="number"&&Number.isFinite(rows)&&rows>0;
+  return typeof rows==="number"&&Number.isFinite(rows)&&rows>0 ? rows : undefined;
+}
+
+// Only adapters with a genuinely flexible surface can offer a lower
+// minimum. Subtract the actual surrounding content (title, Back, padding)
+// from the row budget. Never derive the floor from the requested height.
+export function fitSurface(height: number, surface: number, minimum: number,
+  requested: number | undefined, {row,gap}: {row:number;gap:number}) {
+  const overhead = Math.max(0, height - surface);
+  const span = (rows:number) => rows * (row + gap) - gap;
+  const floor = Math.min(surface, span(minimum));
+  return {
+    minRows: contentRows(overhead + floor, row, gap),
+    target: requested === undefined ? undefined :
+      Math.max(span(minimum), Math.floor(span(requested) - overhead)),
+  };
 }

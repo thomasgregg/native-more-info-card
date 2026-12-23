@@ -74,6 +74,14 @@ test("native commands, state-dependent controls and visibility across simulated 
   await expect(browser.locator(".content")).toBeVisible({timeout:15000});
   await expect(browser.locator("ha-alert")).toHaveCount(0);
   await measureView(card,"media_browser");
+  const browserConfig = {entity:browse,view:"media_browser",show_name:true};
+  const mediaHeight = () => card.locator("ha-card").evaluate(el=>el.getBoundingClientRect().height);
+  const originalHeight = await mediaHeight();
+  await card.evaluate((el:any,cfg)=>el.setConfig({...cfg,grid_options:{rows:6}}),browserConfig);
+  await expect.poll(async()=>Math.abs(await mediaHeight() - (6*64-8))).toBeLessThan(2);
+  await expect(browser.locator(".content")).toBeVisible();
+  await card.evaluate((el:any,cfg)=>el.setConfig(cfg),browserConfig);
+  await expect.poll(async()=>Math.abs(await mediaHeight()-originalHeight)).toBeLessThan(2);
   // Check HA's real selection callback without sending commands to the lab.
   const selected = await card.evaluate((el:any)=>{
     const original = el.hass;

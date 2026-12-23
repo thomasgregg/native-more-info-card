@@ -117,7 +117,7 @@ var NativeInfoLoader = class {
 // src/native-views.ts
 var views = {
   info: { tag: INFO_TAG, target: "entityId", entry: true },
-  media_browser: { tag: "ha-media-player-browse", target: "entityId", domain: "media_player", feature: 131072 },
+  media_browser: { minColumns: 12, viewportRows: 4, tag: "ha-media-player-browse", target: "entityId", domain: "media_player", feature: 131072 },
   clean_areas: { tag: "ha-more-info-view-vacuum-clean-areas", target: "params", domain: "vacuum", feature: 16384, refreshOnOptions: true },
   history: { tag: "ha-more-info-history-and-logbook", target: "entityId" },
   details: { tag: "ha-more-info-details", target: "params" },
@@ -364,6 +364,7 @@ function localize(hass, key) {
 }
 
 // src/native-view-adapter.ts
+var MEDIA_VIEWPORT = "min(65dvh, 30rem)";
 function createAlternate(body, name, id, hass, pick, current) {
   const doc = body.ownerDocument;
   const spec = views[name];
@@ -387,7 +388,7 @@ function createAlternate(body, name, id, hass, pick, current) {
     if (!pick || !("navigateIds" in el) || !("action" in el)) throw new Error("Missing browser API");
     const browser = el;
     Object.assign(browser, { action: "play", navigateIds: [{ media_content_id: void 0, media_content_type: void 0 }] });
-    browser.style.height = "min(65dvh, 30rem)";
+    browser.style.height = MEDIA_VIEWPORT;
     const back = doc.createElement("ha-button");
     back.setAttribute("appearance", "plain");
     const updateBack = () => {
@@ -555,8 +556,13 @@ function defaultEntity(hass, unused, used) {
 }
 
 // src/native-exceptions.ts
-function minimumColumns(entityId) {
-  const domain = entityId?.split(".")[0];
+function minimumColumns(config, singleGraphic = false) {
+  const view = config?.view ?? "info";
+  const spec = views[view];
+  if ("minColumns" in spec) return spec.minColumns;
+  if (view !== "info") return 6;
+  if (singleGraphic) return 4;
+  const domain = config?.entity.split(".")[0];
   return domain === "conversation" || domain === "media_player" ? 12 : 6;
 }
 
@@ -591,13 +597,25 @@ function pixels(value, fallback) {
   const match = value.trim().match(/^(\d+(?:\.\d+)?)px$/);
   return match ? Number(match[1]) : fallback;
 }
-function measuredRows(element, height) {
+function gridMetrics(element) {
   const style = getComputedStyle(element);
-  return contentRows(height, pixels(style.getPropertyValue("--row-height"), 56) || 56, pixels(style.getPropertyValue("--row-gap"), 8));
+  return {
+    row: pixels(style.getPropertyValue("--row-height"), 56) || 56,
+    gap: pixels(style.getPropertyValue("--row-gap"), 8)
+  };
 }
-function fixedGridRows(config) {
+function requestedRows(config) {
   const rows = config.grid_options?.rows ?? config.layout_options?.grid_rows;
-  return typeof rows === "number" && Number.isFinite(rows) && rows > 0;
+  return typeof rows === "number" && Number.isFinite(rows) && rows > 0 ? rows : void 0;
+}
+function fitSurface(height, surface, minimum, requested, { row, gap }) {
+  const overhead = Math.max(0, height - surface);
+  const span = (rows) => rows * (row + gap) - gap;
+  const floor = Math.min(surface, span(minimum));
+  return {
+    minRows: contentRows(overhead + floor, row, gap),
+    target: requested === void 0 ? void 0 : Math.max(span(minimum), Math.floor(span(requested) - overhead))
+  };
 }
 
 // src/layout-preview-bridge.ts
@@ -622,11 +640,11 @@ function isDialogPreview(card) {
   }
   return false;
 }
-function currentRows(key) {
+function currentSize(key) {
   const measurement = measurements.get(key);
   const source = measurement?.source.deref();
   if (!source || !isDialogPreview(source) || parentConfig(source) !== key) return void 0;
-  return measurement?.rows;
+  return measurement?.size;
 }
 function track(card) {
   let found = false;
@@ -641,7 +659,7 @@ function track(card) {
   }
 }
 function notify(key) {
-  const rows = currentRows(key);
+  const size = currentSize(key);
   for (const ref of probes) {
     const probe = ref.deref();
     if (!probe || !isProbe(probe)) {
@@ -650,29 +668,29 @@ function notify(key) {
     }
     if (parentConfig(probe) !== key) continue;
     const previous = reports.get(probe);
-    if (previous?.key === key && previous.rows === rows) continue;
-    reports.set(probe, { key, rows });
+    if (previous?.key === key && previous.size === size) continue;
+    reports.set(probe, { key, size });
     probe.dispatchEvent(new CustomEvent("card-updated", { bubbles: true, composed: true }));
   }
 }
-function readPreviewRows(card) {
+function readPreviewSize(card) {
   if (typeof WeakRef === "undefined" || !isProbe(card)) return void 0;
   const key = parentConfig(card);
   if (!key) return void 0;
   track(card);
-  const rows = currentRows(key);
-  reports.set(card, { key, rows });
-  return rows;
+  const size = currentSize(key);
+  reports.set(card, { key, size });
+  return size;
 }
-function publishPreviewRows(card, input, rows) {
+function publishPreviewSize(card, input, size) {
   if (typeof WeakRef === "undefined" || !input || !isDialogPreview(card) || parentConfig(card) !== input) return;
   const current = measurements.get(input);
-  if (current?.source.deref() === card && current.rows === rows) return;
-  measurements.set(input, { source: new WeakRef(card), rows });
+  if (current?.source.deref() === card && current.size.rows === size.rows && current.size.minRows === size.minRows && current.size.minColumns === size.minColumns) return;
+  measurements.set(input, { source: new WeakRef(card), size });
   queueMicrotask(() => notify(input));
   requestAnimationFrame(() => notify(input));
 }
-function releasePreviewRows(card, input) {
+function releasePreviewSize(card, input) {
   if (!input || measurements.get(input)?.source.deref() !== card) return;
   measurements.delete(input);
   queueMicrotask(() => notify(input));
@@ -1168,7 +1186,9 @@ var coverProfile = {
     }
     if (!v.buttons) hide.add(parts.buttons);
     if (!v.favorites && parts.favorites) hide.add(parts.favorites);
-    return { roots, hide, constrain: /* @__PURE__ */ new Set([parts.main]), trimStacks: /* @__PURE__ */ new Set([parts.controls]) };
+    const only = (root2, element) => Array.from(root2.children).every((el) => el === element || el.localName === "style" || hide.has(el));
+    const singleGraphic = v.control && !v.state && !v.buttons && !v.favorites && !coverHasBothModes(entity) && content && contentRoot && cover && content.childElementCount === 1 && content.firstElementChild?.localName === "more-info-content" && only(contentRoot, cover) && only(coverRoot, parts.controls) && only(parts.controls, parts.main) && only(parts.main, parts.control) ? parts.main : void 0;
+    return { roots, hide, singleGraphic, constrain: /* @__PURE__ */ new Set([parts.main]), trimStacks: /* @__PURE__ */ new Set([parts.controls]) };
   }
 };
 
@@ -1184,9 +1204,10 @@ function discoverOptions(entity, registry) {
 
 // src/native-visibility.ts
 var NativeVisibility = class {
-  constructor(view, discovered) {
+  constructor(view, discovered, onGraphic) {
     this.view = view;
     this.discovered = discovered;
+    this.onGraphic = onGraphic;
     this.observer = new MutationObserver(() => this.schedule());
     this.view.addEventListener("section-visibility-changed", this.sectionChanged);
   }
@@ -1200,6 +1221,7 @@ var NativeVisibility = class {
   constrained = /* @__PURE__ */ new Map();
   trimmed = /* @__PURE__ */ new Map();
   active = true;
+  graphic;
   queued = false;
   waiting = /* @__PURE__ */ new WeakSet();
   // A grid can become hidden after the router renders, without changing
@@ -1218,6 +1240,7 @@ var NativeVisibility = class {
     this.observer.disconnect();
     this.watched.clear();
     this.restoreAll();
+    this.graphic = void 0;
   }
   reconcile(applied, next, property, value) {
     for (const [el, old] of applied) if (!next.has(el)) {
@@ -1287,6 +1310,11 @@ var NativeVisibility = class {
       if (lastVisible >= 0 && lastVisible < children.length - 1) trim.add(children[lastVisible]);
     }
     this.reconcile(this.trimmed, trim, "margin-bottom", "0");
+    const graphic = !config.show_name && (config.details ?? "hidden") === "hidden" ? scan.singleGraphic : void 0;
+    if (graphic !== this.graphic) {
+      this.graphic = graphic;
+      this.onGraphic?.(graphic);
+    }
   }
 };
 
@@ -1596,6 +1624,8 @@ var NativeMoreInfoCard = class extends HTMLElement {
   measurementFrame;
   childNavigation;
   minRows;
+  graphic;
+  minColumns;
   layout;
   static getConfigElement() {
     return document.createElement("native-more-info-card-editor");
@@ -1621,9 +1651,10 @@ var NativeMoreInfoCard = class extends HTMLElement {
     if (this.config?.entity !== config.entity || (this.config?.view ?? "info") !== (config.view ?? "info")) {
       this.reset();
       this.minRows = void 0;
+      this.minColumns = void 0;
     }
     if (this.inputConfig !== input) {
-      releasePreviewRows(this, this.inputConfig);
+      releasePreviewSize(this, this.inputConfig);
       this.resizeObserver?.disconnect();
       this.resizeObserver = void 0;
     }
@@ -1668,13 +1699,13 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.reset();
   }
   getGridOptions() {
-    const rows = readPreviewRows(this);
-    const minColumns = minimumColumns(this.config?.entity);
-    return rows === void 0 ? gridOptions(this.minRows, minColumns) : previewGridOptions(rows, minColumns);
+    const preview = readPreviewSize(this);
+    if (preview) return previewGridOptions(preview.minRows, preview.minColumns);
+    return gridOptions(this.minRows, minimumColumns(this.config, !!this.graphic));
   }
   getCardSize() {
-    const rows = readPreviewRows(this);
-    return rows === void 0 ? cardSize(this.native || this.alternate || this.camera ? this.shell?.offsetHeight : void 0) : previewCardSize(rows);
+    const preview = readPreviewSize(this);
+    return preview ? previewCardSize(preview.rows) : cardSize(this.native || this.alternate || this.camera ? this.shell?.offsetHeight : void 0);
   }
   observeSize() {
     if (this.resizeObserver || !this.shell) return;
@@ -1689,11 +1720,30 @@ var NativeMoreInfoCard = class extends HTMLElement {
     }
     const height = this.shell.getBoundingClientRect().height;
     if (height <= 0) return;
-    const rows = measuredRows(this, height);
-    publishPreviewRows(this, this.inputConfig, rows);
-    if (rows === this.minRows) return;
-    this.minRows = rows;
-    if (this.layout === "grid" && this.config && fixedGridRows(this.config)) {
+    const metrics = gridMetrics(this);
+    const rows = contentRows(height, metrics.row, metrics.gap);
+    const requested = this.layout === "grid" && this.config ? requestedRows(this.config) : void 0;
+    const minColumns = minimumColumns(this.config, !!this.graphic);
+    let minRows = rows;
+    const surface = this.graphic ?? (this.config?.view === "media_browser" ? this.alternate : void 0);
+    const surfaceHeight = surface?.getBoundingClientRect().height;
+    if (surface && surfaceHeight) {
+      const fit = fitSurface(height, surfaceHeight, this.graphic ? 2 : views.media_browser.viewportRows, requested, metrics);
+      minRows = fit.minRows;
+      if (this.graphic) {
+        const cap = fit.target === void 0 ? "100%" : `min(100%, ${fit.target}px)`;
+        if (surface.style.maxWidth !== cap) surface.style.setProperty("max-width", cap, "important");
+      } else {
+        const viewport = fit.target === void 0 ? MEDIA_VIEWPORT : `${fit.target}px`;
+        if (surface.style.height !== viewport) surface.style.height = viewport;
+      }
+    }
+    publishPreviewSize(this, this.inputConfig, { rows, minRows, minColumns });
+    const widthChanged = minColumns !== (this.minColumns ?? minimumColumns(this.config));
+    if (minRows === this.minRows && !widthChanged) return;
+    this.minRows = minRows;
+    this.minColumns = minColumns;
+    if (this.layout === "grid" && (requested !== void 0 || widthChanged)) {
       this.dispatchEvent(new CustomEvent("card-updated", { bubbles: true, composed: true }));
     }
   }
@@ -1724,7 +1774,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.childNavigation?.abort();
     this.childNavigation = void 0;
     clearVisibility(this);
-    releasePreviewRows(this, this.inputConfig);
+    releasePreviewSize(this, this.inputConfig);
     this.generation++;
     this.registryGeneration++;
     this.loading = false;
@@ -1733,6 +1783,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.connection = void 0;
     this.visibility?.disconnect();
     this.visibility = void 0;
+    this.graphic = void 0;
     this.body?.replaceChildren();
     this.native = void 0;
     this.alternate = void 0;
@@ -1848,7 +1899,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
       if (!this.wasOffline) {
         this.registryGeneration++;
         this.wasOffline = true;
-        releasePreviewRows(this, this.inputConfig);
+        releasePreviewSize(this, this.inputConfig);
       }
       this.clearDetails();
       this.body.inert = true;
@@ -1982,7 +2033,13 @@ var NativeMoreInfoCard = class extends HTMLElement {
       this.observeSize();
       this.visibility = new NativeVisibility(native, this.isPreview ? (roles2) => {
         if (this.isPreview && this.config?.entity === id) publishVisibility(this, id, roles2);
-      } : void 0);
+      } : void 0, (graphic) => {
+        if (this.graphic && this.graphic !== graphic && this.graphic.isConnected && this.graphic.style.maxWidth.startsWith("min(")) {
+          this.graphic.style.setProperty("max-width", "100%", "important");
+        }
+        this.graphic = graphic;
+        if (this.visibility && this.isConnected) this.measureSize();
+      });
       this.visibility.update(this.config, this.currentHass.states[id]);
       this.clearStatus();
       this.fetchEntry(native, id);
@@ -1994,6 +2051,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
       this.clearDetails();
       this.visibility?.disconnect();
       this.visibility = void 0;
+      this.graphic = void 0;
       this.body?.replaceChildren();
       this.native = void 0;
       this.alternate = void 0;

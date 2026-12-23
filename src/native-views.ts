@@ -6,7 +6,7 @@ import type { Hass } from "./types.ts";
 // Only view-specific requirements belong here. The default router is open.
 export const views = {
   info: { tag: INFO_TAG, target: "entityId", entry: true },
-  media_browser: { tag: "ha-media-player-browse", target: "entityId", domain: "media_player", feature: 131072 },
+  media_browser: { minColumns: 12, viewportRows: 4, tag: "ha-media-player-browse", target: "entityId", domain: "media_player", feature: 131072 },
   clean_areas: { tag: "ha-more-info-view-vacuum-clean-areas", target: "params", domain: "vacuum", feature: 16384, refreshOnOptions: true },
   history: { tag: "ha-more-info-history-and-logbook", target: "entityId" },
   details: { tag: "ha-more-info-details", target: "params" },

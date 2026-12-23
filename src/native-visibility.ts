@@ -16,12 +16,14 @@ export class NativeVisibility {
   private constrained = new Map<HTMLElement, {value:string;priority:string}>();
   private trimmed = new Map<HTMLElement, {value:string;priority:string}>();
   private active = true;
+  private graphic?: HTMLElement;
   private queued = false;
   private waiting = new WeakSet<HTMLElement>();
   // A grid can become hidden after the router renders, without changing
   // its children. Recheck the margin when HA commits the visibility change.
   private readonly sectionChanged = () => this.schedule();
-  constructor(private view: NativeInfo, private discovered?: (roles: Set<VisibilityOption>)=>void) {
+  constructor(private view: NativeInfo, private discovered?: (roles: Set<VisibilityOption>)=>void,
+    private onGraphic?: (graphic?: HTMLElement)=>void) {
     this.observer = new MutationObserver(()=>this.schedule());
     this.view.addEventListener("section-visibility-changed", this.sectionChanged);
   }
@@ -38,6 +40,7 @@ export class NativeVisibility {
     this.observer.disconnect();
     this.watched.clear();
     this.restoreAll();
+    this.graphic = undefined;
   }
   private reconcile(
     applied: Map<HTMLElement,{value:string;priority:string}>,
@@ -118,5 +121,11 @@ export class NativeVisibility {
       if(lastVisible>=0 && lastVisible<children.length-1)trim.add(children[lastVisible]);
     }
     this.reconcile(this.trimmed,trim,"margin-bottom","0");
+    const graphic = !config.show_name && (config.details ?? "hidden") === "hidden"
+      ? scan.singleGraphic : undefined;
+    if (graphic !== this.graphic) {
+      this.graphic = graphic;
+      this.onGraphic?.(graphic);
+    }
   }
 }

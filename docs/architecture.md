@@ -110,9 +110,11 @@ Home Assistant places the member grid immediately after the entity control in th
 
 ## Spacing and sizing
 
-The default view keeps content in normal document flow. It adds no fixed content height or internal scrollbar. The cover wrapper can shrink to the available width. Assist and media players request a full-width section because their native controls can overflow narrow cards.
+The default view keeps content in normal document flow. It adds no fixed content height or internal scrollbar. The cover wrapper can shrink to the available width. Assist and media players request a full-width section in More Info because their native controls can overflow narrow cards. Other views use the view registry. The existing visibility scan can identify a single responsive square. Only a recognized layout without other controls, title or Details qualifies for four columns. An additional mode, visible group or unfamiliar structure retains the normal minimum.
 
-**Media browser is the exception.** Home Assistant renders only the library items near the visible area. The [adapter](../src/native-view-adapter.ts) gives that component a viewport of `min(65dvh, 30rem)` so it can calculate which items to render. This height is set by the card. Home Assistant owns the scrolling. Other views do not inherit that height.
+In Sections the existing resize observer measures the shell and, for flexible layouts only, subtracts the resizable surface to find the space used by everything around it. The fixed row budget can limit a responsive square to two rows of control area or a media viewport to four, plus surrounding content. The native Layout preview receives measured rows, minimum rows and minimum columns separately. Home Assistant merges explicit YAML `grid_options` over these defaults, including minimums. No configuration is rewritten.
+
+**Media browser is the exception.** Home Assistant renders only the library items near the visible area. The [adapter](../src/native-view-adapter.ts) gives that component a viewport of `min(65dvh, 30rem)` so it can calculate which items to render. This is the automatic height. A fixed Sections row budget also accounts for the title and folder navigation. Home Assistant owns the scrolling. Other views do not inherit that height.
 
 ### Spacing between sections
 

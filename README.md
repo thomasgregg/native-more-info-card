@@ -368,7 +368,50 @@ grid_options:
 
 ### Native width requirements
 
-In a Sections dashboard, the card requests a minimum of 6 columns for most entities and 12 columns for Assist and media players. The cover graphic scales to fit. Other controls follow Home Assistant’s layout, so check the preview at your chosen width.
+The Layout tab normally allows six columns. More Info for Assist and media players, plus Browse media, request all twelve. The other views start with a six-column minimum regardless of entity.
+
+### Three graphics in one row
+
+For a single responsive graphic, turn off the name, state, action buttons, favorites and Details. A gate or shutter with no tilt selector or member tiles can then use four columns. Enable precise sizing in Layout to choose four. Repeat the card for each entity.
+
+<details>
+<summary>Show YAML</summary>
+
+```yaml
+type: custom:native-more-info-card
+entity: cover.driveway_gate
+show_state: false
+show_buttons: false
+show_favorites: false
+grid_options:
+  columns: 4
+  rows: auto
+```
+
+</details>
+
+A fixed row count can also shorten this graphic or the native Browse media viewport. The browser reserves space for the title and Back button. Other controls keep their native dimensions. Check that you can still reach every action you need, including Stop.
+
+### Override minimums in YAML
+
+For experimental layouts, Home Assistant lets you lower either minimum in `grid_options`. The example requests a three-column, four-row cell. The two `min_` values let Home Assistant accept it even when the content needs more space.
+
+<details>
+<summary>Show YAML</summary>
+
+```yaml
+type: custom:native-more-info-card
+entity: light.bathroom_vanity
+grid_options:
+  columns: 3
+  rows: 4
+  min_columns: 3
+  min_rows: 4
+```
+
+</details>
+
+**These limits also apply when you reopen Layout.** They change the grid cell only. Native sliders and buttons can spill into another card or become difficult to tap. Test on your smallest screen. To keep automatic height, use `rows: auto` and omit `min_rows`. Remove both minimums to restore the normal limits.
 
 In our [layout tests](docs/domain-audit.md), 65 of the 67 examples fit at 246 px. Only the Assist chat and the media player’s bottom controls overflowed. All 67 examples fit at 420 px.
 

@@ -701,3 +701,46 @@ test("group member switch updates the real editor preview, persists and leaves t
     await pair.screenshot({path: "ci-evidence/group-members.png", animations: "disabled"});
   }
 });
+
+test("Sections applies native YAML minimums and fits a standalone responsive graphic",async({page})=>{
+  test.setTimeout(60000);
+  await openDashboard(page);
+  await page.locator("native-more-info-card").first().evaluate(async(el:any)=>{
+    const card={type:"custom:native-more-info-card",entity:"cover.lab_gate"};
+    const graphic={...card,show_state:false,show_buttons:false,show_favorites:false};
+    await el.hass.callWS({type:"lovelace/config/save",url_path:"editor-lab",config:{views:[
+      {title:"Sizing",type:"sections",sections:[{type:"grid",cards:[
+        {...graphic,grid_options:{columns:4,rows:"auto"}},
+        {...graphic,grid_options:{columns:12,rows:3}},
+        {...card,grid_options:{columns:3,rows:1}},
+        {...card,grid_options:{columns:3,rows:1,min_columns:1,min_rows:1}}
+      ]}]}
+    ]}});
+  });
+  await page.goto(origin+"/editor-lab/0");
+  const cards=page.locator("native-more-info-card");
+  await expect(cards.locator("ha-state-control-cover")).toHaveCount(4,{timeout:15000});
+  const read=()=>cards.evaluateAll(els=>els.map((el:any)=>{
+    let cell:Element | null=el;
+    while(cell && !(cell.classList.contains("card") && cell.parentElement?.classList.contains("container"))) {
+      cell=cell.parentElement || ((cell.getRootNode() as ShadowRoot).host??null);
+    }
+    if (!cell) throw Error("missing Sections cell");
+    const shell=el.querySelector("ha-card").getBoundingClientRect();
+    const grid=cell.getBoundingClientRect();
+    const style=getComputedStyle(cell);
+    return {min:el.getGridOptions().min_columns,columns:Number(style.getPropertyValue("--column-size")),
+      fits:shell.height<=grid.height+1 && shell.width<=grid.width+1,rows:Number(style.getPropertyValue("--row-size"))};
+  }));
+  for (const width of [1440,375,1280]) {
+    await page.setViewportSize({width,height:900});
+    await expect.poll(read).toMatchObject([
+      {min:4,columns:4,fits:true},{min:4,columns:12,rows:3,fits:true},
+      {min:6,columns:6,fits:true},{min:6,columns:3,rows:1,fits:false}
+    ]);
+    const graphic=cards.first().locator("ha-state-control-cover .control");
+    await expect.poll(()=>graphic.evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(44);
+  }
+  await cards.first().evaluate((el:any)=>el.setConfig({entity:"cover.lab_gate",show_state:true,show_buttons:false,show_favorites:false}));
+  await expect.poll(()=>cards.first().evaluate((el:any)=>el.getGridOptions().min_columns)).toBe(6);
+});
