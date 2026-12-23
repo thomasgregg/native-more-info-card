@@ -17,7 +17,9 @@
 
 </div>
 
-Native More Info Card puts the controls and information from Home Assistant’s More Info dialog directly on your dashboard. **You can select an entity from any domain**, including entities provided by custom integrations. Home Assistant decides what to show based on the entity and its capabilities.
+Instead of opening an entity’s More Info dialog every time, access its native Home Assistant controls directly on your dashboard. Native More Info Card uses Home Assistant’s own frontend components, so the controls look and behave just as they do in More Info.
+
+**All entity domains can be selected.** Home Assistant determines which native More Info components to display, including default state/history views and specialized controls for lights, climate, covers, switches, media players and many more.
 
 ## Features
 
