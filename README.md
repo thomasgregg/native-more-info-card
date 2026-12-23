@@ -113,48 +113,48 @@ The selected view fills the card. Switch back to **More Info** to restore your c
 | View | YAML value | What appears |
 | --- | --- | --- |
 | More Info | `info` | The usual entity controls. This is the default when you omit `view`. |
-| [History & activity](#review-recent-changes) | `history` | The entity’s native More Info history and activity sections. Home Assistant may show just one. This is separate from the History Graph dashboard card. |
-| [Details](#keep-attributes-visible) | `details` | Entity information and attributes as grouped rows. |
-| [Related](#find-what-uses-an-entity) | `related` | Linked devices, automations and scripts. Requires an administrator. |
-| [Add to](#start-an-automation) | `add_to` | Destinations available to administrators or actions provided by a supported Companion app. |
-| [Voice assistants](#give-an-entity-a-spoken-alias) | `voice_assistants` | Exposure and aliases for a registered entity. Requires an administrator. Changes apply to the entity everywhere. |
-| [Browse media](#browse-and-play-media) | `media_browser` | The chosen player’s library, if the integration supports browsing. |
+| [History & activity](#show-two-views-of-the-same-entity) | `history` | The entity’s native More Info history and activity sections. Home Assistant may show just one. This is separate from the History Graph dashboard card. |
+| Details | `details` | Entity information and attributes as grouped rows. |
+| Related | `related` | Linked devices, automations and scripts. Requires an administrator. |
+| Add to | `add_to` | Destinations available to administrators or actions provided by a supported Companion app. |
+| Voice assistants | `voice_assistants` | Exposure and aliases for a registered entity. Requires an administrator. Changes apply to the entity everywhere. |
+| [Browse media](#browse-and-play-media) | `media_browser` | The library of a player that supports browsing. Selecting a track can start playback immediately. |
 | [Clean areas](#choose-rooms-to-clean) | `clean_areas` | The room picker for a vacuum that supports area cleaning. |
 
 ## Examples
 
-| What do you want to do? | Start here |
-| --- | --- |
-| [Customize More Info](#customize-more-info) | [Start with the defaults](#start-with-the-native-controls) · [Keep the main control](#keep-just-the-main-control) · [Use favorites](#keep-favorites-within-reach) · [Control a group](#control-a-group-from-one-place) · [Expand details](#reveal-details-when-needed) |
-| [Open a different view](#open-a-different-view) | [Review changes](#review-recent-changes) · [Monitor attributes](#keep-attributes-visible) · [Find connections](#find-what-uses-an-entity) · [Start an automation](#start-an-automation) · [Set a spoken alias](#give-an-entity-a-spoken-alias) · [Play media](#browse-and-play-media) · [Choose rooms to clean](#choose-rooms-to-clean) |
-| [Adjust the layout](#layout-and-sizing) | [Place two cards side by side](#place-two-cards-side-by-side) |
-
-Replace the entity ID in each example with your own. The examples use simulated entities. The [domain guide](docs/entity-views.md) explains what you can do with other entities.
+These examples use simulated entities. Replace the entity IDs with your own.
 
 ### Customize More Info
 
 #### Start with the native controls
 
-Bring an entity’s usual controls to the dashboard with a single setting. Choose the entity in the editor and leave the other options at their defaults.
-
-```yaml
-type: custom:native-more-info-card
-entity: climate.hallway
-```
-
-Here the entity is a thermostat. Change the entity ID and Home Assistant supplies the controls for the new entity.
+Select an entity to put its native controls on the dashboard.
 
 <p align="center">
   <img src="docs/images/domain-gallery.png" alt="Home Assistant controls for a shutter, light, thermostat, humidifier, vacuum and timer." width="680">
 </p>
 
+<details>
+<summary>Show YAML</summary>
+
+```yaml
+type: custom:native-more-info-card
+entity: climate.hallway
+show_name: true
+name: Climate
+```
+
+</details>
+
 #### Keep just the main control
 
-Save space when you usually adjust a value directly. Hide the state, action buttons and favorites to give the main control more room.
-
-For this shutter, the compact card on the right keeps the position slider and the tilt selector. The same settings work for other entities that offer these options.
+Hide the state, action buttons and favorites for a more compact card.
 
 <img src="docs/images/shutter-controls.png" alt="The same shutter with all controls on the left and only the title, graphic and position or tilt selector on the right." width="100%">
+
+<details>
+<summary>Show YAML</summary>
 
 ```yaml
 type: custom:native-more-info-card
@@ -166,15 +166,16 @@ show_buttons: false
 show_favorites: false
 ```
 
-To keep **Open**, **Stop** and **Close** where available, remove `show_buttons: false`. The switch hides the entire action row.
+</details>
 
 #### Keep favorites within reach
 
-Choose a saved setting in one tap without making room for a large slider or picker. Turn off **Show main control** and leave favorites visible.
-
-For this light, the card on the right keeps the power button, mode selector and saved colors. Changing modes leaves the large picker hidden.
+Turn off **Show main control** to keep the color presets visible without the brightness slider.
 
 <img src="docs/images/light-presets.png" alt="The same light with the brightness slider on the left and a shorter card with power, modes and favorite colors on the right." width="100%">
+
+<details>
+<summary>Show YAML</summary>
 
 ```yaml
 type: custom:native-more-info-card
@@ -184,15 +185,18 @@ name: Light
 show_control: false
 ```
 
+</details>
+
 <a name="group-members"></a>
 
 #### Control a group from one place
 
-Adjust every member together without filling the dashboard with individual tiles. Choose the group entity and turn off **Show group members**.
-
-Here, one dimmer controls four bulbs. Both cards control the entire group. The card on the left also lets you adjust each bulb individually.
+Hide the individual tiles and keep one dimmer for all four lights.
 
 <img src="docs/images/group-members.png" alt="Two Living room cards. With Show group members on, four individual bulb tiles appear below the dimmer and power button. With it off, only the group controls remain." width="100%">
+
+<details>
+<summary>Show YAML</summary>
 
 ```yaml
 type: custom:native-more-info-card
@@ -201,17 +205,18 @@ show_name: true
 show_members: false
 ```
 
-You can still open the group’s full More Info dialog to adjust one member. The switch appears when Home Assistant provides a member tile grid. Old-style `group.*` entities use a different list.
+</details>
 
 <a name="entity-details"></a>
 
 #### Reveal details when needed
 
-Check when a state changed, copy an entity ID or inspect attributes without keeping that information on screen. Under **More Info**, set **Details** to **Collapsed**.
-
-The shutter controls stay in place as you expand the row. Tap `{}` to switch to read-only YAML. Closing the row restores the grouped information.
+Set **Details** to **Collapsed** to tuck the attributes into an expandable row below the controls.
 
 <img src="docs/images/shutter-details.png" alt="The shutter is 100% open with Details collapsed on the left. The expanded section on the right shows its entity ID, state, timestamps and attributes." width="100%">
+
+<details>
+<summary>Show YAML</summary>
 
 ```yaml
 type: custom:native-more-info-card
@@ -219,80 +224,23 @@ entity: cover.lab_shutter
 details: collapsed
 ```
 
-Use `details: expanded` to start with the row open. Omit `details` to hide it.
+</details>
 
-### Open a different view
-
-Each example below replaces the usual controls with one screen. To keep both screens visible, add a second card for the same entity and change **View** on only one of them.
-
-#### Review recent changes
-
-See when an entity changed state and how long it stayed there. Choose **View → History & activity** to make its timeline the focus of the card.
-
-For example, use a door contact to see when the door was open. Home Assistant shows the graph, activity list or both, depending on the entity and available data.
-
-```yaml
-type: custom:native-more-info-card
-entity: binary_sensor.front_door
-view: history
-```
-
-#### Keep attributes visible
-
-Monitor an entity’s state, timestamps and attributes without opening an extra row. Choose **View → Details** to give the grouped information the whole card.
-
-For example, you can keep a sensor’s attributes visible while troubleshooting an automation. Use the [expandable Details row](#reveal-details-when-needed) if you also need controls or the YAML toggle.
-
-```yaml
-type: custom:native-more-info-card
-entity: sensor.outdoor_temperature
-view: details
-```
-
-#### Find what uses an entity
-
-Check which automations and scripts refer to an entity before changing it. For example, an administrator can choose **View → Related** for a motion sensor to see which lighting automations Home Assistant links to it.
-
-```yaml
-type: custom:native-more-info-card
-entity: binary_sensor.hallway_motion
-view: related
-```
-
-#### Start an automation
-
-Use an entity as the starting point for a new automation. For example, to turn on a light when a door opens, choose **View → Add to** for the door contact. As an administrator, select the automation trigger option, then finish the rule in Home Assistant’s automation editor.
-
-```yaml
-type: custom:native-more-info-card
-entity: binary_sensor.front_door
-view: add_to
-```
-
-#### Give an entity a spoken alias
-
-Use a shorter name for voice commands while keeping the existing dashboard label. For example, an administrator can choose **View → Voice assistants** for a registered light, check its exposure and add “reading lamp” as an alias. Changes apply to the entity everywhere.
-
-```yaml
-type: custom:native-more-info-card
-entity: light.living_room_floor_lamp
-view: voice_assistants
-```
+### Display a different view
 
 <a name="media-browser"></a>
 
 #### Browse and play media
 
-Find a track and play it on a chosen speaker without leaving the dashboard. The card remembers which player to use, so you can go straight to the library.
-
-Select the speaker, choose **View → Browse media** and save. Open **My media** to browse local folders. In this example, tapping **Acoustic mornings** in the folder list on the left opens the track list on the right.
+Open the library directly on your dashboard with **View → Browse media**.
 
 <p align="center">
   <img src="docs/images/media-folders.png" alt="Kitchen speaker showing folders including Acoustic mornings and Dinner jazz." width="49%">
   <img src="docs/images/media-tracks.png" alt="The same card inside Acoustic mornings, showing playable tracks and a Back button." width="49%">
 </p>
 
-Scroll to see more tracks or tap **Back** to return to the folders. **Selecting a track can start playback immediately** on the configured speaker.
+<details>
+<summary>Show YAML</summary>
 
 ```yaml
 type: custom:native-more-info-card
@@ -302,19 +250,18 @@ show_name: true
 name: Kitchen speaker
 ```
 
-Check for **Browse media** in the player’s More Info dialog. A player can offer playback controls without a browsable library, even when **Media** appears in Home Assistant’s sidebar. Available sources depend on the integration.
+</details>
 
 <a name="clean-areas"></a>
 
 #### Choose rooms to clean
 
-Send a robot vacuum to just the rooms that need cleaning. Keep the room picker on the dashboard so you can select rooms without opening a dialog each time.
-
-Choose **View → Clean areas** and save. The card on the left normally takes you to the picker through **By area**. The card on the right opens directly in the picker.
+Replace the usual vacuum controls with the room picker using **View → Clean areas**.
 
 <img src="docs/images/clean-areas.png" alt="Downstairs vacuum in More Info on the left. On the right, Kitchen is selected first and Living Room second in the room picker." width="100%">
 
-Here, **Kitchen** was selected first and **Living Room** second. Tap **Start cleaning (2)** to send the selection to the vacuum. Some vacuums choose their own route.
+<details>
+<summary>Show YAML</summary>
 
 ```yaml
 type: custom:native-more-info-card
@@ -324,7 +271,35 @@ show_name: true
 name: Downstairs
 ```
 
-For a Roborock or another vacuum that supports area cleaning, check **More Info → Cleaning → By area**. If it shows **No areas mapped**, an administrator can use **Configure** to link rooms on the vacuum’s map to Home Assistant areas.
+</details>
+
+#### Show two views of the same entity
+
+To see recent changes alongside the controls, use the same entity on both cards and select **History & activity** on the second.
+
+<img src="docs/images/controls-and-history.png" alt="A shutter’s position and tilt controls on the left and the same shutter’s history and activity on the right." width="100%">
+
+<details>
+<summary>Show YAML</summary>
+
+```yaml
+type: horizontal-stack
+cards:
+  - type: custom:native-more-info-card
+    entity: cover.living_room
+    show_name: true
+    name: Shutter
+    show_state: false
+    show_buttons: false
+    show_favorites: false
+  - type: custom:native-more-info-card
+    entity: cover.living_room
+    view: history
+    show_name: true
+    name: History & activity
+```
+
+</details>
 
 ## Layout and sizing
 
@@ -408,9 +383,9 @@ Physical phones, desktop Safari, non-admin permissions and integration-specific 
 | The picker omits the card or reports “Custom element doesn't exist” | Check the [installation](#installation), confirm only one card resource is loaded and refresh the frontend. |
 | No card suggestion for an entity | Use Add card → By card, search for Native More Info and select the entity manually. |
 | The View menu is missing | Select an entity first. If the menu is still missing, check the [installation](#installation) and refresh the frontend. In Marketplace, enable pre-releases to see all available builds. |
-| Browse media or Clean areas is missing | Check the player’s [browsing support](#browse-and-play-media) or the vacuum’s [area cleaning support](#choose-rooms-to-clean). Changing to an incompatible entity in the editor resets View to More Info. |
+| Browse media or Clean areas is missing | Check the entity’s More Info dialog for **Browse media** or **Cleaning → By area**. A player can support playback without browsing. Switching to an incompatible entity resets View to More Info. |
 | A saved view is unavailable | Check the current account’s permissions and the entity’s capabilities. If a component fails to load, try Retry or open More Info. |
-| A visibility switch is missing | Select More Info. Compare the entity’s [native controls](#what-each-entity-shows) with the preview. For groups, check for a [member grid](#control-a-group-from-one-place). |
+| A visibility switch is missing | Select More Info. Compare the entity’s [native controls](#what-each-entity-shows) with the preview. [Show group members](#control-a-group-from-one-place) requires a member tile grid. Legacy `group.*` lists stay visible. |
 | Details is missing | Set [Details](#reveal-details-when-needed) to Collapsed or Expanded. |
 | Stop is missing | Enable Show action buttons on a cover that supports Stop. |
 | The row picker shows too few rows | Enable Fit height to content. See the [eight-row limit](#home-assistants-eight-row-editor-limit). |
