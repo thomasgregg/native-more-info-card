@@ -108,7 +108,7 @@ Use **View** to open a native screen directly on your dashboard. Each card displ
 
 The selected view fills the card. Switch back to **More Info** to restore your control switches and optional Details row.
 
-**Six views are shared across domains.** Which ones you see depends on your account, the entity and the data available in Home Assistant. Two more appear when a media player supports browsing or a vacuum supports area cleaning. The [guide to 63 entity domains](docs/entity-views.md) shows what you can put on the dashboard and which actions still open a dialog.
+**The card supports eight views.** The first six work across multiple entity domains. **Browse media** requires a media player that supports browsing, and **Clean areas** requires a vacuum that supports area cleaning. The editor shows only the views available for your entity, account and Home Assistant setup. The [guide to 63 entity domains](docs/entity-views.md) shows what you can put on the dashboard and which actions still open a dialog.
 
 | View | YAML value | What appears |
 | --- | --- | --- |
