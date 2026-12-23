@@ -131,7 +131,7 @@ The selected view fills the card. Switch back to **More Info** to restore your c
 
 #### Native controls
 
-These six cards use only an entity ID and a title.
+Choose an entity from any domain. Here are a few examples of the controls Home Assistant provides.
 
 <p align="center">
   <img src="docs/images/domain-gallery.png" alt="Home Assistant controls for a shutter, light, thermostat, humidifier, vacuum and timer." width="840">
