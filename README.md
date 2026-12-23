@@ -258,7 +258,9 @@ name: Kitchen speaker
 
 Replace the usual vacuum controls with the room picker using **View → Clean areas**.
 
-<img src="docs/images/clean-areas.png" alt="Downstairs vacuum in More Info on the left. On the right, Kitchen is selected first and Living Room second in the room picker." width="100%">
+<p align="center">
+  <img src="docs/images/clean-areas.png" alt="Downstairs room picker with Kitchen selected first and Living Room second." width="428">
+</p>
 
 <details>
 <summary>Show YAML</summary>
