@@ -93,14 +93,13 @@ Choose an entity and a [view](#choose-a-view). The default **More Info** view le
 
 ### Visual editor example
 
-Preview how much space the card will take and decide which controls to keep before saving. In this example, the shutter has a custom title and its Details row starts collapsed.
+This card displays **Lab Shutter** as **Office shutter** without renaming the entity in Home Assistant.
 
 <img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor with Details set to Collapsed and a closed Details row below the Office shutter controls." width="100%">
 
-- Leave Name blank to follow the entity’s friendly name. Turning off Show name preserves a custom title.
-- Select a group with member tiles to see [Show group members](#group-controls). The preview updates as you toggle it.
-- Choose Hidden under Details to remove the row.
-- Expand Details and tap `{}` to inspect the YAML without changing how the card opens.
+- Turn on **Show name** and enter a title in **Name**. Leave it blank to use the entity’s name. Turning off **Show name** keeps your custom title for later.
+- Toggle **Show favorite positions** to see how much space the presets take up.
+- Expand **Details** and tap `{}` to inspect the YAML. The row will still start collapsed on the dashboard.
 
 The preview blocks device commands and disables chat input in Assist. For cameras, it requests a still image, which can wake some cameras.
 
@@ -108,17 +107,11 @@ The preview blocks device commands and disables chat input in Assist. For camera
 
 ### Choose a view
 
-Use **View** to open a native screen directly on your dashboard. Each card displays one view at a time.
-
-1. Select the **Entity** in the card editor.
-2. Open **View** and choose one of the screens available for that entity and your account.
-3. Optionally enable **Show name**, then **Save**. Use the controls on the dashboard.
+The **View** menu shows which of the eight views are available for your entity, account and Home Assistant setup. For example, choose **Browse media** to open a speaker’s library directly on the dashboard.
 
 <img src="docs/images/view-gallery.png" alt="Previews of all eight views, in table order. More Info, History &amp; activity, Details, Related, Add to, Voice assistants, Browse media and Clean areas." width="100%">
 
-The selected view fills the card. Switch back to **More Info** to restore your control switches and optional Details row.
-
-**The card supports eight views.** The first six work across multiple entity domains. **Browse media** requires a media player that supports browsing, and **Clean areas** requires a vacuum that supports area cleaning. The editor shows only the views available for your entity, account and Home Assistant setup. The [guide to 67 entity domains](docs/entity-views.md) shows what you can put on the dashboard and which actions still open a dialog.
+Each card shows one view at a time. Switch back to **More Info** to restore your previous controls and Details settings.
 
 | View | YAML value | What appears |
 | --- | --- | --- |
@@ -130,6 +123,8 @@ The selected view fills the card. Switch back to **More Info** to restore your c
 | Voice assistants | `voice_assistants` | Exposure and aliases for a registered entity. Requires an administrator. Changes apply to the entity everywhere. |
 | [Browse media](#browse-media) | `media_browser` | The library of a player that supports browsing. Selecting a track can start playback immediately. |
 | [Clean areas](#clean-areas) | `clean_areas` | The room picker for a vacuum that supports area cleaning. |
+
+The [guide to 67 entity domains](docs/entity-views.md) shows which actions you can use on the dashboard and which still open a dialog.
 
 ## Examples
 
