@@ -143,7 +143,7 @@ A `ResizeObserver` measures the card shell after changes to content or width. A 
 | Sections with Fit height to content | Content sets the natural height. The card reports `rows: auto`. |
 | Sections with numeric rows | A change to the minimum row count triggers `card-updated` so Home Assistant can recalculate the grid. A fixed allocation can still leave unused space outside the card. |
 | Masonry | `getCardSize()` reports the measured height in Home Assistant’s card-size units. |
-| Layout editor | The [measurement bridge](../src/layout-preview-bridge.ts) passes the visible preview’s row count to the detached `hui-card` that Home Assistant uses for sizing. |
+| Layout editor | The [measurement bridge](../src/layout-preview-bridge.ts) passes the measured row count and both minimums to the detached `hui-card` that Home Assistant uses for sizing. |
 
 The bridge matches the exact current `hui-card.config` object. Two cards for the same entity can have different widths and settings. Only a connected Sections preview inside the edit dialog publishes measurements. The bridge uses weak references and clears stale measurements on removal or configuration changes.
 

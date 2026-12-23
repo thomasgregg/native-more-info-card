@@ -706,9 +706,10 @@ test("Sections applies native YAML minimums and fits a standalone responsive gra
   test.setTimeout(60000);
   await openDashboard(page);
   await page.locator("native-more-info-card").first().evaluate(async(el:any)=>{
+    await el.hass.callWS({type:"lovelace/dashboards/create",title:"Sizing Lab",url_path:"sizing-lab",mode:"storage",show_in_sidebar:false,require_admin:true});
     const card={type:"custom:native-more-info-card",entity:"cover.lab_gate"};
     const graphic={...card,show_state:false,show_buttons:false,show_favorites:false};
-    await el.hass.callWS({type:"lovelace/config/save",url_path:"editor-lab",config:{views:[
+    await el.hass.callWS({type:"lovelace/config/save",url_path:"sizing-lab",config:{views:[
       {title:"Sizing",type:"sections",sections:[{type:"grid",cards:[
         {...graphic,grid_options:{columns:4,rows:"auto"}},
         {...graphic,grid_options:{columns:12,rows:3}},
@@ -717,7 +718,7 @@ test("Sections applies native YAML minimums and fits a standalone responsive gra
       ]}]}
     ]}});
   });
-  await page.goto(origin+"/editor-lab/0");
+  await page.goto(origin+"/sizing-lab/0");
   const cards=page.locator("native-more-info-card");
   await expect(cards.locator("ha-state-control-cover")).toHaveCount(4,{timeout:15000});
   const read=()=>cards.evaluateAll(els=>els.map((el:any)=>{
@@ -743,4 +744,20 @@ test("Sections applies native YAML minimums and fits a standalone responsive gra
   }
   await cards.first().evaluate((el:any)=>el.setConfig({entity:"cover.lab_gate",show_state:true,show_buttons:false,show_favorites:false}));
   await expect.poll(()=>cards.first().evaluate((el:any)=>el.getGridOptions().min_columns)).toBe(6);
+
+  // The actual editor merges YAML overrides over the card defaults. The
+  // detached sizing probe must also pick up a recognized mobile layout.
+  await page.goto(origin+"/sizing-lab/0?edit=1");
+  const editable=page.locator("hui-card-edit-mode").filter({has:cards});
+  await expect(editable).toHaveCount(4,{timeout:15000});
+  for (const [index,columns,rows] of [[0,4,0],[1,4,3],[3,1,1]]) {
+    await editable.nth(index).hover();
+    await editable.nth(index).getByRole("button",{name:"Edit card",exact:true}).click();
+    await page.getByRole("tab",{name:"Layout",exact:true}).click();
+    const picker=page.locator("ha-grid-size-picker");
+    await expect.poll(()=>picker.evaluate((el:any)=>[el.columnMin,el.rowMin,el.value.rows])).toEqual(
+      rows ? [columns,rows,rows] : [columns,expect.any(Number),"auto"]);
+    await page.getByRole("button",{name:"Cancel",exact:true}).click();
+    await expect(page.locator("hui-dialog-edit-card")).toBeHidden();
+  }
 });

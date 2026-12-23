@@ -75,7 +75,7 @@ test("native commands, state-dependent controls and visibility across simulated 
   await expect(browser.locator("ha-alert")).toHaveCount(0);
   await measureView(card,"media_browser");
   const browserConfig = {entity:browse,view:"media_browser",show_name:true};
-  const mediaHeight = () => card.locator("ha-card").evaluate(el=>el.getBoundingClientRect().height);
+  const mediaHeight = () => card.evaluate(el=>el.querySelector(":scope > ha-card")!.getBoundingClientRect().height);
   const originalHeight = await mediaHeight();
   await card.evaluate((el:any,cfg)=>el.setConfig({...cfg,grid_options:{rows:6}}),browserConfig);
   await expect.poll(async()=>Math.abs(await mediaHeight() - (6*64-8))).toBeLessThan(2);

@@ -419,7 +419,7 @@ If the activity text wraps or the media library feels cramped, try giving that c
 
 ### Home Assistant's eight-row editor limit
 
-The row picker stops at eight. The dashboard can still grow taller when Fit height to content is on. For fixed rows, the editor uses the measured preview height as a minimum. Explicit YAML constraints can override it.
+The row picker stops at eight. The dashboard can still grow taller when Fit height to content is on. For fixed rows, Layout uses the measured preview height as a minimum unless a responsive graphic or media viewport can shrink. Explicit YAML constraints can override the minimum.
 
 ## Compatibility
 
