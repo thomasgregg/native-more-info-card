@@ -76,14 +76,14 @@ entity: light.living_room
 | `show_name` | `false` | Shows a title above the controls. |
 | `name` | Entity name | Overrides the title on this card when Show name is on. |
 | `show_state` | `true` | Shows the state and last-changed time. Turn it off to hide both, even when the entity is unknown or unavailable. |
-| `show_control` | `true` | Shows the [main control](#keep-just-the-main-control). Turn it off to [keep favorites within reach](#keep-favorites-within-reach). |
-| `show_buttons` | `true` | Shows the [action row](#keep-just-the-main-control), including Stop or Pause where available. |
+| `show_control` | `true` | Shows the [main control](#compact-controls). Turn it off to [keep favorites within reach](#favorites). |
+| `show_buttons` | `true` | Shows the [action row](#compact-controls), including Stop or Pause where available. |
 | `show_favorites` | `true` | Shows favorite colors, positions or presets. |
 | `show_secondary_controls` | `true` | Shows additional controls, such as a vacuum’s fan speed selector. |
-| `show_members` | `true` | [Show group members](#control-a-group-from-one-place) displays a tile for each member below the shared controls. |
+| `show_members` | `true` | [Show group members](#group-controls) displays a tile for each member below the shared controls. |
 | `show_history` | `true` | Shows the history graph. |
 | `show_logbook` | `true` | Shows recent events under Activity. |
-| `details` | `hidden` | Sets how the [Details row](#reveal-details-when-needed) opens in More Info. Choose `hidden`, `collapsed` or `expanded`. |
+| `details` | `hidden` | Sets how the [Details row](#expandable-details) opens in More Info. Choose `hidden`, `collapsed` or `expanded`. |
 
 ### Visual editor example
 
@@ -92,7 +92,7 @@ Preview how much space the card will take and decide which controls to keep befo
 <img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor with Details set to Collapsed and a closed Details row below the Office shutter controls." width="100%">
 
 - Leave Name blank to follow the entity’s friendly name. Turning off Show name preserves a custom title.
-- Select a group with member tiles to see [Show group members](#control-a-group-from-one-place). The preview updates as you toggle it.
+- Select a group with member tiles to see [Show group members](#group-controls). The preview updates as you toggle it.
 - Choose Hidden under Details to remove the row.
 - Expand Details or tap `{}` to view YAML in the [preview](#editor-preview). These actions leave the saved starting view unchanged.
 
@@ -113,23 +113,27 @@ The selected view fills the card. Switch back to **More Info** to restore your c
 | View | YAML value | What appears |
 | --- | --- | --- |
 | More Info | `info` | The usual entity controls. This is the default when you omit `view`. |
-| [History & activity](#show-two-views-of-the-same-entity) | `history` | The entity’s native More Info history and activity sections. Home Assistant may show just one. This is separate from the History Graph dashboard card. |
+| [History & activity](#history--activity) | `history` | The entity’s native More Info history and activity sections. Home Assistant may show just one. This is separate from the History Graph dashboard card. |
 | Details | `details` | Entity information and attributes as grouped rows. |
 | Related | `related` | Linked devices, automations and scripts. Requires an administrator. |
 | Add to | `add_to` | Destinations available to administrators or actions provided by a supported Companion app. |
 | Voice assistants | `voice_assistants` | Exposure and aliases for a registered entity. Requires an administrator. Changes apply to the entity everywhere. |
-| [Browse media](#browse-and-play-media) | `media_browser` | The library of a player that supports browsing. Selecting a track can start playback immediately. |
-| [Clean areas](#choose-rooms-to-clean) | `clean_areas` | The room picker for a vacuum that supports area cleaning. |
+| [Browse media](#browse-media) | `media_browser` | The library of a player that supports browsing. Selecting a track can start playback immediately. |
+| [Clean areas](#clean-areas) | `clean_areas` | The room picker for a vacuum that supports area cleaning. |
 
 ## Examples
 
 These examples use simulated entities. Replace the entity IDs with your own.
 
-### Customize More Info
+<a name="customize-more-info"></a>
 
-#### Start with the native controls
+### More Info controls
 
-Select an entity to put its native controls on the dashboard.
+<a name="start-with-the-native-controls"></a>
+
+#### Native controls
+
+The same card adapts to each entity.
 
 <p align="center">
   <img src="docs/images/domain-gallery.png" alt="Home Assistant controls for a shutter, light, thermostat, humidifier, vacuum and timer." width="680">
@@ -147,9 +151,11 @@ name: Climate
 
 </details>
 
-#### Keep just the main control
+<a name="keep-just-the-main-control"></a>
 
-Hide the state, action buttons and favorites for a more compact card.
+#### Compact controls
+
+Hide the state, buttons and favorites to save space.
 
 <img src="docs/images/shutter-controls.png" alt="The same shutter with all controls on the left and only the title, graphic and position or tilt selector on the right." width="100%">
 
@@ -168,9 +174,11 @@ show_favorites: false
 
 </details>
 
-#### Keep favorites within reach
+<a name="keep-favorites-within-reach"></a>
 
-Turn off **Show main control** to keep the color presets visible without the brightness slider.
+#### Favorites
+
+Show saved colors without the brightness slider.
 
 <img src="docs/images/light-presets.png" alt="The same light with the brightness slider on the left and a shorter card with power, modes and favorite colors on the right." width="100%">
 
@@ -188,10 +196,11 @@ show_control: false
 </details>
 
 <a name="group-members"></a>
+<a name="control-a-group-from-one-place"></a>
 
-#### Control a group from one place
+#### Group controls
 
-Hide the individual tiles and keep one dimmer for all four lights.
+One dimmer controls all four lights, with or without individual tiles.
 
 <img src="docs/images/group-members.png" alt="Two Living room cards. With Show group members on, four individual bulb tiles appear below the dimmer and power button. With it off, only the group controls remain." width="100%">
 
@@ -208,10 +217,11 @@ show_members: false
 </details>
 
 <a name="entity-details"></a>
+<a name="reveal-details-when-needed"></a>
 
-#### Reveal details when needed
+#### Expandable details
 
-Set **Details** to **Collapsed** to tuck the attributes into an expandable row below the controls.
+Expand the row below the controls to see the entity’s attributes.
 
 <img src="docs/images/shutter-details.png" alt="The shutter is 100% open with Details collapsed on the left. The expanded section on the right shows its entity ID, state, timestamps and attributes." width="100%">
 
@@ -226,13 +236,16 @@ details: collapsed
 
 </details>
 
-### Display a different view
+<a name="display-a-different-view"></a>
+
+### Other views
 
 <a name="media-browser"></a>
+<a name="browse-and-play-media"></a>
 
-#### Browse and play media
+#### Browse media
 
-Open the library directly on your dashboard with **View → Browse media**.
+Browse folders and play tracks directly on the dashboard.
 
 <p align="center">
   <img src="docs/images/media-folders.png" alt="Kitchen speaker showing folders including Acoustic mornings and Dinner jazz." width="49%">
@@ -253,10 +266,11 @@ name: Kitchen speaker
 </details>
 
 <a name="clean-areas"></a>
+<a name="choose-rooms-to-clean"></a>
 
-#### Choose rooms to clean
+#### Clean areas
 
-Replace the usual vacuum controls with the room picker using **View → Clean areas**.
+Choose which rooms the vacuum should clean.
 
 <p align="center">
   <img src="docs/images/clean-areas.png" alt="Downstairs room picker with Kitchen selected first and Living Room second." width="428">
@@ -275,9 +289,11 @@ name: Downstairs
 
 </details>
 
-#### Show two views of the same entity
+<a name="show-two-views-of-the-same-entity"></a>
 
-To see recent changes alongside the controls, use the same entity on both cards and select **History & activity** on the second.
+#### History & activity
+
+Shutter controls on the left, recent changes on the right.
 
 <img src="docs/images/controls-and-history.png" alt="A shutter’s position and tilt controls on the left and the same shutter’s history and activity on the right." width="100%">
 
@@ -353,7 +369,7 @@ Open the entity’s More Info dialog to see which controls Home Assistant provid
 | The main slider, dial, graphic or other interactive control | **More Info** → **Show main control** or **Show graphical control** |
 | Commands, saved presets or secondary settings | Use the corresponding visibility switches in **More Info**. Each switch applies to a whole group of controls. |
 | A graph or a timeline of recent events | Enable **Show history** or **Show activity** in More Info, or choose **History & activity** to give them the full card. |
-| Entity ID, timestamps and attributes | Choose **Details** or expand the [Details row](#reveal-details-when-needed) in More Info. |
+| Entity ID, timestamps and attributes | Choose **Details** or expand the [Details row](#expandable-details) in More Info. |
 | Another native screen for this entity | Check the [View menu](#choose-a-view) after selecting the entity. |
 
 The editor remembers your choices if a control temporarily disappears. Individual buttons, confirmation prompts and unfamiliar controls keep their native behavior.
@@ -387,8 +403,8 @@ Physical phones, desktop Safari, non-admin permissions and integration-specific 
 | The View menu is missing | Select an entity first. If the menu is still missing, check the [installation](#installation) and refresh the frontend. In Marketplace, enable pre-releases to see all available builds. |
 | Browse media or Clean areas is missing | Check the entity’s More Info dialog for **Browse media** or **Cleaning → By area**. A player can support playback without browsing. Switching to an incompatible entity resets View to More Info. |
 | A saved view is unavailable | Check the current account’s permissions and the entity’s capabilities. If a component fails to load, try Retry or open More Info. |
-| A visibility switch is missing | Select More Info. Compare the entity’s [native controls](#what-each-entity-shows) with the preview. [Show group members](#control-a-group-from-one-place) requires a member tile grid. Legacy `group.*` lists stay visible. |
-| Details is missing | Set [Details](#reveal-details-when-needed) to Collapsed or Expanded. |
+| A visibility switch is missing | Select More Info. Compare the entity’s [native controls](#what-each-entity-shows) with the preview. [Show group members](#group-controls) requires a member tile grid. Legacy `group.*` lists stay visible. |
+| Details is missing | Set [Details](#expandable-details) to Collapsed or Expanded. |
 | Stop is missing | Enable Show action buttons on a cover that supports Stop. |
 | The row picker shows too few rows | Enable Fit height to content. See the [eight-row limit](#home-assistants-eight-row-editor-limit). |
 | Controls look different after a Home Assistant update | Compare the full More Info dialog. If the card no longer recognizes a control, it leaves it visible. |
