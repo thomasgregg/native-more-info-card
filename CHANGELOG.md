@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.6.0
+
+<!-- release-title: More room on your dashboard -->
+
+Ever wanted to put three shutters next to each other or make your media browser a little shorter? With this release, you have more control over how much space Native More Info Card takes up on your dashboard.
+
+### Smaller cards in Sections
+
+The card now takes the selected view and visible controls into account when determining how small it can be.
+
+- Place three standalone gate or shutter graphics side by side.
+- Adjust the height of standalone cover graphics and the media browser.
+- Give different views of the same entity different amounts of space.
+- Keep automatic height enabled to let the card adapt to its content.
+
+Everything works through Home Assistant’s existing Layout editor. No new configuration options are required.
+
+### Want to go even smaller?
+
+You can override the minimum dimensions using Home Assistant’s existing YAML options.
+
+```yaml
+grid_options:
+  columns: 3
+  rows: 4
+  min_columns: 3
+  min_rows: 4
+```
+
+This gives you the freedom to experiment with more compact layouts. Some native controls, including brightness and fan sliders, have fixed dimensions and may overlap if given too little space.
+
+I'm continuing to investigate how to make these controls more flexible while preserving their native appearance and touch behavior.
+
+A big thank you to [@smorling-cmd](https://github.com/smorling-cmd) for suggesting this improvement and sharing his room dashboard use case in [#4](https://github.com/thomasgregg/native-more-info-card/issues/4).
+
 ## 0.6.0-beta.1
 
 <!-- release-title: Smaller cards in Sections -->

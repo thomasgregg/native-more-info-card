@@ -370,6 +370,8 @@ grid_options:
 
 The Layout tab normally allows six columns. More Info for Assist and media players, plus Browse media, request all twelve. The other views start with a six-column minimum regardless of entity.
 
+On a narrow phone, even six columns can be too tight for a light’s color controls. If the buttons overlap, give the card more columns or use the full section width. Fit height to content helps with wrapped text, but it cannot make a row of buttons narrower.
+
 ### Three graphics in one row
 
 For a single responsive graphic, turn off the name, state, action buttons, favorites and Details. A gate or shutter with no tilt selector or member tiles can then use four columns. Enable precise sizing in Layout to choose four. Repeat the card for each entity.
