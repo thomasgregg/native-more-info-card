@@ -85,6 +85,17 @@ entity: light.living_room
 | `show_logbook` | `true` | Shows recent events under Activity. |
 | `details` | `hidden` | Sets how the [Details row](#reveal-details-when-needed) opens in More Info. Choose `hidden`, `collapsed` or `expanded`. |
 
+### Visual editor example
+
+Preview how much space the card will take and decide which controls to keep before saving. In this example, the shutter has a custom title and its Details row starts collapsed.
+
+<img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor with Details set to Collapsed and a closed Details row below the Office shutter controls." width="100%">
+
+- Leave Name blank to follow the entity’s friendly name. Turning off Show name preserves a custom title.
+- Select a group with member tiles to see [Show group members](#control-a-group-from-one-place). The preview updates as you toggle it.
+- Choose Hidden under Details to remove the row.
+- Expand Details or tap `{}` to view YAML in the [preview](#editor-preview). These actions leave the saved starting view unchanged.
+
 ### Choose a view
 
 Use **View** to open a native screen directly on your dashboard. Each card displays one view at a time.
@@ -93,7 +104,7 @@ Use **View** to open a native screen directly on your dashboard. Each card displ
 2. Open **View** and choose one of the screens available for that entity and your account.
 3. Optionally enable **Show name**, then **Save**. Use the controls on the dashboard. The preview blocks device commands.
 
-<img src="docs/images/view-editor.png" alt="The View menu for a simulated vacuum. Clean areas is selected, and the preview shows four rooms." width="100%">
+<img src="docs/images/view-gallery.png" alt="Previews of all eight views, in table order. More Info, History &amp; activity, Details, Related, Add to, Voice assistants, Browse media and Clean areas." width="100%">
 
 The selected view fills the card. Switch back to **More Info** to restore your control switches and optional Details row.
 
@@ -109,17 +120,6 @@ The selected view fills the card. Switch back to **More Info** to restore your c
 | [Voice assistants](#give-an-entity-a-spoken-alias) | `voice_assistants` | Exposure and aliases for a registered entity. Requires an administrator. Changes apply to the entity everywhere. |
 | [Browse media](#browse-and-play-media) | `media_browser` | The chosen player’s library, if the integration supports browsing. |
 | [Clean areas](#choose-rooms-to-clean) | `clean_areas` | The room picker for a vacuum that supports area cleaning. |
-
-### Visual editor example
-
-Preview how much space the card will take and decide which controls to keep before saving. In this example, the shutter has a custom title and its Details row starts collapsed.
-
-<img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor with Details set to Collapsed and a closed Details row below the Office shutter controls." width="100%">
-
-- Leave Name blank to follow the entity’s friendly name. Turning off Show name preserves a custom title.
-- Select a group with member tiles to see [Show group members](#control-a-group-from-one-place). The preview updates as you toggle it.
-- Choose Hidden under Details to remove the row.
-- Expand Details or tap `{}` to view YAML in the [preview](#editor-preview). These actions leave the saved starting view unchanged.
 
 ## Examples
 
