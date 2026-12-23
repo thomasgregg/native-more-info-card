@@ -1167,8 +1167,9 @@ var coverProfile = {
   inspect(view, config, entity) {
     const root = view.shadowRoot;
     if (!root) return { roots: [], hide: /* @__PURE__ */ new Set() };
-    const content = child(child(child(root, ".container") ?? root, ".content") ?? root, "more-info-content");
-    const contentRoot = content?.shadowRoot;
+    const content = child(child(root, ".container") ?? root, ".content");
+    const router = content && child(content, "more-info-content");
+    const contentRoot = router?.shadowRoot;
     const cover = contentRoot && child(contentRoot, "more-info-cover");
     const coverRoot = cover?.shadowRoot;
     const roots = [root, contentRoot, coverRoot];
@@ -1187,7 +1188,7 @@ var coverProfile = {
     if (!v.buttons) hide.add(parts.buttons);
     if (!v.favorites && parts.favorites) hide.add(parts.favorites);
     const only = (root2, element) => Array.from(root2.children).every((el) => el === element || el.localName === "style" || hide.has(el));
-    const singleGraphic = v.control && !v.state && !v.buttons && !v.favorites && !coverHasBothModes(entity) && content && contentRoot && cover && content.childElementCount === 1 && content.firstElementChild?.localName === "more-info-content" && only(contentRoot, cover) && only(coverRoot, parts.controls) && only(parts.controls, parts.main) && only(parts.main, parts.control) ? parts.main : void 0;
+    const singleGraphic = v.control && !v.state && !v.buttons && !v.favorites && !coverHasBothModes(entity) && content && contentRoot && cover && router && only(content, router) && only(contentRoot, cover) && only(coverRoot, parts.controls) && only(parts.controls, parts.main) && only(parts.main, parts.control) ? parts.main : void 0;
     return { roots, hide, singleGraphic, constrain: /* @__PURE__ */ new Set([parts.main]), trimStacks: /* @__PURE__ */ new Set([parts.controls]) };
   }
 };

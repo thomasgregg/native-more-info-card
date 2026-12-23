@@ -70,8 +70,9 @@ export const coverProfile: VisibilityProfile = {
   inspect(view,config,entity){
     const root = view.shadowRoot;
     if (!root) return {roots:[],hide:new Set()};
-    const content = child(child(child(root,".container") ?? root,".content") ?? root,"more-info-content");
-    const contentRoot = content?.shadowRoot;
+    const content = child(child(root,".container") ?? root,".content");
+    const router = content && child(content,"more-info-content");
+    const contentRoot = router?.shadowRoot;
     const cover = contentRoot && child(contentRoot,"more-info-cover");
     const coverRoot = cover?.shadowRoot;
     const roots=[root,contentRoot,coverRoot];
@@ -101,7 +102,7 @@ export const coverProfile: VisibilityProfile = {
       Array.from(root.children).every(el => el === element || el.localName === "style" || hide.has(el as HTMLElement));
     const singleGraphic = v.control && !v.state && !v.buttons && !v.favorites &&
       !coverHasBothModes(entity) && content && contentRoot && cover &&
-      content.childElementCount === 1 && content.firstElementChild?.localName === "more-info-content" &&
+      router && only(content,router) &&
       only(contentRoot,cover) && only(coverRoot,parts.controls) &&
       only(parts.controls,parts.main) && only(parts.main,parts.control)
       ? parts.main : undefined;
