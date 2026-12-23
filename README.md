@@ -333,24 +333,29 @@ cards:
 
 </details>
 
-### Card layouts in Sections
+<a name="card-layouts-in-sections"></a>
+
+### Card layouts
 
 <a name="place-two-cards-side-by-side"></a>
 
 #### Place cards side by side
 
-A section has 12 columns. To put two cards on the same row, add them to the same section and set each to six columns in **Layout**. Leave **Fit height to content** on so each card adjusts to its controls.
-
-In this example, the gate and shutter both show their names and action buttons.
+In this example, a driveway gate and an office shutter share a row. Both cards show their names and action buttons.
 
 <p align="center">
-  <img src="docs/images/half-width.png" alt="A driveway gate and an office shutter side by side, each using six columns of a section." width="504">
+  <img src="docs/images/half-width.png" alt="A driveway gate and an office shutter side by side, each taking half the row." width="504">
 </p>
+
+- **Sections** — Add both cards to the same section. In **Layout**, give each card six of the 12 columns and leave **Fit height to content** on.
+- **Masonry** — Add a [Horizontal stack](https://www.home-assistant.io/dashboards/horizontal-stack/) card and put both cards inside it. They share the width of one Masonry column.
 
 <details>
 <summary>Show YAML</summary>
 
-Use this YAML for the shutter. For the gate, change `entity` to `cover.driveway_gate` and `name` to `Driveway gate`.
+**Sections**
+
+Add this card twice. For the gate, change `entity` to `cover.driveway_gate` and `name` to `Driveway gate`.
 
 ```yaml
 type: custom:native-more-info-card
@@ -364,24 +369,46 @@ grid_options:
   rows: auto
 ```
 
+**Masonry**
+
+Add the whole stack as one card.
+
+```yaml
+type: horizontal-stack
+cards:
+  - type: custom:native-more-info-card
+    entity: cover.driveway_gate
+    show_name: true
+    name: Driveway gate
+    show_state: false
+    show_favorites: false
+  - type: custom:native-more-info-card
+    entity: cover.office
+    show_name: true
+    name: Office shutter
+    show_state: false
+    show_favorites: false
+```
+
 </details>
 
 <a name="three-graphics-in-one-row"></a>
 
 #### Compact graphical controls
 
-If you only need the main control for a cover, such as a blind, gate or shutter, you can fit up to three cards in one row. Each card needs at least four of the section’s 12 columns.
+To show just the main control for a blind, gate or shutter, keep **Show graphical control** on. Turn off the name, state, action buttons and favorites, and set **Details** to **Hidden**.
 
-1. Add a card for each cover. Keep **Show graphical control** on.
-2. Turn off the name, state, action buttons and favorites. Set **Details** to **Hidden**.
-3. In **Layout**, enable precise sizing and choose four columns for each card.
+Hiding the action buttons also hides **Stop** on the card. You can still use it in the full More Info dialog.
 
-The four-column option is available when the graphic stands alone. Covers with a position/tilt selector or group member tiles need more space. Hiding the action buttons also hides **Stop** on the card. You can still use it in the full More Info dialog.
+- **Sections** — When the graphic stands alone, enable precise sizing in **Layout** and choose four columns per card. This fits three cards across a 12-column section. Covers with a position/tilt selector or group member tiles need more space.
+- **Masonry** — Put the compact cards in a horizontal stack. The stack keeps them on one row, so check the controls on your smallest screen. If three feel cramped, use two per stack.
 
 <details>
 <summary>Show YAML</summary>
 
-Use this YAML once per card, changing `entity` for each cover. The name and Details are hidden by default.
+**Sections**
+
+Add one card per cover and change `entity` for each one. The name and Details are hidden by default.
 
 ```yaml
 type: custom:native-more-info-card
@@ -394,11 +421,37 @@ grid_options:
   rows: auto
 ```
 
+**Masonry**
+
+Replace the three example entity IDs with your own covers.
+
+```yaml
+type: horizontal-stack
+cards:
+  - type: custom:native-more-info-card
+    entity: cover.driveway_gate
+    show_state: false
+    show_buttons: false
+    show_favorites: false
+  - type: custom:native-more-info-card
+    entity: cover.office
+    show_state: false
+    show_buttons: false
+    show_favorites: false
+  - type: custom:native-more-info-card
+    entity: cover.kitchen
+    show_state: false
+    show_buttons: false
+    show_favorites: false
+```
+
 </details>
 
 ## Layout and sizing
 
-In a Sections dashboard, open **Layout** to set the width. Cards start at the full width of a section. Leave **Fit height to content** on to adjust the height when the width, controls, theme or language change. Masonry uses the measured card height automatically.
+In **Masonry**, the card reports its measured height automatically. To keep several cards together, see [Place cards side by side](#place-cards-side-by-side).
+
+The width and row settings below apply to **Sections**. Cards start at the full width of a section. Open **Layout** to change the width. Leave **Fit height to content** on so the card adjusts when the width, controls, theme or language change.
 
 ### Native width requirements
 
