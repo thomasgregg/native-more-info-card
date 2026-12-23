@@ -1,5 +1,75 @@
 # Changelog
 
+## 0.5.0
+
+<!-- release-title: Native views on your dashboard -->
+
+Ever wanted to open your speaker’s media library directly on your dashboard? Or select which rooms your robot vacuum should clean without opening another dialog?
+
+With this release, Native More Info Card goes one level deeper into Home Assistant’s native interface. You can now choose which native view becomes the card itself.
+
+A special thanks to [u/juliovillamizar on Reddit](https://www.reddit.com/r/homeassistant/comments/1ypd5y3/comment/19uhdbbr00dz9/) for suggesting that the native media browser should be accessible directly from the dashboard. What started as a request for the media browser grew into a more general approach that makes several other native Home Assistant views available as well.
+
+### New native views
+
+A new **View** dropdown in the visual editor lets you choose what appears on your dashboard.
+
+| View | What you get |
+| --- | --- |
+| **More Info** | The familiar native entity controls with configurable visibility. |
+| **History & activity** | History graphs and recent events in a dedicated card. |
+| **Details** | Live entity information, timestamps and attributes. |
+| **Related** | Related devices, automations, scripts and more. |
+| **Add to** | Home Assistant’s native options for adding an entity elsewhere. |
+| **Voice assistants** | Manage exposure and aliases directly from your dashboard. |
+| **Browse media** | Navigate your media library and start playback. |
+| **Clean areas** | Select rooms and their cleaning order for your robot vacuum. |
+
+Available views automatically adapt to your entity, its capabilities, your permissions and your Home Assistant setup.
+
+### Combine different views
+
+You can use the same entity across multiple cards, each configured independently.
+
+- Place your media player controls alongside its media library.
+- Keep your vacuum’s native animation and controls on one card and its room selection on another.
+- Display your shutter controls alongside a dedicated history and activity card.
+- Create a technical dashboard with live entity attributes and related automations.
+
+All using Home Assistant’s original frontend components.
+
+### Visual editor improvements
+
+- Discover available views automatically when selecting an entity.
+- Give each card its own custom title.
+- Preview changes before saving without triggering device commands.
+- Switch between views without losing your existing More Info settings.
+- Automatically return to More Info when selecting an incompatible entity in the editor.
+
+### Architecture and improvements
+
+- Improved spacing and alignment across native views.
+- Automatic refresh when vacuum room mappings change.
+- More accurate detection of history and activity availability.
+- Improved handling of permission changes, navigation and component cleanup.
+- A shared view registry and adapter architecture that makes it easier to support additional native Home Assistant views in the future.
+
+### Testing and compatibility
+
+The automated test environment now covers **67 Home Assistant entity domains**, with expanded testing across all eight views, different dashboard widths and three browser engines — Chromium, Firefox and WebKit.
+
+Native controls are compared directly against Home Assistant’s own More Info dialog.
+
+### Updated documentation
+
+The [README](https://github.com/thomasgregg/native-more-info-card#readme) has been updated with a new view gallery, visual configuration examples, side-by-side comparisons, expandable YAML examples and a detailed guide covering all 67 tested entity domains.
+
+### Upgrading
+
+**No configuration changes are required.**
+
+Existing cards retain their current settings and continue to use More Info by default. After updating, refresh your browser or reload the Home Assistant Companion app to access the new views.
+
 ## 0.5.0-beta.3
 
 <!-- release-title: Refresh mapped rooms and refine History & activity -->
