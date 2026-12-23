@@ -123,8 +123,6 @@ The selected view fills the card. Switch back to **More Info** to restore your c
 
 ## Examples
 
-These examples use simulated entities. Replace the entity IDs with your own.
-
 <a name="customize-more-info"></a>
 
 ### More Info controls
@@ -133,10 +131,10 @@ These examples use simulated entities. Replace the entity IDs with your own.
 
 #### Native controls
 
-The same card adapts to each entity.
+These six cards use only an entity ID and a title.
 
 <p align="center">
-  <img src="docs/images/domain-gallery.png" alt="Home Assistant controls for a shutter, light, thermostat, humidifier, vacuum and timer." width="680">
+  <img src="docs/images/domain-gallery.png" alt="Home Assistant controls for a shutter, light, thermostat, humidifier, vacuum and timer." width="840">
 </p>
 
 <details>
@@ -157,7 +155,9 @@ name: Climate
 
 Hide the state, buttons and favorites to save space.
 
-<img src="docs/images/shutter-controls.png" alt="The same shutter with all controls on the left and only the title, graphic and position or tilt selector on the right." width="100%">
+<p align="center">
+  <img src="docs/images/shutter-controls.png" alt="The same shutter with all controls on the left and only the title, graphic and position or tilt selector on the right." width="840">
+</p>
 
 <details>
 <summary>Show YAML</summary>
@@ -180,7 +180,9 @@ show_favorites: false
 
 Show saved colors without the brightness slider.
 
-<img src="docs/images/light-presets.png" alt="The same light with the brightness slider on the left and a shorter card with power, modes and favorite colors on the right." width="100%">
+<p align="center">
+  <img src="docs/images/light-presets.png" alt="The same light with the brightness slider on the left and a shorter card with power, modes and favorite colors on the right." width="840">
+</p>
 
 <details>
 <summary>Show YAML</summary>
@@ -202,7 +204,9 @@ show_control: false
 
 One dimmer controls all four lights, with or without individual tiles.
 
-<img src="docs/images/group-members.png" alt="Two Living room cards. With Show group members on, four individual bulb tiles appear below the dimmer and power button. With it off, only the group controls remain." width="100%">
+<p align="center">
+  <img src="docs/images/group-members.png" alt="Two Living room cards. With Show group members on, four individual bulb tiles appear below the dimmer and power button. With it off, only the group controls remain." width="840">
+</p>
 
 <details>
 <summary>Show YAML</summary>
@@ -223,7 +227,9 @@ show_members: false
 
 Expand the row below the controls to see the entity’s attributes.
 
-<img src="docs/images/shutter-details.png" alt="The shutter is 100% open with Details collapsed on the left. The expanded section on the right shows its entity ID, state, timestamps and attributes." width="100%">
+<p align="center">
+  <img src="docs/images/shutter-details.png" alt="The shutter is 100% open with Details collapsed on the left. The expanded section on the right shows its entity ID, state, timestamps and attributes." width="840">
+</p>
 
 <details>
 <summary>Show YAML</summary>
@@ -248,8 +254,7 @@ details: collapsed
 Browse folders and play tracks directly on the dashboard.
 
 <p align="center">
-  <img src="docs/images/media-folders.png" alt="Kitchen speaker showing folders including Acoustic mornings and Dinner jazz." width="49%">
-  <img src="docs/images/media-tracks.png" alt="The same card inside Acoustic mornings, showing playable tracks and a Back button." width="49%">
+  <img src="docs/images/media-browser.png" alt="Kitchen speaker showing the media folders on the left and the tracks in Acoustic mornings on the right." width="840">
 </p>
 
 <details>
@@ -273,7 +278,7 @@ name: Kitchen speaker
 Choose which rooms the vacuum should clean.
 
 <p align="center">
-  <img src="docs/images/clean-areas.png" alt="Downstairs room picker with Kitchen selected first and Living Room second." width="428">
+  <img src="docs/images/clean-areas.png" alt="Downstairs room picker with Kitchen selected first and Living Room second." width="420">
 </p>
 
 <details>
@@ -293,9 +298,11 @@ name: Downstairs
 
 #### History & activity
 
-Shutter controls on the left, recent changes on the right.
+Pair the shutter controls with a timeline of recent changes.
 
-<img src="docs/images/controls-and-history.png" alt="A shutter’s position and tilt controls on the left and the same shutter’s history and activity on the right." width="100%">
+<p align="center">
+  <img src="docs/images/controls-and-history.png" alt="A shutter’s position and tilt controls on the left and the same shutter’s history and activity on the right." width="840">
+</p>
 
 <details>
 <summary>Show YAML</summary>
