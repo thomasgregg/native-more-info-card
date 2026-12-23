@@ -1,1 +1,18 @@
-{"domain":"native_info_lab","name":"Native Info Lab Fixtures","version":"1.0.0","dependencies":["configurator","image","timer_list"],"codeowners":[],"iot_class":"local_push"}
+{
+  "domain": "native_info_lab",
+  "name": "Native Info Lab Fixtures",
+  "version": "1.0.0",
+  "dependencies": [
+    "ai_task",
+    "assist_satellite",
+    "configurator",
+    "image",
+    "infrared",
+    "radio_frequency",
+    "timer_list",
+    "todo",
+    "wake_word"
+  ],
+  "codeowners": [],
+  "iot_class": "local_push"
+}

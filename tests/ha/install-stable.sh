@@ -33,6 +33,8 @@ manifests = {
 roots = set()
 for filename in ("configuration.yaml", "domain-audit.yaml"):
     roots.update(yaml.safe_load((Path("tests/ha") / filename).read_text()))
+lab = Path("tests/ha/custom_components/native_info_lab/manifest.json")
+roots.update(json.loads(lab.read_text())["dependencies"])
 roots.update(p.stem for p in (components / "demo").glob("*.py"))
 # Some modules are imported by Core's service/configuration helpers before
 # the normal integration dependency installer runs.

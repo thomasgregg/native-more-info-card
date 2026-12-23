@@ -2,11 +2,26 @@
 from base64 import b64decode
 from datetime import timedelta
 
+from homeassistant.components.ai_task.const import DATA_COMPONENT as AI_COMPONENT
+from homeassistant.components.ai_task.entity import AITaskEntity
+from homeassistant.components.assist_satellite.const import DATA_COMPONENT as SATELLITE_COMPONENT
+from homeassistant.components.assist_satellite.entity import (
+    AssistSatelliteConfiguration,
+    AssistSatelliteEntity,
+)
 from homeassistant.components.configurator import async_request_config
 from homeassistant.components.image import ImageEntity
 from homeassistant.components.image.const import DATA_COMPONENT as IMAGE_COMPONENT
+from homeassistant.components.infrared.const import DATA_COMPONENT as IR_COMPONENT
+from homeassistant.components.infrared.entity import InfraredReceiverEntity
+from homeassistant.components.radio_frequency.const import DATA_COMPONENT as RF_COMPONENT
+from homeassistant.components.radio_frequency.entity import RadioFrequencyReceiverEntity
 from homeassistant.components.timer_list import InMemoryTimerListEntity
 from homeassistant.components.timer_list.const import DATA_COMPONENT as TIMER_COMPONENT
+from homeassistant.components.todo.const import DATA_COMPONENT as TODO_COMPONENT, TodoItemStatus
+from homeassistant.components.todo.entity import TodoItem, TodoListEntity
+from homeassistant.components.wake_word import DATA_COMPONENT as WAKE_COMPONENT
+from homeassistant.components.wake_word.entity import WakeWordDetectionEntity
 from homeassistant.util import dt
 
 # One valid tiny PNG, no external traffic or hardware.
@@ -30,12 +45,82 @@ class LabTimers(InMemoryTimerListEntity):
     _attr_unique_id = "audit_timer_list"
 
 
+class LabTask(AITaskEntity):
+    _attr_name = "Audit Task"
+    _attr_unique_id = "audit_task"
+
+
+class LabSatellite(AssistSatelliteEntity):
+    _attr_name = "Audit Satellite"
+    _attr_unique_id = "audit_satellite"
+
+    def __init__(self):
+        self.config = AssistSatelliteConfiguration(
+            available_wake_words=[], active_wake_words=[], max_active_wake_words=0
+        )
+
+    def async_get_configuration(self):
+        return self.config
+
+    async def async_set_configuration(self, config):
+        self.config = config
+
+    def on_pipeline_event(self, event):
+        raise AssertionError("Rendering must not start a voice pipeline")
+
+
+class LabInfrared(InfraredReceiverEntity):
+    _attr_name = "Audit Infrared"
+    _attr_unique_id = "audit_infrared"
+
+
+class LabRadio(RadioFrequencyReceiverEntity):
+    _attr_name = "Audit Radio"
+    _attr_unique_id = "audit_radio"
+
+    @property
+    def supported_frequency_ranges(self):
+        return [(433_050_000, 434_790_000)]
+
+
+class LabTodo(TodoListEntity):
+    _attr_name = "Audit Tasks"
+    _attr_unique_id = "audit_tasks"
+    _attr_should_poll = False
+
+    def __init__(self):
+        self._attr_todo_items = [
+            TodoItem(uid="first", summary="Check dashboard", status=TodoItemStatus.NEEDS_ACTION)
+        ]
+
+
+class LabWakeWord(WakeWordDetectionEntity):
+    _attr_name = "Audit Wake Word"
+    _attr_unique_id = "audit_wake_word"
+
+    async def get_supported_wake_words(self):
+        return []
+
+    async def _async_process_audio_stream(self, stream, wake_word_id):
+        raise AssertionError("Rendering must not start audio processing")
+
+
 async def async_setup(hass, config):
     """Use actual HA entity implementations, services and subscriptions."""
     await hass.data[IMAGE_COMPONENT].async_add_entities([LabImage(hass)])
     timers = LabTimers()
     await hass.data[TIMER_COMPONENT].async_add_entities([timers])
     await timers.async_create_timer(name="Audit countdown", duration=timedelta(minutes=30))
+    # Real HA state and registry handling, without hardware or cloud providers.
+    for component, entity in (
+        (AI_COMPONENT, LabTask()),
+        (SATELLITE_COMPONENT, LabSatellite()),
+        (IR_COMPONENT, LabInfrared()),
+        (RF_COMPONENT, LabRadio()),
+        (TODO_COMPONENT, LabTodo()),
+        (WAKE_COMPONENT, LabWakeWord()),
+    ):
+        await hass.data[component].async_add_entities([entity])
     async_request_config(
         hass, "Audit Configurator", description="Isolated test form",
         submit_caption="Submit", fields=[{"id": "test", "name": "Test field", "type": "text"}],

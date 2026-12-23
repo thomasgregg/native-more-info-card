@@ -1,6 +1,21 @@
 import { test, expect } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 
+// Required lab fixtures only. The card accepts every entity domain.
+const auditedDomains = [
+  "ai_task", "air_quality", "alarm_control_panel", "alert", "assist_satellite", "automation",
+  "binary_sensor", "button", "calendar", "camera", "climate", "configurator",
+  "conversation", "counter", "cover", "date", "datetime", "device_tracker",
+  "event", "fan", "geo_location", "group", "humidifier", "image",
+  "image_processing", "infrared", "input_boolean", "input_button", "input_datetime", "input_number",
+  "input_select", "input_text", "lawn_mower", "light", "lock", "media_player",
+  "notify", "number", "person", "radio_frequency", "remote", "scene",
+  "schedule", "script", "select", "sensor", "siren", "stt",
+  "sun", "switch", "text", "time", "timer", "timer_list",
+  "todo", "tts", "update", "vacuum", "valve", "wake_word",
+  "water_heater", "weather", "zone",
+];
+
 const origin="http://127.0.0.1:8127";
 const clientId=origin+"/";
 test("isolated native domain matrix",async({page,request})=>{
@@ -14,19 +29,79 @@ test("isolated native domain matrix",async({page,request})=>{
   const headers={Authorization:"Bearer "+data.access_token};
   await page.addInitScript(tokens=>localStorage.setItem("hassTokens",JSON.stringify(tokens)),auth);
   let errors:string[]=[];let calls:any[]=[];let failures:any[]=[];
-  page.on("pageerror",e=>errors.push(e.message));
+  // Playwright reports plain-object promise rejections as "Object".
+  // Keep the actual reason as evidence without cancelling the event.
+  const closedStream="Subscription not found.";
+  // Cleanup can finish after the next entity has mounted. Associate
+  // the rejection with its failed request instead of the current row.
+  const pendingClosures:{rejection?:string,diagnostic?:string}[]=[];
+  const pendingReports:{diagnostic?:string}[]=[];
+  let reportedClosures=0;
+  await page.addInitScript(message=>{
+    window.addEventListener("unhandledrejection",({reason})=>{
+      if(reason?.code==="not_found"&&reason.message===message)console.debug(message);
+    });
+  },closedStream);
+  page.on("console",m=>{
+    if(m.type()==="debug"&&m.text()===closedStream&&pendingClosures.length){
+      const failure=pendingClosures.shift()!;
+      failure.rejection=closedStream;
+      pendingReports.push(failure);
+      reportedClosures++;
+    }
+  });
+  page.on("pageerror",e=>{
+    if(e.message==="Object"&&reportedClosures>0)reportedClosures--;
+    else errors.push(e.message);
+  });
   page.on("websocket",ws=>{
-    const messages=new Map<number,any>();
-    ws.on("framesent",f=>{try{const m=JSON.parse(String(f.payload));messages.set(m.id,m.type);if(m.type==="call_service")calls.push(m.domain+"."+m.service);}catch{}});
-    ws.on("framereceived",f=>{try{for(const m of [JSON.parse(String(f.payload))].flat())if(m.type==="result"&&m.success===false)failures.push({type:messages.get(m.id),error:m.error?.code});}catch{}});
+    const messages=new Map<number,{type:string,subscription?:number,entity_ids?:string[]}>();
+    const emptyImageStreams=new Set<number>();
+    ws.on("framesent",f=>{
+      try{
+        const m=JSON.parse(String(f.payload));
+        if(typeof m.id==="number")messages.set(m.id,m);
+        if(m.type==="call_service"){
+          const name=m.domain+"."+m.service;
+          // HA logs its own rejected promise. Record that one diagnostic
+          // with its error. Every other service call still fails the test.
+          if(name==="system_log.write"&&pendingReports.length){
+            pendingReports.shift()!.diagnostic=name;
+          }else calls.push(name);
+        }
+      }catch{ /* non-JSON frame */ }
+    });
+    ws.on("framereceived",f=>{
+      let payload;
+      try{payload=JSON.parse(String(f.payload));}catch{return;}
+      for(const m of [payload].flat()){
+        const request=messages.get(m.id);
+        // Core filters image entities out of the logbook. It sends an
+        // empty event without registering a subscription for HA to close.
+        if(m.type==="event"&&request?.type==="logbook/event_stream"&&
+          request.entity_ids?.length===1&&request.entity_ids[0].startsWith("image.")&&
+          m.event?.events?.length===0)emptyImageStreams.add(m.id);
+        if(m.type==="result"&&m.success===false){
+          const emptyImageCleanup=m.error?.message===closedStream&&request?.type==="unsubscribe_events"&&
+            request.subscription!==undefined&&emptyImageStreams.delete(request.subscription);
+          const failure={type:request?.type,error:m.error?.code,emptyImageCleanup,rejection:undefined};
+          if(emptyImageCleanup&&failure.error==="not_found")pendingClosures.push(failure);
+          failures.push(failure);
+        }
+      }
+    });
   });
   await page.goto(origin+"/native-info-lab/lab");
   const card=page.locator("native-more-info-card").first();
   await expect(card.locator("ha-state-control-cover")).toBeVisible({timeout:25000});
   const pendingHttp=page.getByRole("dialog",{name:"Confirm new HTTP server configuration"});
   if(await pendingHttp.waitFor({state:"visible",timeout:3000}).then(()=>true,()=>false))await page.getByRole("button",{name:"Confirm",exact:true}).click();
-  // Demo setup is asynchronous. Let the official simulated integrations register.
-  await expect.poll(async()=>{const r=await request.get(origin+"/api/states",{headers});return new Set((await r.json()).map((x:any)=>x.entity_id.split(".")[0])).size;},{timeout:20000}).toBeGreaterThan(20).catch(()=>{});
+  // Wait for every fixture by name so an unrelated new entity cannot mask a gap.
+  await expect.poll(async()=>{
+    const states=await (await request.get(origin+"/api/states",{headers})).json();
+    const available=new Set(states.map((s:any)=>s.entity_id.split(".")[0]));
+    return auditedDomains.filter(domain=>!available.has(domain));
+  },{timeout:30000,message:"Missing Home Assistant lab domains"}).toEqual([]);
   const all:any[]=await (await request.get(origin+"/api/states",{headers})).json();
   const byDomain=new Map<string,any[]>();
   for(const s of all){
@@ -99,13 +174,40 @@ test("isolated native domain matrix",async({page,request})=>{
         el.addEventListener("dialog-closed",closed);el.closeDialog();
       }));
       await expect(dialog).toBeHidden({timeout:5000});
+
+      // Verify the alternate views available to this lab administrator.
+      // Check rendered native content, not just the presence of the host.
+      const id=state.entity_id;
+      const registered=await card.evaluate((el:any,id)=>!!el.hass.entities?.[id],id);
+      const screens:Record<string,string>={
+        details:'ha-more-info-details [data-value="'+id+'"]',
+        related:'ha-more-info-related ha-related-items',
+        add_to:'ha-more-info-add-to ha-add-to-action-list',
+      };
+      if(domain!=="camera"&&domain!=="configurator")
+        screens.history="ha-more-info-history-and-logbook ha-more-info-history";
+      if(registered) screens.voice_assistants="entity-voice-settings";
+      row.views=["info"];
+      for(const [view,selector] of Object.entries(screens)){
+        await card.evaluate((el:any,cfg)=>{el.style.width="420px";el.setConfig(cfg);},{entity:id,view});
+        await expect(card.locator(selector),domain+" "+view).toBeAttached({timeout:5000});
+        if(view==="history"){
+          // Let HA receive the initial history before switching away.
+          const chart=card.locator("ha-more-info-history").locator("state-history-charts, statistics-chart");
+          await expect(chart,domain+" history data").toHaveJSProperty("isLoadingData",false,{timeout:5000});
+        }
+        row.views.push(view);
+      }
     }catch(error){row.failure=String(error).slice(0,400);await page.locator("ha-more-info-dialog").evaluateAll((els:any[])=>els.forEach(el=>el.closeDialog?.())).catch(()=>{});}
     row.errors=errors;row.serviceCalls=calls;row.wsFailures=failures;
     results.push(row);console.log(domain, row.failure??"ok", JSON.stringify(row.narrow?.overflow??[]));
   }
+  console.log("LAB VIEW COUNTS",JSON.stringify(results.reduce((counts,row)=>{
+    for(const view of row.views??[])counts[view]=(counts[view]??0)+1;
+    return counts;
+  },{} as Record<string,number>)));
   writeFileSync("test-results/domain-audit.json",JSON.stringify(results,null,2));
-  expect(results.length).toBeGreaterThanOrEqual(55);
-  for(const domain of ["configurator","image","timer_list"])expect(results.some(x=>x.domain===domain),domain).toBeTruthy();
+  expect(results.map(row=>row.domain)).toEqual(expect.arrayContaining(auditedDomains));
   for(const entry of results){
     expect(entry.failure,entry.domain).toBeUndefined();
     expect(entry.errors,entry.domain).toEqual([]);
@@ -115,7 +217,8 @@ test("isolated native domain matrix",async({page,request})=>{
     expect(entry.wide.overflow,entry.domain).toEqual([]);
     // Registry lookups for unregistered demo entities legitimately return
     // not_found from both the card and the actual dialog.
-    expect(entry.wsFailures.filter((f:any)=>f.type!=="config/entity_registry/get"||f.error!=="not_found"),entry.domain).toEqual([]);
+    expect(entry.wsFailures.filter((f:any)=>f.error!=="not_found"||
+      (f.type!=="config/entity_registry/get"&&!f.emptyImageCleanup)),entry.domain).toEqual([]);
     // Known native minimum-width outliers are explicitly recorded, not
     // silently clipped or overwritten by domain-specific CSS.
     if(!["conversation","media_player"].includes(entry.domain))expect(entry.narrow.overflow,entry.domain).toEqual([]);

@@ -1,6 +1,6 @@
-# Universal domain support — validation
+# Testing across entity domains
 
-The structural audit compares the default More Info view with the native dialog. Separate functional tests open the seven [alternate views](../README.md#choose-a-view) and exercise selected commands.
+The browser test opens one simulated entity from each of the [63 documented domains](entity-views.md) in both the card and Home Assistant’s More Info dialog. It compares the components Home Assistant selects for each entity. The test also opens the available shared views. Separate interaction tests exercise the two capability-specific views and selected device commands.
 
 ## Architecture
 
@@ -12,35 +12,48 @@ native behavior.
 
 ## Lab validation
 
-Home Assistant Core 2026.12.3, frontend 20261125.7, Chromium, simulated entities,
-420 px and 246 px card widths. All 55 domains in the extended matrix matched native dialog component structure with no JavaScript errors or unsolicited service calls.
+The lab runs the latest stable Home Assistant Core with its matching frontend. The [Chromium comparison](../tests/domain-audit.spec.ts) fails if any documented domain is missing. It also checks any extra domains supplied by the lab.
 
-Two examples overflowed at 246 px.
+| View | Entities checked | What the test checks |
+| --- | ---: | --- |
+| More Info | 63 | The native component structure matches the dialog. The test also measures overflow at two card widths. |
+| Details | 63 | The information rows contain the selected entity ID. |
+| Related | 63 | The administrator can open the related items component. Results can be empty. |
+| Add to | 63 | The administrator can open the native action list. |
+| History & activity | 61 | The history chart finishes loading. Home Assistant omits this view for cameras and configurators. |
+| Voice assistants | 42 | The native voice settings load for each entity registered in this lab. |
 
-- Conversation (Assist): `ha-assist-chat`.
-- Media player: `.bottom-controls`.
+The counts describe the simulated entities and administrator account in this run. For example, another integration can register an entity that the demo supplies without a registry entry. That changes whether **Voice assistants** appears.
 
-Neither overflowed at 420 px. No domain-specific responsive overrides were
-added. Some unregistered demo entities reported expected registry `not_found`
-responses in both native dialog and card.
+The [interaction suite](../tests/domain-functional.spec.ts) also opens **Browse media** on a player that supports browsing and **Clean areas** on a vacuum with mapped rooms. It checks playback requests and the room picker. It also checks representative commands and state changes for timers, counters, lights, fans, media players, climate entities and humidifiers. These tests run in Chromium, Firefox and WebKit.
 
-The configurator, image and timer-list views use real Home Assistant backend fixtures: a configurator request (deprecated in HA, planned removal in 2027.10), a local image entity, and a real in-memory timer-list entity with a running countdown. Domain/device capabilities not represented by these fixtures still need dedicated validation.
+### Layout and behavior
 
-CI checks commands and state changes for timers, counters, lights, fans, media players, climate entities and humidifiers. It also tests action-row visibility and runs browser and native interaction tests in Firefox and WebKit. See the [CI runs](https://github.com/thomasgregg/native-more-info-card/actions/workflows/validate.yml) for actual results. These are additions to the 55-domain Chromium structural audit, not a claim that all 55 domains have exhaustive functional coverage.
+All 63 examples fit at 420 px. At 246 px, 61 fit. The two exceptions were Assist chat (`ha-assist-chat`) and the media player’s bottom controls (`.bottom-controls`). The widths are test inputs. See [native width requirements](../README.md#native-width-requirements) for dashboard guidance.
+
+The test checks for JavaScript errors, unsolicited service calls and failed WebSocket requests. It records two expected cases where Home Assistant can return `not_found`.
+
+- The entity registry has no entry for some simulated entities.
+- The [frontend](https://github.com/home-assistant/frontend/blob/fdda759a62a4231de9ece48ba06c7b2d26546ecc/src/data/logbook.ts) can request activity for an image. [Core filters out images](https://github.com/home-assistant/core/blob/88cf139e2cae5a6b00e7c4ee747b0cf28178b572/homeassistant/components/logbook/const.py) and [returns an empty result](https://github.com/home-assistant/core/blob/88cf139e2cae5a6b00e7c4ee747b0cf28178b572/homeassistant/components/logbook/websocket_api.py) without creating a subscription. The test accepts a failed unsubscribe only after observing that empty result for the same image stream. If the browser also reports an unhandled promise rejection, the test checks for the corresponding `Subscription not found.` error and records it alongside Home Assistant’s own `system_log.write` diagnostic. Any device command still fails the test.
+
+Each [validation run](https://github.com/thomasgregg/native-more-info-card/actions/workflows/validate.yml) records the selected entities, components, views, layout measurements and errors in the `native-ha-evidence` artifact.
+
+### How the lab supplies entities
+
+Home Assistant’s demo integration and [YAML configuration](../tests/ha/domain-audit.yaml) supply most entities, including an inactive alert and a weekly schedule. The [lab integration](../tests/ha/custom_components/native_info_lab/__init__.py) supplies a setup request, a local image, a running countdown, an AI task, an Assist satellite, infrared and radio receivers, a to-do list and a wake word detector. These use Home Assistant’s own backend interfaces in an isolated instance.
 
 ## Native exceptions and limitations
 
 - The camera preview requests an authenticated still. Assist mounts the native chat with interaction disabled. The lab checks both paths separately from normal dashboard rendering.
-- In More Info, **By area** opens the native room picker in a dialog. Back returns to the dashboard. With [Clean areas](../README.md#clean-areas) selected, the picker stays in the card. The siren’s advanced controls still open in Home Assistant’s own dialog.
-- Assist and media player recommend a full-width Sections card. Preserve native layout and use sufficient width; no new width overrides, clipping or card scrollbars.
-- Functional testing is representative, not exhaustive: physical devices, integration-specific capabilities and every security/permission combination remain unverified.
+- In More Info, **By area** opens the native room picker in a dialog. Back returns to the dashboard. With [Clean areas](../README.md#choose-rooms-to-clean) selected, the picker stays in the card. The siren’s advanced controls still open in Home Assistant’s own dialog.
+- Assist and media player recommend a full-width Sections card. Give these controls enough space to keep their native layout.
+- These tests cover selected actions. Physical devices, integration-specific capabilities and other permission combinations need separate checks.
 
 ## Reproduce
 
 Run `npm run build` then `bash tests/ha/run.sh .ha-test/domains tests/domain-audit.spec.ts` after [setting up the latest stable Home Assistant](architecture.md#run-the-isolated-ha-test) in `.ha-venv`. The script starts a disposable loopback-only HA instance and includes the fixture integration. CI runs this matrix and the interaction suite before release.
 
-
 ## Visibility audit
 
-The shared role map recognizes native component tags, including light color and color-temperature pickers, water-heater temperature, lawn-mower status, valve buttons and timer duration. Some button groups are plain HTML: timer/counter actions and fan/vacuum/lawn-mower buttons use narrow, audited native wrapper signatures. Unknown layouts fail open. No generic `.buttons`, `.actions` or descendant-button hiding rule is applied. Light and climate mode selectors remain native and visible because they affect which main control is selected. Lock, alarm, update and other protected actions are intentionally not inferred from generic HTML buttons.
+The shared role map recognizes native component tags, including light color and color-temperature pickers, water-heater temperature, lawn-mower status, valve buttons and timer duration. Some button groups are plain HTML. Timer and counter actions and fan, vacuum and lawn mower buttons use narrow, audited native wrapper signatures. Unknown layouts fail open. No generic `.buttons`, `.actions` or descendant-button hiding rule is applied. Light and climate mode selectors remain native and visible because they affect which main control is selected. Lock, alarm, update and other protected actions are intentionally not inferred from generic HTML buttons.
 

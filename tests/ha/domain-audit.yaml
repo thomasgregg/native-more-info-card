@@ -50,4 +50,17 @@ group:
     entities:
       - input_boolean.garage_open
       - input_boolean.garage_open
+alert:
+  audit_alert:
+    name: Audit Alert
+    entity_id: input_boolean.garage_open
+    repeat: 30
+    skip_first: true
+    notifiers: []
+schedule:
+  audit_schedule:
+    name: Audit Schedule
+    monday:
+      - from: "08:00:00"
+        to: "17:00:00"
 native_info_lab:

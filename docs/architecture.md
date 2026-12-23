@@ -37,7 +37,7 @@ The [adapter](../src/native-view-adapter.ts) creates the element and supplies it
 
 ### From folder to playback
 
-A [media card](../README.md#media-browser) has two different kinds of interaction. Opening a folder changes the path in that card. Choosing a playable item can send a command to the configured player.
+A [media card](../README.md#browse-and-play-media) has two different kinds of interaction. Opening a folder changes the path in that card. Choosing a playable item can send a command to the configured player.
 
 ```mermaid
 sequenceDiagram
@@ -104,7 +104,7 @@ Native device controls are inert in previews. The card also blocks command event
 Home Assistant places the member grid immediately after the entity control in the same router. Hiding the grid leaves the group’s controls mounted.
 
 1. [NativeMembers](../src/native-members.ts) looks for a direct `hui-section` immediately after the routed control. It accepts a nonempty grid of inline tiles only when every tile belongs to the group. It checks registry `capabilities.group_entities` first, then the state attributes `group_entities` and `entity_id`, in that order.
-2. The editor offers [Show group members](../README.md#group-members) when it detects this grid. Old-style `group.*` lists, nested controls, custom More Info views and unfamiliar sections stay untouched.
+2. The editor offers [Show group members](../README.md#control-a-group-from-one-place) when it detects this grid. Old-style `group.*` lists, nested controls, custom More Info views and unfamiliar sections stay untouched.
 3. With `show_members: false`, a Lit controller supplies a local copy of the section configuration with `disabled: true` after the router renders. Home Assistant hides the section. The controller reuses the copy on unrelated updates and keeps the switch available so the user can turn it back on.
 4. When the user restores the grid or the card disconnects, the controller restores the native configuration only if its own copy is still active. A newer configuration from Home Assistant takes precedence. Other cards and the full More Info dialog retain their own settings.
 
@@ -169,7 +169,7 @@ The [validation workflow](../.github/workflows/validate.yml) runs unit tests, br
 | --- | --- |
 | [Unit tests](../tests/core.test.ts) and [browser fixtures](../tests/browser.spec.ts) | View eligibility, configuration, folder navigation, stale responses, failed imports, retries, preview isolation and cleanup. The browser fixtures use test doubles in Chromium, Firefox and WebKit. |
 | [Home Assistant editor and controls](../tests/ha.spec.ts) | Cold start, cover commands, layout, themes, languages and Details. A light group test toggles members, saves and reopens the editor, and checks that the full dialog still contains all four bulbs. |
-| [Domain audit](../tests/domain-audit.spec.ts) | Compares the card’s native components with Home Assistant’s dialog across 55 domains in Chromium. |
+| [Domain audit](../tests/domain-audit.spec.ts) | Compares More Info with the native dialog for all [63 documented domains](entity-views.md), checks two widths and opens the available shared views in Chromium. A missing fixture fails the test. |
 | [Interactions](../tests/domain-interactions.spec.ts) | Native switch and helper commands, visibility and editor behavior. |
 | [Functional tests](../tests/domain-functional.spec.ts) | Selected device commands and state changes in Chromium, Firefox and WebKit. Checks all seven alternate views before opening a dialog, tests title spacing and verifies media playback requests against the demo player. Cover and light tests check header visibility during state loss and recovery. Light, cover and switch groups retain their controls when membership changes while tiles are hidden. A window group test checks the final row’s spacing at two widths with History, Activity and members toggled. A single sensor checks margin restoration without a grid. |
 
