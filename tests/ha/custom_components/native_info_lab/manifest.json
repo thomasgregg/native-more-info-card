@@ -9,6 +9,7 @@
     "image",
     "infrared",
     "radio_frequency",
+    "tag",
     "timer_list",
     "todo",
     "wake_word"

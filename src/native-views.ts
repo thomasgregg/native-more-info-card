@@ -1,3 +1,4 @@
+import numericClasses from "./numeric-sensor-classes.json" with { type: "json" };
 import { INFO_TAG } from "./native-info-loader.ts";
 import type { Hass } from "./types.ts";
 
@@ -6,7 +7,7 @@ import type { Hass } from "./types.ts";
 export const views = {
   info: { tag: INFO_TAG, target: "entityId", entry: true },
   media_browser: { tag: "ha-media-player-browse", target: "entityId", domain: "media_player", feature: 131072 },
-  clean_areas: { tag: "ha-more-info-view-vacuum-clean-areas", target: "params", domain: "vacuum", feature: 16384 },
+  clean_areas: { tag: "ha-more-info-view-vacuum-clean-areas", target: "params", domain: "vacuum", feature: 16384, refreshOnOptions: true },
   history: { tag: "ha-more-info-history-and-logbook", target: "entityId" },
   details: { tag: "ha-more-info-details", target: "params" },
   related: { tag: "ha-more-info-related", target: "params", entry: true, admin: true },
@@ -30,9 +31,13 @@ export function supportsView(view: View, hass: Hass, id: string): boolean {
   }
   if (view === "history") {
     const components = hass.config?.components;
-    return domain !== "camera" && domain !== "configurator" &&
-      (!components || components.includes("history") ||
-       (components.includes("logbook") && domain !== "counter" && domain !== "proximity"));
+    if (domain === "camera" || domain === "configurator") return false;
+    if (!components || components.includes("history")) return true;
+    if (!components.includes("logbook") || domain === "counter" || domain === "proximity") return false;
+    // HA excludes numeric sensors from Activity. History can still plot them.
+    const attrs = hass.states[id]?.attributes;
+    return !!attrs && (domain !== "sensor" || !("unit_of_measurement" in attrs ||
+      "state_class" in attrs || numericClasses.includes(String(attrs.device_class))));
   }
   if (view === "add_to") return admin || hass.auth?.external?.config?.hasEntityAddTo === true;
   if (view === "voice_assistants") return !!hass.entities?.[id];

@@ -21,7 +21,7 @@ The [registry](../src/native-views.ts) describes **which component to use and wh
 | `info` | `ha-more-info-info` | Pass the entity ID and update its registry entry when available. HA chooses the controls. |
 | `media_browser` | `ha-media-player-browse` | Require a media player with `BROWSE_MEDIA`. Keep the folder path local and use HA’s playback callback. |
 | `clean_areas` | `ha-more-info-view-vacuum-clean-areas` | Require a vacuum with `CLEAN_AREA`. Pass the entity ID in `params`. Consume the close event so the picker stays on the dashboard. |
-| `history` | `ha-more-info-history-and-logbook` | Pass the entity ID. Check the available integrations and verify that HA rendered at least one of the two sections. |
+| `history` | `ha-more-info-history-and-logbook` | Pass the entity ID. Check the available integrations and [numeric sensor classes](../src/numeric-sensor-classes.json) when only Activity is available. Verify that HA rendered at least one of the two sections. |
 | `details` | `ha-more-info-details` | Pass the entity ID in `params` and start in grouped mode. The same component also powers the optional More Info row. |
 | `related` | `ha-more-info-related` | Require an administrator. Supply the entity ID in `params` and look up its registry entry. |
 | `add_to` | `ha-more-info-add-to` | Pass the entity ID for an administrator or a client advertising `hasEntityAddTo`. HA supplies the actions. |
@@ -157,7 +157,9 @@ The picker displays up to eight rows. This limit applies to the detached picker�
 
 From the default More Info view, the [child-view adapter](../src/native-child-navigation.ts) opens the requested native dialog screen for actions such as vacuum room selection. Back from that first screen returns to the dashboard. Deeper screens and ordinary dialogs keep Home Assistant’s navigation. Unfamiliar layouts or a dialog that cannot safely close fall back to native behavior.
 
-When the card mounts Clean areas directly, the native picker stays in the card. Media browser keeps a separate folder path for each card. Back moves one level up and disappears at the root. A late response for a folder the user already left cannot move the card back into it. Neither the path nor the vacuum’s selected rooms are saved in dashboard YAML.
+When the card mounts Clean areas directly, the native picker stays in the card. The picker reads its room mapping when it opens. The [registry listener](../src/registry-updates.ts) remounts it when Home Assistant reports an options change for that entity. The card releases the listener when the view changes or the card disconnects.
+
+Media browser keeps a separate folder path for each card. Back moves one level up and disappears at the root. A late response for a folder the user already left cannot move the card back into it. Neither the path nor the vacuum’s selected rooms are saved in dashboard YAML.
 
 The [Assist scroll boundary](../src/native-scroll-boundary.ts) confines the native chat bubble’s smooth block-start scroll to the embedded message area. It restores the original method when the bubble leaves the view. Other scroll requests and ordinary dialogs remain under Home Assistant’s control.
 
@@ -169,7 +171,7 @@ The [validation workflow](../.github/workflows/validate.yml) runs unit tests, br
 | --- | --- |
 | [Unit tests](../tests/core.test.ts) and [browser fixtures](../tests/browser.spec.ts) | View eligibility, configuration, folder navigation, stale responses, failed imports, retries, preview isolation and cleanup. The browser fixtures use test doubles in Chromium, Firefox and WebKit. |
 | [Home Assistant editor and controls](../tests/ha.spec.ts) | Cold start, cover commands, layout, themes, languages and Details. A light group test toggles members, saves and reopens the editor, and checks that the full dialog still contains all four bulbs. |
-| [Domain audit](../tests/domain-audit.spec.ts) | Compares More Info with the native dialog for all [63 documented domains](entity-views.md), checks two widths and opens the available shared views in Chromium. A missing fixture fails the test. |
+| [Domain audit](../tests/domain-audit.spec.ts) | Compares More Info with the native dialog for all [67 documented domains](entity-views.md), checks two widths and opens the available shared views in Chromium. A missing fixture fails the test. |
 | [Interactions](../tests/domain-interactions.spec.ts) | Native switch and helper commands, visibility and editor behavior. |
 | [Functional tests](../tests/domain-functional.spec.ts) | Selected device commands and state changes in Chromium, Firefox and WebKit. Checks all seven alternate views before opening a dialog, tests title spacing and verifies media playback requests against the demo player. Cover and light tests check header visibility during state loss and recovery. Light, cover and switch groups retain their controls when membership changes while tiles are hidden. A window group test checks the final row’s spacing at two widths with History, Activity and members toggled. A single sensor checks margin restoration without a grid. |
 

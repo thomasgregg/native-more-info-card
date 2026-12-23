@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0-beta.3
+
+<!-- release-title: Refresh mapped rooms and refine History & activity -->
+
+**Clean areas** now refreshes after you save a room mapping in Home Assistant. You can pick the newly mapped rooms without reloading the dashboard.
+
+**History & activity** now stays hidden for numeric sensors when only Activity is available. If History is enabled, you can still display the graph.
+
+Existing cards keep their settings. The test suite now covers 67 entity domains, including Homematic hubs, plants, Remember The Milk accounts and tags.
+
+To try the room picker, leave it open while changing a mapping. The new rooms should appear automatically. Selecting rooms only prepares the cleaning request. Use **Start cleaning** when you’re ready.
+
 ## 0.5.0-beta.2
 
 <!-- release-title: Remove extra space below card titles -->

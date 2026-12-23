@@ -800,6 +800,13 @@ test("media folders, back, playback, preview and teardown stay local to the sele
     el.dispatchEvent(new CustomEvent("media-browsed",{detail:{ids:[...el.navigateIds,{media_content_id:"albums"}]}}));
     w.demo.hass={...w.demo.hass};
   });
+  for(const [language,label] of [["de","Zurück"],["fr","Retour"],["en","Back"]]){
+    await page.evaluate(language=>{
+      const w=window as any;w.demo.hass={...w.demo.hass,language};
+    },language);
+    await expect(page.getByText(label,{exact:true})).toBeVisible();
+    expect(await browser.evaluate(el=>el===(window as any).original)).toBe(true);
+  }
   await page.getByText("Back",{exact:true}).click();
   expect(await browser.evaluate((el:any)=>el.navigateIds.length)).toBe(1);
   await browser.evaluate(el=>(window as any).pick(el));
@@ -838,4 +845,73 @@ test("missing child imports fail visibly, retry and ignore late completions",asy
   await page.evaluate(()=>{const w=window as any;w.demo.setConfig({entity:"cover.a"});w.finish()});
   await expect(page.locator("ha-more-info-info")).toHaveJSProperty("entityId","cover.a");
   await expect(page.locator("ha-more-info-view-vacuum-clean-areas")).toHaveCount(0);
+});
+
+test("the room picker follows its own registry options and releases late listeners",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any; w.defineNative();
+    w.mounts=0; w.stops=0; w.listeners=[]; w.confirm=[];
+    customElements.define("ha-more-info-view-vacuum-clean-areas",class extends HTMLElement {
+      params=null; hass=null;
+      connectedCallback(){this.textContent=String(++w.mounts)}
+    });
+    const h=w.hassFor(),id="vacuum.rooms";
+    h.states[id]={entity_id:id,state:"idle",attributes:{supported_features:16384}};
+    h.connection={subscribeEvents:(callback:any,event:string)=>{
+      if(event!=="entity_registry_updated") throw Error(event);
+      w.listeners.push(callback);
+      return new Promise(resolve=>w.confirm.push(()=>resolve(()=>{w.stops++})));
+    }};
+    const c:any=w.demo=document.createElement("native-more-info-card");
+    c.hass=h;c.setConfig({entity:id,view:"clean_areas"});document.body.append(c);
+    w.notify=(entity_id=id,changes={options:{}})=>w.listeners.forEach((f:any)=>
+      f({data:{entity_id,action:"update",changes}}));
+    w.tick=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+  });
+  const picker=page.locator("ha-more-info-view-vacuum-clean-areas");
+  await expect(picker).toHaveText("1");
+  await page.evaluate(async()=>{
+    const w=window as any;
+    w.notify("vacuum.other"); w.notify("vacuum.rooms",{name:"Upstairs"});
+    w.demo.hass={...w.demo.hass}; await w.tick();
+  });
+  await expect(picker).toHaveText("1");
+  await page.evaluate(()=>{const w=window as any;w.notify();w.notify()});
+  await expect(picker).toHaveText("2");
+  await page.evaluate(()=>{const w=window as any;w.demo.preview=true});
+  await expect(picker).toHaveJSProperty("inert",true);
+  await page.evaluate(async()=>{
+    const w=window as any;w.notify();w.demo.remove();w.confirm.forEach((f:any)=>f());
+    await w.tick();w.notify();await w.tick();
+  });
+  expect(await page.evaluate(()=>[(window as any).mounts,(window as any).stops])).toEqual([3,3]);
+  await expect(picker).toHaveCount(0);
+});
+
+test("restricted views disappear when permissions or Companion capabilities change",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any; w.defineNative();
+    customElements.define("ha-more-info-add-to",class extends HTMLElement {entityId=""});
+    customElements.define("ha-more-info-view-voice-assistants",class extends HTMLElement {
+      hass=null; entry=null; params=null;
+    });
+    const h=w.hassFor();
+    h.entities={"cover.a":{}};h.user={id:"a",is_admin:true};
+    h.callWS=async()=>({entity_id:"cover.a"});
+    for(const view of ["add_to","voice_assistants"]){
+      const c:any=document.createElement("native-more-info-card");
+      c.hass=h;c.setConfig({entity:"cover.a",view});document.body.append(c);
+    }
+  });
+  const views=page.locator("ha-more-info-view-voice-assistants,ha-more-info-add-to");
+  await expect(views).toHaveCount(2);
+  const guest=async(enabled:boolean)=>page.locator("native-more-info-card").evaluateAll((cards,enabled)=>{
+    for(const c of cards as any[])c.hass={...c.hass,user:{id:"b",is_admin:false},
+      auth:{external:{config:{hasEntityAddTo:enabled}}}};
+  },enabled);
+  await guest(true);
+  await expect(page.locator("ha-more-info-view-voice-assistants")).toHaveCount(0);
+  await expect(page.locator("ha-more-info-add-to")).toHaveJSProperty("entityId","cover.a");
+  await guest(false);
+  await expect(views).toHaveCount(0);
 });

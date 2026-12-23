@@ -19,7 +19,7 @@ Two additional choices depend on a capability reported by the entity. [Browse me
 
 ## Find your domain
 
-The table covers **63 domains**. Custom integrations can supply other domains too. The middle column gives a starting point for the dashboard. The last column explains where to find a related action or what further information Home Assistant needs. The links on domain names open the relevant Home Assistant source.
+The table covers **67 domains**. Custom integrations can supply other domains too. The middle column gives a starting point for the dashboard. The last column explains where to find a related action or what further information Home Assistant needs. The links on domain names open the relevant Home Assistant source.
 
 ### A to C
 
@@ -52,6 +52,7 @@ The table covers **63 domains**. Custom integrations can supply other domains to
 | [`fan`](https://github.com/home-assistant/frontend/blob/fdda759a62a4231de9ece48ba06c7b2d26546ecc/src/dialogs/more-info/controls/more-info-fan.ts) | More Info for speed, direction and oscillation | Presets appear when the device supplies them. |
 | [`geo_location`](https://github.com/home-assistant/frontend/blob/fdda759a62a4231de9ece48ba06c7b2d26546ecc/src/panels/lovelace/cards/hui-map-card.ts) | Details for a location event’s attributes | A Map card can show multiple location events together. |
 | [`group`](https://github.com/home-assistant/frontend/blob/fdda759a62a4231de9ece48ba06c7b2d26546ecc/src/dialogs/more-info/controls/more-info-group.ts) | More Info for shared controls and members | Select a member to open its own More Info. Use its entity ID for a separate card. |
+| [`homematic`](https://github.com/home-assistant/core/blob/88cf139e2cae5a6b00e7c4ee747b0cf28178b572/homeassistant/components/homematic/entity.py) | More Info for the hub’s service message count | Details lists the system variables reported by the hub. |
 | [`humidifier`](https://github.com/home-assistant/frontend/blob/fdda759a62a4231de9ece48ba06c7b2d26546ecc/src/dialogs/more-info/controls/more-info-humidifier.ts) | More Info for target humidity and modes | Available modes depend on the device. |
 | [`image`](https://github.com/home-assistant/frontend/blob/fdda759a62a4231de9ece48ba06c7b2d26546ecc/src/dialogs/more-info/controls/more-info-image.ts) | More Info for the current image | An archive needs a media source or integration that supplies previous images. |
 | [`image_processing`](https://github.com/home-assistant/frontend/blob/fdda759a62a4231de9ece48ba06c7b2d26546ecc/src/dialogs/more-info/ha-more-info-info.ts) | Details for the latest result and attributes | Detection images and past results depend on the integration. |
@@ -74,7 +75,9 @@ The table covers **63 domains**. Custom integrations can supply other domains to
 | [`notify`](https://github.com/home-assistant/frontend/blob/fdda759a62a4231de9ece48ba06c7b2d26546ecc/src/dialogs/more-info/ha-more-info-info.ts) | Details for the notification entity’s state | Sending a message requires an action with message content. |
 | [`number`](https://github.com/home-assistant/frontend/blob/fdda759a62a4231de9ece48ba06c7b2d26546ecc/src/state-summary/state-card-number.ts) | More Info for a numeric control | Use History & activity to review recorded values. |
 | [`person`](https://github.com/home-assistant/frontend/blob/fdda759a62a4231de9ece48ba06c7b2d26546ecc/src/dialogs/more-info/controls/more-info-person.ts) | More Info for location when known | Creating a zone starts from a location and opens a configuration flow. |
+| [`plant`](https://github.com/home-assistant/core/blob/88cf139e2cae5a6b00e7c4ee747b0cf28178b572/homeassistant/components/plant/entity.py) | Details for the plant’s readings | Use History & activity on an individual sensor to follow moisture or temperature. |
 | [`radio_frequency`](https://github.com/home-assistant/core/blob/88cf139e2cae5a6b00e7c4ee747b0cf28178b572/homeassistant/components/radio_frequency/__init__.py) | Details for the entity’s state | Signal capture and learned commands depend on the integration. |
+| [`remember_the_milk`](https://github.com/home-assistant/core/blob/88cf139e2cae5a6b00e7c4ee747b0cf28178b572/homeassistant/components/remember_the_milk/entity.py) | More Info for the account status | Select the corresponding `todo` entity for a task list. |
 | [`remote`](https://github.com/home-assistant/frontend/blob/fdda759a62a4231de9ece48ba06c7b2d26546ecc/src/dialogs/more-info/controls/more-info-remote.ts) | More Info for the available activities | The integration determines which activities and commands are available. |
 
 ### S to Z
@@ -90,6 +93,7 @@ The table covers **63 domains**. Custom integrations can supply other domains to
 | [`stt`](https://github.com/home-assistant/frontend/blob/fdda759a62a4231de9ece48ba06c7b2d26546ecc/src/dialogs/more-info/ha-more-info-info.ts) | Details for the speech recognition provider | Recording and transcription belong to an Assist session. |
 | [`sun`](https://github.com/home-assistant/frontend/blob/fdda759a62a4231de9ece48ba06c7b2d26546ecc/src/dialogs/more-info/controls/more-info-sun.ts) | More Info for upcoming sunrise and sunset | Use Details for the other solar attributes Home Assistant exposes. |
 | [`switch`](https://github.com/home-assistant/frontend/blob/fdda759a62a4231de9ece48ba06c7b2d26546ecc/src/dialogs/more-info/controls/more-info-switch.ts) | More Info for power control | Use History & activity for recorded transitions. |
+| [`tag`](https://github.com/home-assistant/core/blob/88cf139e2cae5a6b00e7c4ee747b0cf28178b572/homeassistant/components/tag/entity.py) | More Info for the last scan | Use History & activity to look up earlier scans. |
 | [`text`](https://github.com/home-assistant/frontend/blob/fdda759a62a4231de9ece48ba06c7b2d26546ecc/src/state-summary/state-card-text.ts) | More Info for a text field | The integration defines input limits and whether text is masked. |
 | [`time`](https://github.com/home-assistant/frontend/blob/fdda759a62a4231de9ece48ba06c7b2d26546ecc/src/dialogs/more-info/controls/more-info-time.ts) | More Info for time entry | Home Assistant’s time field handles the selected value. |
 | [`timer`](https://github.com/home-assistant/frontend/blob/fdda759a62a4231de9ece48ba06c7b2d26546ecc/src/dialogs/more-info/controls/more-info-timer.ts) | More Info for the countdown, duration and commands | Choose saved durations in the native control when available. |

@@ -1,6 +1,6 @@
 # Testing across entity domains
 
-The browser test opens one simulated entity from each of the [63 documented domains](entity-views.md) in both the card and Home Assistant’s More Info dialog. It compares the components Home Assistant selects for each entity. The test also opens the available shared views. Separate interaction tests exercise the two capability-specific views and selected device commands.
+The browser test opens one simulated entity from each of the [67 documented domains](entity-views.md) in both the card and Home Assistant’s More Info dialog. It compares the components Home Assistant selects for each entity. The test also opens the available shared views. Separate interaction tests exercise the two capability-specific views and selected device commands.
 
 ## Architecture
 
@@ -12,24 +12,24 @@ native behavior.
 
 ## Lab validation
 
-The lab runs the latest stable Home Assistant Core with its matching frontend. The [Chromium comparison](../tests/domain-audit.spec.ts) fails if any documented domain is missing. It also checks any extra domains supplied by the lab.
+The lab runs the latest stable Home Assistant Core with its matching frontend. The [Chromium comparison](../tests/domain-audit.spec.ts) fails if any documented domain is missing. It also checks any extra domains supplied by the lab. The [lab setup](../tests/ha/install-stable.sh) checks the installed Core release for new entity platforms, entity integrations and direct uses of `EntityComponent`. Integrations that write states directly can still introduce other domains.
 
 | View | Entities checked | What the test checks |
 | --- | ---: | --- |
-| More Info | 63 | The native component structure matches the dialog. The test also measures overflow at two card widths. |
-| Details | 63 | The information rows contain the selected entity ID. |
-| Related | 63 | The administrator can open the related items component. Results can be empty. |
-| Add to | 63 | The administrator can open the native action list. |
-| History & activity | 61 | The history chart finishes loading. Home Assistant omits this view for cameras and configurators. |
-| Voice assistants | 42 | The native voice settings load for each entity registered in this lab. |
+| More Info | 67 | The native component structure matches the dialog. The test also measures overflow at two card widths. |
+| Details | 67 | The information rows contain the selected entity ID. |
+| Related | 67 | The administrator can open the related items component. Results can be empty. |
+| Add to | 67 | The administrator can open the native action list. |
+| History & activity | 65 | The history chart finishes loading. Home Assistant omits this view for cameras and configurators. |
+| Voice assistants | 43 | The native voice settings load for each entity registered in this lab. |
 
 The counts describe the simulated entities and administrator account in this run. For example, another integration can register an entity that the demo supplies without a registry entry. That changes whether **Voice assistants** appears.
 
-The [interaction suite](../tests/domain-functional.spec.ts) also opens **Browse media** on a player that supports browsing and **Clean areas** on a vacuum with mapped rooms. It checks playback requests and the room picker. It also checks representative commands and state changes for timers, counters, lights, fans, media players, climate entities and humidifiers. These tests run in Chromium, Firefox and WebKit.
+The [interaction suite](../tests/domain-functional.spec.ts) also opens **Browse media** on a player that supports browsing and **Clean areas** on a vacuum with mapped rooms. It checks playback requests, saves a voice alias and maps a room with the picker open. It then verifies that selecting the room sends no command until the user starts cleaning and that the demo vacuum enters the cleaning state. It also checks representative commands and state changes for timers, counters, lights, fans, media players, climate entities and humidifiers. These tests run in Chromium, Firefox and WebKit.
 
 ### Layout and behavior
 
-All 63 examples fit at 420 px. At 246 px, 61 fit. The two exceptions were Assist chat (`ha-assist-chat`) and the media player’s bottom controls (`.bottom-controls`). The widths are test inputs. See [native width requirements](../README.md#native-width-requirements) for dashboard guidance.
+In More Info, all 67 examples fit at 420 px. At 246 px, 65 fit. The two exceptions were Assist chat (`ha-assist-chat`) and the media player’s bottom controls (`.bottom-controls`). The tests also measure the other seven views at both widths. These widths are test inputs. See [native width requirements](../README.md#native-width-requirements) for dashboard guidance.
 
 The test checks for JavaScript errors, unsolicited service calls and failed WebSocket requests. It records two expected cases where Home Assistant can return `not_found`.
 
@@ -40,7 +40,7 @@ Each [validation run](https://github.com/thomasgregg/native-more-info-card/actio
 
 ### How the lab supplies entities
 
-Home Assistant’s demo integration and [YAML configuration](../tests/ha/domain-audit.yaml) supply most entities, including an inactive alert and a weekly schedule. The [lab integration](../tests/ha/custom_components/native_info_lab/__init__.py) supplies a setup request, a local image, a running countdown, an AI task, an Assist satellite, infrared and radio receivers, a to-do list and a wake word detector. These use Home Assistant’s own backend interfaces in an isolated instance.
+Home Assistant’s demo integration and [YAML configuration](../tests/ha/domain-audit.yaml) supply most entities, including an inactive alert and a weekly schedule. The [lab integration](../tests/ha/custom_components/native_info_lab/__init__.py) supplies a setup request, a local image, a running countdown, an AI task, an Assist satellite, infrared and radio receivers, a to-do list and a wake word detector. The lab also scans a test tag and supplies a moisture sensor for the plant. For Homematic and Remember The Milk it supplies local states without connecting to a hub or an account.
 
 ## Native exceptions and limitations
 

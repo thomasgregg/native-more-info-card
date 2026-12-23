@@ -209,3 +209,17 @@ test("view names are fixed, default routing stays open and choices follow HA cap
     assert.ok(supportsView(view,{states:{[id]:{entity_id:id,state:"on",attributes:{supported_features:feature|1}}}},id));
   }
 });
+
+test("Activity alone can show text sensors but cannot plot numeric measurements",()=>{
+  const id="sensor.lab";
+  for (const [attrs,activity] of [
+    [{device_class:"enum"},true],[{},true],[{device_class:"temperature"},false],
+    [{unit_of_measurement:"%"},false],[{state_class:"measurement"},false],
+  ] as const) {
+    const states={[id]:{entity_id:id,state:"unknown",attributes:attrs}};
+    assert.equal(supportsView("history",{states,config:{components:["logbook"]}},id),activity);
+    assert.ok(supportsView("history",{states,config:{components:["history"]}},id));
+  }
+  const guest={states:{},user:{is_admin:false},entities:{[id]:{}}};
+  assert.ok(!supportsView("voice_assistants",guest,id));
+});

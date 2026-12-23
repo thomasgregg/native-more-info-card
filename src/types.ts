@@ -10,7 +10,13 @@ export interface Hass {
   auth?: { external?: { config?: { hasEntityAddTo?: boolean } } };
   states: Record<string, EntityState>;
   entities?: Record<string, unknown>;
-  connection?: object & { connected?: boolean };
+  connection?: object & {
+    connected?: boolean;
+    subscribeEvents?: (
+      callback: (event: {data: {action: string; entity_id: string; changes?: object}}) => void,
+      event: "entity_registry_updated",
+    ) => Promise<() => void | Promise<void>>;
+  };
   connected?: boolean;
   themes?: object;
   selectedTheme?: object | null;

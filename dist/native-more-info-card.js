@@ -1,3 +1,84 @@
+// src/registry-updates.ts
+function watchOptions(hass, id, refresh) {
+  let active = true;
+  let frame;
+  const subscription = hass.connection?.subscribeEvents?.(({ data }) => {
+    if (!active || data.action !== "update" || data.entity_id !== id || !data.changes || !Object.hasOwn(data.changes, "options") || frame !== void 0) return;
+    frame = requestAnimationFrame(() => {
+      frame = void 0;
+      if (active) refresh();
+    });
+  }, "entity_registry_updated")?.catch(() => void 0);
+  return () => {
+    if (!active) return;
+    active = false;
+    if (frame !== void 0) cancelAnimationFrame(frame);
+    void subscription?.then((stop) => stop?.()).catch(() => void 0);
+  };
+}
+
+// src/numeric-sensor-classes.json
+var numeric_sensor_classes_default = [
+  "absolute_humidity",
+  "apparent_power",
+  "aqi",
+  "area",
+  "atmospheric_pressure",
+  "battery",
+  "blood_glucose_concentration",
+  "carbon_dioxide",
+  "carbon_monoxide",
+  "conductivity",
+  "current",
+  "data_rate",
+  "data_size",
+  "distance",
+  "duration",
+  "energy",
+  "energy_distance",
+  "energy_storage",
+  "frequency",
+  "gas",
+  "humidity",
+  "illuminance",
+  "irradiance",
+  "moisture",
+  "monetary",
+  "nitrogen_dioxide",
+  "nitrogen_monoxide",
+  "nitrous_oxide",
+  "ozone",
+  "ph",
+  "pm1",
+  "pm10",
+  "pm25",
+  "pm4",
+  "power",
+  "power_factor",
+  "precipitation",
+  "precipitation_intensity",
+  "pressure",
+  "radon",
+  "reactive_energy",
+  "reactive_power",
+  "signal_strength",
+  "sound_pressure",
+  "speed",
+  "sulphur_dioxide",
+  "temperature",
+  "temperature_delta",
+  "volatile_organic_compounds",
+  "volatile_organic_compounds_parts",
+  "voltage",
+  "volume",
+  "volume_flow_rate",
+  "volume_storage",
+  "water",
+  "weight",
+  "wind_direction",
+  "wind_speed"
+];
+
 // src/async.ts
 async function bounded(promise, ms) {
   let timer;
@@ -37,7 +118,7 @@ var NativeInfoLoader = class {
 var views = {
   info: { tag: INFO_TAG, target: "entityId", entry: true },
   media_browser: { tag: "ha-media-player-browse", target: "entityId", domain: "media_player", feature: 131072 },
-  clean_areas: { tag: "ha-more-info-view-vacuum-clean-areas", target: "params", domain: "vacuum", feature: 16384 },
+  clean_areas: { tag: "ha-more-info-view-vacuum-clean-areas", target: "params", domain: "vacuum", feature: 16384, refreshOnOptions: true },
   history: { tag: "ha-more-info-history-and-logbook", target: "entityId" },
   details: { tag: "ha-more-info-details", target: "params" },
   related: { tag: "ha-more-info-related", target: "params", entry: true, admin: true },
@@ -58,7 +139,11 @@ function supportsView(view, hass, id) {
   }
   if (view === "history") {
     const components = hass.config?.components;
-    return domain !== "camera" && domain !== "configurator" && (!components || components.includes("history") || components.includes("logbook") && domain !== "counter" && domain !== "proximity");
+    if (domain === "camera" || domain === "configurator") return false;
+    if (!components || components.includes("history")) return true;
+    if (!components.includes("logbook") || domain === "counter" || domain === "proximity") return false;
+    const attrs = hass.states[id]?.attributes;
+    return !!attrs && (domain !== "sensor" || !("unit_of_measurement" in attrs || "state_class" in attrs || numeric_sensor_classes_default.includes(String(attrs.device_class))));
   }
   if (view === "add_to") return admin || hass.auth?.external?.config?.hasEntityAddTo === true;
   if (view === "voice_assistants") return !!hass.entities?.[id];
@@ -1502,6 +1587,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
   native;
   alternate;
   viewer;
+  stopWatchingOptions;
   camera;
   cameraFailed = false;
   visibility;
@@ -1631,6 +1717,8 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.cameraFailed = false;
   }
   reset() {
+    this.stopWatchingOptions?.();
+    this.stopWatchingOptions = void 0;
     this.clearCamera();
     this.clearDetails();
     this.childNavigation?.abort();
@@ -1866,6 +1954,13 @@ var NativeMoreInfoCard = class extends HTMLElement {
         if (!current()) return;
         if (view === "history" && element.shadowRoot && !element.shadowRoot.querySelector("ha-more-info-history,ha-more-info-logbook")) {
           throw new Error("No history or activity for this entity");
+        }
+        if ("refreshOnOptions" in spec) {
+          this.stopWatchingOptions = watchOptions(this.currentHass, id, () => {
+            if (!current() || this.alternate !== element) return;
+            this.reset();
+            this.render();
+          });
         }
         this.loading = false;
         this.clearStatus();

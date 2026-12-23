@@ -1,25 +1,14 @@
+import { measureView } from "./view-layout.ts";
 import { test, expect } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 
 // Required lab fixtures only. The card accepts every entity domain.
-const auditedDomains = [
-  "ai_task", "air_quality", "alarm_control_panel", "alert", "assist_satellite", "automation",
-  "binary_sensor", "button", "calendar", "camera", "climate", "configurator",
-  "conversation", "counter", "cover", "date", "datetime", "device_tracker",
-  "event", "fan", "geo_location", "group", "humidifier", "image",
-  "image_processing", "infrared", "input_boolean", "input_button", "input_datetime", "input_number",
-  "input_select", "input_text", "lawn_mower", "light", "lock", "media_player",
-  "notify", "number", "person", "radio_frequency", "remote", "scene",
-  "schedule", "script", "select", "sensor", "siren", "stt",
-  "sun", "switch", "text", "time", "timer", "timer_list",
-  "todo", "tts", "update", "vacuum", "valve", "wake_word",
-  "water_heater", "weather", "zone",
-];
+import auditedDomains from "./ha/audited-domains.json" with { type: "json" };
 
 const origin="http://127.0.0.1:8127";
 const clientId=origin+"/";
 test("isolated native domain matrix",async({page,request})=>{
-  test.setTimeout(240000);
+  test.setTimeout(330000);
   const user=await request.post(origin+"/api/onboarding/users",{data:{name:"Domain Audit Lab",username:"native_info_lab",password:"isolated-test-only-password",client_id:clientId,language:"en"}});
   expect(user.ok()).toBeTruthy();
   const token=await request.post(origin+"/auth/token",{form:{grant_type:"authorization_code",code:(await user.json()).auth_code,client_id:clientId}});
@@ -56,6 +45,8 @@ test("isolated native domain matrix",async({page,request})=>{
   });
   page.on("websocket",ws=>{
     const messages=new Map<number,{type:string,subscription?:number,entity_ids?:string[]}>();
+    const closed=new Set<number>();
+    const received = new Set<number>();
     const emptyImageStreams=new Set<number>();
     ws.on("framesent",f=>{
       try{
@@ -76,6 +67,15 @@ test("isolated native domain matrix",async({page,request})=>{
       try{payload=JSON.parse(String(f.payload));}catch{return;}
       for(const m of [payload].flat()){
         const request=messages.get(m.id);
+        if(m.type==="event")received.add(m.id);
+        if(request?.type==="unsubscribe_events" && request.subscription!==undefined){
+          const sub=messages.get(request.subscription);
+          if(m.success===false) console.log("CLEANUP TRACE",JSON.stringify({
+            error:m.error?.code, subscription:request.subscription, duplicate:closed.has(request.subscription),
+            received:received.has(request.subscription), stream:sub?.type, entities:sub?.entity_ids,
+          }));
+          closed.add(request.subscription);
+        }
         // Core filters image entities out of the logbook. It sends an
         // empty event without registering a subscription for HA to close.
         if(m.type==="event"&&request?.type==="logbook/event_stream"&&
@@ -188,6 +188,7 @@ test("isolated native domain matrix",async({page,request})=>{
         screens.history="ha-more-info-history-and-logbook ha-more-info-history";
       if(registered) screens.voice_assistants="entity-voice-settings";
       row.views=["info"];
+      row.layout={};
       for(const [view,selector] of Object.entries(screens)){
         await card.evaluate((el:any,cfg)=>{el.style.width="420px";el.setConfig(cfg);},{entity:id,view});
         await expect(card.locator(selector),domain+" "+view).toBeAttached({timeout:5000});
@@ -196,6 +197,7 @@ test("isolated native domain matrix",async({page,request})=>{
           const chart=card.locator("ha-more-info-history").locator("state-history-charts, statistics-chart");
           await expect(chart,domain+" history data").toHaveJSProperty("isLoadingData",false,{timeout:5000});
         }
+        row.layout[view]=await measureView(card,domain+" "+view);
         row.views.push(view);
       }
     }catch(error){row.failure=String(error).slice(0,400);await page.locator("ha-more-info-dialog").evaluateAll((els:any[])=>els.forEach(el=>el.closeDialog?.())).catch(()=>{});}

@@ -1,3 +1,4 @@
+import { measureView } from "./view-layout.ts";
 import { test, expect } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
@@ -72,6 +73,7 @@ test("native commands, state-dependent controls and visibility across simulated 
   await expect(browser).toHaveJSProperty("entityId",browse);
   await expect(browser.locator(".content")).toBeVisible({timeout:15000});
   await expect(browser.locator("ha-alert")).toHaveCount(0);
+  await measureView(card,"media_browser");
   // Check HA's real selection callback without sending commands to the lab.
   const selected = await card.evaluate((el:any)=>{
     const original = el.hass;
@@ -105,6 +107,38 @@ test("native commands, state-dependent controls and visibility across simulated 
   await showView(registered,"voice_assistants","ha-more-info-view-voice-assistants");
   await expect(card.locator("entity-voice-settings")).toHaveCount(1);
   expect(calls.slice(baseline)).toEqual([]);
+
+  // Save an alias through HA's view, then read the result back from Core.
+  const aliases = card.locator("ha-aliases-editor");
+  await aliases.evaluate(el=>el.dispatchEvent(new CustomEvent("value-changed",{
+    bubbles:true, composed:true, detail:{value:["Lab ceiling light"]},
+  })));
+  await expect.poll(()=>card.evaluate(async(el:any,id)=>
+    (await el.hass.callWS({type:"config/entity_registry/get",entity_id:id})).aliases,registered)
+  ).toContain("Lab ceiling light");
+
+  // Save a room mapping while the empty native picker is already visible.
+  await showView(cleaner,"clean_areas","ha-more-info-view-vacuum-clean-areas",true);
+  await expect(card.locator(".empty-title")).toBeVisible();
+  const areaId = await card.evaluate(async(el:any,id)=>{
+    const areas = await el.hass.callWS({type:"config/area_registry/list"});
+    const kitchen = areas.find((area:any)=>area.name==="Kitchen") ??
+      await el.hass.callWS({type:"config/area_registry/create",name:"Kitchen"});
+    await el.hass.callWS({type:"config/entity_registry/update",entity_id:id,
+      options_domain:"vacuum",options:{area_mapping:{[kitchen.area_id]:["kitchen"]}}});
+    return kitchen.area_id;
+  },cleaner);
+  const room = card.locator('[data-area-id="'+areaId+'"]');
+  await expect(room).toBeVisible();
+  await measureView(card,"clean_areas");
+  await room.click();
+  await expect(room.locator(".badge")).toHaveText("1");
+  expect(calls.slice(baseline)).toEqual([]);
+  await verifyCommand(cleaner,"clean_area",()=>card.getByRole("button",{name:/Start cleaning/i}).click(),
+    s=>s.state==="cleaning");
+  expect(calls.at(-1).service_data.cleaning_area_id).toEqual([areaId]);
+  await showView(registered,"voice_assistants","ha-more-info-view-voice-assistants");
+  await expect(aliases).toHaveJSProperty("aliases",["Lab ceiling light"]);
 
   // Real helper commands, including state-dependent action row reconstruction.
   const timer="timer.audit_timer";

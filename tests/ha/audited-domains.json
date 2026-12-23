@@ -1,0 +1,13 @@
+[
+  "ai_task", "air_quality", "alarm_control_panel", "alert", "assist_satellite", "automation",
+  "binary_sensor", "button", "calendar", "camera", "climate", "configurator",
+  "conversation", "counter", "cover", "date", "datetime", "device_tracker",
+  "event", "fan", "geo_location", "group", "homematic", "humidifier", "image",
+  "image_processing", "infrared", "input_boolean", "input_button", "input_datetime", "input_number",
+  "input_select", "input_text", "lawn_mower", "light", "lock", "media_player",
+  "notify", "number", "person", "plant", "radio_frequency", "remember_the_milk", "remote", "scene",
+  "schedule", "script", "select", "sensor", "siren", "stt",
+  "sun", "switch", "tag", "text", "time", "timer", "timer_list",
+  "todo", "tts", "update", "vacuum", "valve", "wake_word",
+  "water_heater", "weather", "zone"
+]

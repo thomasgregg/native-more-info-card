@@ -82,3 +82,42 @@ if constraints.exists():
 print("Lab manifest requirements:", ", ".join(sorted(requirements)), flush=True)
 subprocess.check_call([sys.executable, "-m", "pip", "install", *sorted(requirements)])
 print("Core", core.version, "frontend", md.version("home-assistant-frontend"), flush=True)
+PY
+
+# Compare the lab inventory to the installed release, including entities
+# owned directly by integrations outside the generated platform list.
+"$python" - <<'PY'
+import ast
+import json
+from pathlib import Path
+from homeassistant import components
+from homeassistant.components.sensor.const import NON_NUMERIC_DEVICE_CLASSES, SensorDeviceClass
+from homeassistant.generated.entity_platforms import EntityPlatforms
+
+tested = set(json.loads(Path("tests/ha/audited-domains.json").read_text()))
+discovered = set(EntityPlatforms)
+for manifest in Path(components.__file__).parent.glob("*/manifest.json"):
+    config = json.loads(manifest.read_text())
+    domain = config["domain"]
+    if domain in tested or domain in discovered:
+        continue
+    if config.get("integration_type") == "entity":
+        discovered.add(domain)
+        continue
+    for name in ("__init__.py", "entity.py"):
+        file = manifest.with_name(name)
+        if not file.exists() or "EntityComponent" not in (source := file.read_text()):
+            continue
+        for node in ast.walk(ast.parse(source)):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func.value if isinstance(node.func, ast.Subscript) else node.func
+            if isinstance(func, ast.Name) and func.id == "EntityComponent":
+                discovered.add(domain)
+                break
+if missing := sorted(discovered - tested):
+    raise SystemExit(f"Review additional Home Assistant entity domains: {missing}")
+numeric = sorted(set(SensorDeviceClass) - NON_NUMERIC_DEVICE_CLASSES)
+if numeric != json.loads(Path("src/numeric-sensor-classes.json").read_text()):
+    raise SystemExit("Check sensor classes against Home Assistant's Activity rules: " + json.dumps(numeric))
+PY

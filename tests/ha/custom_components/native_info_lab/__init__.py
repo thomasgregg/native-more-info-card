@@ -16,6 +16,7 @@ from homeassistant.components.infrared.const import DATA_COMPONENT as IR_COMPONE
 from homeassistant.components.infrared.entity import InfraredReceiverEntity
 from homeassistant.components.radio_frequency.const import DATA_COMPONENT as RF_COMPONENT
 from homeassistant.components.radio_frequency.entity import RadioFrequencyReceiverEntity
+from homeassistant.components.tag import async_scan_tag
 from homeassistant.components.timer_list import InMemoryTimerListEntity
 from homeassistant.components.timer_list.const import DATA_COMPONENT as TIMER_COMPONENT
 from homeassistant.components.todo.const import DATA_COMPONENT as TODO_COMPONENT, TodoItemStatus
@@ -107,6 +108,11 @@ class LabWakeWord(WakeWordDetectionEntity):
 
 async def async_setup(hass, config):
     """Use actual HA entity implementations, services and subscriptions."""
+    await async_scan_tag(hass, "audit_tag", None)
+    # Use local state fixtures for the hardware hub and external task account.
+    hass.states.async_set("homematic.audit_hub", "0", {"friendly_name": "Audit hub"})
+    hass.states.async_set("remember_the_milk.audit_account", "ok", {"friendly_name": "Audit tasks"})
+    hass.states.async_set("sensor.audit_moisture", "55", {"unit_of_measurement": "%"})
     await hass.data[IMAGE_COMPONENT].async_add_entities([LabImage(hass)])
     timers = LabTimers()
     await hass.data[TIMER_COMPONENT].async_add_entities([timers])

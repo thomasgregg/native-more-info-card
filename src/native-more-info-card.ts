@@ -1,3 +1,4 @@
+import { watchOptions } from "./registry-updates.ts";
 import { supportsView, views } from "./native-views.ts";
 import { loadView } from "./native-view-loader.ts";
 import { createAlternate, type NativeView } from "./native-view-adapter.ts";
@@ -33,6 +34,7 @@ class NativeMoreInfoCard extends HTMLElement {
   private native?: NativeInfo;
   private alternate?: NativeView;
   private viewer?: string;
+  private stopWatchingOptions?: () => void;
   private camera?: CameraPreview;
   private cameraFailed = false;
   private visibility?: NativeVisibility;
@@ -174,6 +176,8 @@ class NativeMoreInfoCard extends HTMLElement {
   }
 
   private reset() {
+    this.stopWatchingOptions?.();
+    this.stopWatchingOptions = undefined;
     this.clearCamera();
     this.clearDetails();
     this.childNavigation?.abort();
@@ -401,6 +405,13 @@ class NativeMoreInfoCard extends HTMLElement {
         if (view === "history" && element.shadowRoot &&
             !element.shadowRoot.querySelector("ha-more-info-history,ha-more-info-logbook")) {
           throw new Error("No history or activity for this entity");
+        }
+        if ("refreshOnOptions" in spec) {
+          this.stopWatchingOptions = watchOptions(this.currentHass!, id, () => {
+            if (!current() || this.alternate !== element) return;
+            this.reset();
+            this.render();
+          });
         }
         this.loading = false;
         this.clearStatus();

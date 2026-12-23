@@ -108,7 +108,7 @@ Use **View** to open a native screen directly on your dashboard. Each card displ
 
 The selected view fills the card. Switch back to **More Info** to restore your control switches and optional Details row.
 
-**The card supports eight views.** The first six work across multiple entity domains. **Browse media** requires a media player that supports browsing, and **Clean areas** requires a vacuum that supports area cleaning. The editor shows only the views available for your entity, account and Home Assistant setup. The [guide to 63 entity domains](docs/entity-views.md) shows what you can put on the dashboard and which actions still open a dialog.
+**The card supports eight views.** The first six work across multiple entity domains. **Browse media** requires a media player that supports browsing, and **Clean areas** requires a vacuum that supports area cleaning. The editor shows only the views available for your entity, account and Home Assistant setup. The [guide to 67 entity domains](docs/entity-views.md) shows what you can put on the dashboard and which actions still open a dialog.
 
 | View | YAML value | What appears |
 | --- | --- | --- |
@@ -356,7 +356,7 @@ grid_options:
 
 In a Sections dashboard, the card requests a minimum of 6 columns for most entities and 12 columns for Assist and media players. The cover graphic scales to fit. Other controls follow Home Assistant’s layout, so check the preview at your chosen width.
 
-In our [layout tests](docs/domain-audit.md), 61 of the 63 examples fit at 246 px. Only the Assist chat and the media player’s bottom controls overflowed. All 63 examples fit at 420 px.
+In our [layout tests](docs/domain-audit.md), 65 of the 67 examples fit at 246 px. Only the Assist chat and the media player’s bottom controls overflowed. All 67 examples fit at 420 px.
 
 If the activity text wraps or the media library feels cramped, try giving that card a full section. The media browser scrolls within the card.
 
@@ -397,7 +397,7 @@ The card inherits Home Assistant’s typography, text direction and theme, inclu
 
 The card supports Sections and Masonry dashboards. See the [installation requirements](hacs.json) for the minimum Home Assistant release.
 
-We [compare the card with Home Assistant’s More Info dialog](docs/domain-audit.md) using one simulated entity from each of the [63 domains in the guide](docs/entity-views.md). The same test opens the shared views available to the lab administrator. Separate tests exercise selected commands and interactions in Chromium, Firefox and WebKit.
+We [compare the card with Home Assistant’s More Info dialog](docs/domain-audit.md) using one simulated entity from each of the [67 domains in the guide](docs/entity-views.md). The same test opens the shared views available to the lab administrator. Separate tests exercise selected commands and interactions in Chromium, Firefox and WebKit.
 
 Physical phones, desktop Safari, non-admin permissions and integration-specific camera or media behavior need [separate checks](docs/release-checklist.md). Keep a physical emergency stop available wherever one is required.
 
