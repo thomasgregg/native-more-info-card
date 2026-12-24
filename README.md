@@ -342,7 +342,7 @@ cards:
 
 ### Compact layouts
 
-In **Sections**, the driveway gate and office shutter each take six columns, with their names and action buttons visible.
+To fit two covers in one row, give each card six columns in **Sections**. Hide the state and favorites to make each card shorter while keeping the name, graphical control and action buttons visible.
 
 <p align="center">
   <img src="docs/images/half-width.png" alt="A driveway gate and an office shutter side by side, each taking half the row." width="504">
@@ -370,9 +370,7 @@ grid_options:
 
 ## Layout and sizing
 
-In **Masonry**, the card reports its measured height automatically.
-
-The width and row settings below apply to **Sections**. Cards start at the full width of a section. Open **Layout** to change the width. Leave **Fit height to content** on so the card adjusts when the width, controls, theme or language change.
+The card automatically adjusts its height to the visible native controls. In **Sections**, keep **Fit height to content** enabled for automatic sizing.
 
 ### Native width requirements
 
