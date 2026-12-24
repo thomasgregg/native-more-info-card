@@ -39,6 +39,65 @@ async function openDashboard(page: Page) {
     await expect(pendingHttp).toBeHidden();
   }
 }
+
+// Render only simulated devices, at 2x resolution, with the same spacing as
+// the other README comparisons. The card's own zoom setting does the scaling.
+test.describe("README zoom comparison", () => {
+  test.use({deviceScaleFactor:2,viewport:{width:1280,height:1200},colorScheme:"light"});
+  test("native cards at three zoom levels", async ({page,request})=>{
+    test.skip(process.env.CAPTURE_EDITOR !== "1");
+    test.setTimeout(80000);
+    const headers={Authorization:"Bearer "+auth.access_token};
+    const bulb=await request.post(origin+"/api/states/light.readme_light",{headers,data:{
+      state:"on",attributes:{friendly_name:"Light",supported_features:0,
+        supported_color_modes:["hs","color_temp"],color_mode:"hs",hs_color:[30,65],
+        rgb_color:[255,166,89],brightness:166,min_color_temp_kelvin:2000,max_color_temp_kelvin:6500}
+    }});
+    expect(bulb.ok()).toBe(true);
+    await openDashboard(page);
+    await page.mouse.move(0,0);
+    const source=page.locator("native-more-info-card").first();
+    for(const sample of [
+      {id:"light",cfg:{entity:"light.readme_light",name:"Light",show_control:false},widths:"264px 264px 264px"},
+      {id:"presets",cfg:{entity:"light.readme_light",name:"Living room",show_control:false,show_state:false},widths:"330px 264px 198px"},
+      {id:"shade",cfg:{entity:"cover.lab_shutter",name:"Shutter",show_favorites:false},widths:"330px 264px 198px"},
+      {id:"dimmer",cfg:{entity:"light.readme_light",name:"Light",show_favorites:false,show_state:false},widths:"264px 264px 264px"}
+    ]){
+      await source.evaluate((el:any,{cfg,widths})=>{
+        const surface=document.createElement("dialog");
+        surface.id="zoom-surface";
+        surface.style.cssText="border:0;padding:0;max-height:none;max-width:none;background:transparent";
+        const group=document.createElement("div");
+        group.id="zoom-examples";
+        group.style.cssText="display:grid;grid-template-columns:"+widths+";align-items:start;gap:12px;padding:12px;background:var(--primary-background-color);color:var(--primary-text-color)";
+        surface.append(group);
+        el.parentElement.append(surface);
+        surface.showModal();
+        for(const zoom of [100,80,60]){
+          const copy:any=document.createElement("native-more-info-card");
+          copy.setConfig({...cfg,show_name:true,zoom});
+          copy.hass=el.hass;
+          group.append(copy);
+        }
+      },sample);
+      const group=page.locator("#zoom-examples");
+      await expect(group.locator("ha-more-info-info")).toHaveCount(3);
+      await expect(group.locator("h1.card-header")).toHaveCount(3);
+      await page.evaluate(()=>document.fonts.ready.then(()=>true));
+      await page.waitForTimeout(1700);
+      const dims=await group.locator("native-more-info-card > ha-card").evaluateAll(cards=>cards.map(c=>{
+        const box=c.getBoundingClientRect();
+        return [box.width,box.height,getComputedStyle(c).zoom];
+      }));
+      console.log("Zoom geometry",sample.id,JSON.stringify(dims));
+      const png=await group.screenshot({path:"ci-evidence/zoom-"+sample.id+".png",animations:"disabled"});
+      // Allow the documentation preview to retrieve each standalone PNG.
+      for(const part of png.toString("base64").match(/.{1,4096}/g)??[])console.log("READMESHOT_"+sample.id+" "+part);
+      await page.locator("#zoom-surface").evaluate(el=>el.remove());
+    }
+  });
+});
+
 test('real HA: cold start, native controls, correct state and interaction',async ({page,request})=>{
   test.setTimeout(90000);
   const errors: string[]=[];page.on('pageerror',err=>errors.push(err.message));
