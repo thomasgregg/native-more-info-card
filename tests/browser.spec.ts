@@ -141,27 +141,85 @@ test("adaptive editor preserves hidden config and never mounts native controls",
     document.body.append(w.editor);
     w.changes=[];w.editor.addEventListener("config-changed",(e:any)=>w.changes.push(e.detail.config));
   });
-  const form=page.locator("ha-form");
-  await expect.poll(()=>form.evaluate((e:any)=>e.schema.map((s:any)=>s.name))).toEqual(["entity","view","show_name","show_state","show_control","show_buttons","show_favorites","details"]);
+  const form=page.locator("ha-form.card-options");
+  await expect.poll(()=>form.evaluate((e:any)=>e.schema.map((s:any)=>s.name))).toEqual(["show_name","show_state","show_control","show_buttons","show_favorites","details"]);
   await page.evaluate(()=>{
-    const w=window as any;const f=w.editor.querySelector("ha-form");
+    const w=window as any;const f=w.editor.querySelector(".card-options");
     f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,show_buttons:false}},bubbles:true}));
   });
   expect(await page.evaluate(()=> (window as any).changes[0])).toEqual({entity:"cover.a",show_favorites:false,grid_options:{columns:6},show_buttons:false});
   await page.evaluate(()=>{
-    const w=window as any;const f=w.editor.querySelector("ha-form");
+    const w=window as any;const f=w.editor.querySelector(".card-selection");
     f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,entity:"cover.b"}},bubbles:true}));
   });
-  await expect.poll(()=>form.evaluate((e:any)=>e.schema.map((s:any)=>s.name))).toEqual(["entity","view","show_name","show_state","show_control","show_buttons","details"]);
+  await expect.poll(()=>form.evaluate((e:any)=>e.schema.map((s:any)=>s.name))).toEqual(["show_name","show_state","show_control","show_buttons","details"]);
   await expect(page.locator("native-more-info-card-editor ha-alert")).toHaveCount(0);
   expect(await page.evaluate(()=> (window as any).changes[1])).toEqual({entity:"cover.b",show_favorites:false,grid_options:{columns:6},show_buttons:false});
   await page.evaluate(()=>{
-    const w=window as any;const f=w.editor.querySelector("ha-form");
+    const w=window as any;const f=w.editor.querySelector(".card-options");
     f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,show_buttons:true}},bubbles:true}));
   });
   expect(await page.evaluate(()=> (window as any).changes[2])).toEqual({entity:"cover.b",show_favorites:false,grid_options:{columns:6}});
   await expect(page.locator("ha-more-info-info")).toHaveCount(0);
   expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual([]);
+});
+
+test("per-card zoom updates Sections and Masonry without remounting native controls", async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.defineNative();
+    const config={entity:"cover.a",grid_options:{rows:"auto"}};
+    w.card=w.cardFor();
+    w.card.layout="grid";
+    w.card.setConfig(config);
+    w.card.style.width="246px";
+    w.other=w.cardFor("cover.b");
+    w.editor=document.createElement("native-more-info-card-editor");
+    w.editor.setConfig(config);
+    w.editor.hass=w.hassFor();
+    w.editor.addEventListener("config-changed",(e:CustomEvent)=>w.card.setConfig(e.detail.config));
+    document.body.append(w.editor);
+  });
+  const card=page.locator("native-more-info-card").first();
+  const control=card.locator("ha-more-info-info");
+  await expect(control.locator("button")).toHaveText("open");
+  const native=await control.elementHandle();
+  const shell=card.locator("ha-card");
+  const field=page.locator("native-more-info-card-editor ha-input");
+  await control.evaluate(el=>el.style.height="300px");
+  const layout=()=>card.evaluate((el:any)=>({
+    rows:el.getGridOptions().min_rows,
+    columns:el.getGridOptions().min_columns,
+    masonry:el.getCardSize(),
+  }));
+  await expect.poll(layout).toEqual({rows:5,columns:6,masonry:6});
+  await expect(field).toHaveJSProperty("value","100");
+  const writeZoom=(zoom:string)=>field.evaluate((el:any,value)=>{el.value=value;},zoom);
+  const commitZoom=()=>field.dispatchEvent("focusout");
+  await writeZoom("80");
+  await expect(shell).toHaveCSS("zoom","1");
+  await commitZoom();
+  await expect.poll(layout).toEqual({rows:4,columns:5,masonry:5});
+  await expect.poll(()=>shell.evaluate(el=>Math.round(el.getBoundingClientRect().width))).toBe(246);
+  await expect.poll(()=>shell.evaluate(el=>Math.round(el.getBoundingClientRect().height))).toBe(240);
+  expect(await control.evaluate((el,original)=>el===original,native)).toBe(true);
+  await expect(page.locator("native-more-info-card").nth(1).locator("ha-card")).toHaveCSS("zoom","1");
+  await writeZoom("50");
+  await commitZoom();
+  await expect.poll(layout).toEqual({rows:3,columns:4,masonry:3});
+  await expect.poll(()=>shell.evaluate(el=>Math.round(el.getBoundingClientRect().height))).toBe(150);
+  await control.locator("button").click();
+  expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual(["cover.a"]);
+  await writeZoom("4");
+  await expect(shell).toHaveCSS("zoom","0.5");
+  await writeZoom("40");
+  await field.dispatchEvent("keydown",{key:"Enter"});
+  await expect.poll(layout).toEqual({rows:2,columns:3,masonry:3});
+  await writeZoom("");
+  await commitZoom();
+  await expect.poll(layout).toEqual({rows:5,columns:6,masonry:6});
+  await expect(shell).toHaveCSS("zoom","1");
+  expect(await control.evaluate((el,original)=>el===original,native)).toBe(true);
 });
 
 test("intrinsic size updates notify only a fixed Sections grid, never Masonry or auto",async({page})=>{
@@ -254,7 +312,7 @@ test("live locale changes update editor labels and status without replacing nati
   const control=page.locator("ha-more-info-info");
   await expect(control).toHaveCount(1);
   const old=await control.elementHandle();
-  const labels=()=>page.locator("ha-form").evaluate((el:any)=>el.schema.map((field:any)=>el.computeLabel(field)));
+  const labels=()=>page.locator("ha-form").evaluateAll((forms:any[])=>forms.flatMap(el=>el.schema.map((field:any)=>el.computeLabel(field))));
   await expect.poll(labels).toContain("Show action buttons");
   await page.evaluate(()=> (window as any).useLanguage("fr-CH"));
   await expect.poll(labels).toContain("Afficher les boutons d’action");
@@ -295,9 +353,9 @@ test("editor name field follows visibility, preserves override, clears back to e
     const w=window as any;w.editor=document.createElement("native-more-info-card-editor");
     w.editor.setConfig({entity:"cover.a"});w.editor.hass=w.hassFor();document.body.append(w.editor);
     w.changes=[];w.editor.addEventListener("config-changed",(e:any)=>w.changes.push(e.detail.config));
-    w.edit=(update:any)=>{const f=w.editor.querySelector("ha-form");f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,...update}},bubbles:true}));};
+    w.edit=(update:any)=>{const f=w.editor.querySelector("entity" in update?".card-selection":".card-options");f.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...f.data,...update}},bubbles:true}));};
   });
-  const form=page.locator("ha-form");
+  const form=page.locator("ha-form.card-options");
   const field=()=>form.evaluate((e:any)=>e.schema.find((s:any)=>s.name==="name")??null);
   expect(await field()).toBeNull();
   await page.evaluate(()=> (window as any).edit({show_name:true}));
@@ -312,7 +370,7 @@ test("editor name field follows visibility, preserves override, clears back to e
   await page.evaluate(()=> (window as any).edit({entity:"cover.b"}));
   expect(await field()).toEqual({name:"name",default:"B",selector:{text:{}}});
   expect(await form.evaluate((e:any)=>e.data.name)).toBe("Custom name");
-  await page.evaluate(()=>{const w=window as any;const f=w.editor.querySelector("ha-form");const {name,...value}=f.data;f.dispatchEvent(new CustomEvent("value-changed",{detail:{value},bubbles:true}));});
+  await page.evaluate(()=>{const w=window as any;const f=w.editor.querySelector(".card-options");const {name,...value}=f.data;f.dispatchEvent(new CustomEvent("value-changed",{detail:{value},bubbles:true}));});
   expect(await page.evaluate(()=> (window as any).changes.at(-1))).toEqual({entity:"cover.b",show_name:true});
   expect(await form.evaluate((e:any)=>e.data.name)).toBe("");
 });
@@ -352,9 +410,9 @@ test("native visibility detects lazy domain controls, scopes discovery to its ed
   await expect(control).toBeHidden();
   await expect(page.locator("ha-future-control")).toBeVisible();
   await expect(page.locator("ha-state-control-toggle")).toBeVisible();
-  await expect.poll(()=>page.evaluate(()=> (window as any).editor.querySelector("ha-form").schema.map((s:any)=>s.name))).toEqual(["entity","view","show_name","show_state","show_control","show_history","details"]);
+  await expect.poll(()=>page.evaluate(()=> (window as any).editor.querySelector(".card-options").schema.map((s:any)=>s.name))).toEqual(["show_name","show_state","show_control","show_history","details"]);
   const menus=page.locator("ha-more-info-control-select-container");
-  const fields=()=>page.evaluate(()=>(window as any).editor.querySelector("ha-form").schema.map((s:any)=>s.name));
+  const fields=()=>page.evaluate(()=>(window as any).editor.querySelector(".card-options").schema.map((s:any)=>s.name));
   await expect(menus).toBeHidden();
   await menus.evaluate(el=>el.innerHTML="<ha-control-select-menu>Mode</ha-control-select-menu>");
   await expect(menus).toBeVisible();
@@ -367,7 +425,7 @@ test("native visibility detects lazy domain controls, scopes discovery to its ed
     const w=window as any;
     w.editor.addEventListener("config-changed",(e:CustomEvent)=>w.card.setConfig(e.detail.config));
   });
-  const setStateVisible=(show_state:boolean)=>page.locator("ha-form").evaluate((form:any,value)=>{
+  const setStateVisible=(show_state:boolean)=>page.locator("ha-form.card-options").evaluate((form:any,value)=>{
     form.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...form.data,show_state:value}}}));
   },show_state);
   await setStateVisible(false);
@@ -568,10 +626,13 @@ test("Details editor round-trips the initial mode and omits the default",async({
     editor.setConfig({entity:"cover.a",grid_options:{columns:6},show_buttons:false});
     editor.hass=w.hassFor();
     document.body.append(editor);
-    const form=editor.querySelector("ha-form");
+    const form=editor.querySelector(".card-options");
     const configs:any[]=[];
     editor.addEventListener("config-changed",(e:any)=>configs.push(e.detail.config));
-    const set=(change:any)=>form.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...form.data,...change}}}));
+    const set=(change:any)=>{
+      const target="entity" in change?editor.querySelector(".card-selection"):form;
+      target.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...target.data,...change}}}));
+    };
     const start=form.data.details;
     const field=form.schema.find((f:any)=>f.name==="details");
     set({details:"collapsed"});
@@ -649,7 +710,7 @@ test('empty default waits for an explicit choice and the editor accepts every do
     card.hass=hass;
     const editor=cls.getConfigElement();
     editor.setConfig(draft);editor.hass=hass;document.body.append(editor);
-    const form=editor.querySelector("ha-form");
+    const form=editor.querySelector(".card-selection");
     const fields=form.schema;
     let updated;
     editor.addEventListener("config-changed",(e:any)=>updated=e.detail.config);
@@ -747,18 +808,29 @@ test("View replaces the card body, preserves More Info options and tracks accoun
     for(const node of [c,e]){node.hass=h;node.setConfig(cfg);document.body.append(node)}
     e.addEventListener("config-changed",(ev:any)=>{w.cfg=ev.detail.config;c.setConfig(w.cfg)});
   });
-  const form=page.locator("ha-form");
+  const form=page.locator("ha-form.card-selection");
   const select=(view:string)=>form.evaluate((f:any,v)=>f.dispatchEvent(new CustomEvent("value-changed",
     {detail:{value:{...f.data,view:v}}})),view);
   await expect(page.locator("ha-more-info-details")).toHaveCount(1);
   await expect(page.locator(".card-actions,ha-more-info-info")).toHaveCount(0);
-  expect(await form.evaluate((f:any)=>f.schema.map((s:any)=>s.name))).toEqual(["entity","view","show_name","name"]);
+  expect(await form.evaluate((f:any)=>f.schema.map((s:any)=>s.name))).toEqual(["entity","view"]);
+  const options=page.locator("ha-form.card-options");
+  expect(await options.evaluate((f:any)=>f.schema.map((s:any)=>s.name))).toEqual(["show_name","name"]);
+  const zoom=page.locator("native-more-info-card-editor ha-input");
+  expect(await zoom.evaluate(el=>[el.previousElementSibling?.className,el.nextElementSibling?.className])).toEqual(["card-selection","card-options"]);
+  await expect(zoom).toHaveCSS("display","block");
+  await zoom.evaluate((el:any)=>{el.value="80";});
+  await zoom.dispatchEvent("focusout");
+  const shell=page.locator("native-more-info-card ha-card");
+  await expect(shell).toHaveCSS("zoom","0.8");
   await select("info");
   await expect(page.locator("ha-more-info-info")).toHaveCount(1);
   await expect(page.locator(".card-actions")).toHaveCount(1);
-  expect(await page.evaluate(()=>(window as any).cfg)).toEqual({entity:"cover.a",details:"expanded",show_buttons:false,name:"Gate",show_name:true});
+  await expect(shell).toHaveCSS("zoom","0.8");
+  expect(await page.evaluate(()=>(window as any).cfg)).toEqual({entity:"cover.a",details:"expanded",show_buttons:false,name:"Gate",show_name:true,zoom:80});
   await select("related");
   await expect(page.locator("ha-more-info-related")).toHaveJSProperty("params",{entityId:"cover.a"});
+  await expect(shell).toHaveCSS("zoom","0.8");
   await expect(page.locator(".card-actions,ha-more-info-details,ha-more-info-info")).toHaveCount(0);
   await page.evaluate(()=>{
     const w=window as any;

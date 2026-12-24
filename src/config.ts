@@ -3,6 +3,12 @@ import type { CardConfig, DetailsMode } from "./types.ts";
 import { VISIBILITY_OPTIONS } from "./visibility.ts";
 
 export const DETAILS_MODES = ["hidden", "collapsed", "expanded"] as const;
+export const DEFAULT_ZOOM = 100;
+
+export function isZoom(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
 export function isDetailsMode(value: unknown): value is DetailsMode {
   return DETAILS_MODES.some(mode => mode === value);
 }
@@ -20,6 +26,9 @@ export function validateConfig(input: unknown, allowPickerDraft = false): CardCo
     if (config[option] !== undefined && typeof config[option] !== "boolean") throw new Error(`${option} must be a boolean.`);
   }
   if (config.name !== undefined && typeof config.name !== "string") throw new Error("name must be a string.");
+  if (config.zoom !== undefined && !isZoom(config.zoom)) {
+    throw new Error("zoom must be a positive whole percentage.");
+  }
   if (config.details !== undefined && !isDetailsMode(config.details)) {
     throw new Error("details must be hidden, collapsed or expanded.");
   }

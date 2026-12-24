@@ -51,7 +51,8 @@ test("native commands, state-dependent controls and visibility across simulated 
   // Load primary views before opening a dialog or mounting either domain's controls.
   const baseline = calls.length;
   const showView = async (entity:string,view:string,tag:string,inset=false) => {
-    await card.evaluate((el:any,cfg)=>{ el.style.width="420px"; el.setConfig(cfg); },{entity,view,details:"expanded",show_name:true});
+    const config={entity,view,details:"expanded",show_name:true};
+    await card.evaluate((el:any,cfg)=>{ el.style.width="420px"; el.setConfig(cfg); },config);
     await expect(card.locator(tag)).toHaveCount(1,{timeout:12000});
     await expect(card.locator("ha-more-info-info, .card-actions")).toHaveCount(0);
     await expect(page.locator("ha-more-info-dialog ha-adaptive-dialog, dialog-media-player-browse ha-dialog")).toHaveCount(0);
@@ -66,6 +67,13 @@ test("native commands, state-dependent controls and visibility across simulated 
         native: top(view)>0 || (!!content && top(content)>0),
       };
     },tag),{timeout:12000,message:view+" title spacing"}).toEqual({title:!inset,native:inset});
+    const mounted=card.locator(tag);
+    const native=await mounted.elementHandle();
+    await card.evaluate((el:any,cfg)=>el.setConfig({...cfg,zoom:80}),config);
+    await expect(card.locator(":scope > ha-card")).toHaveCSS("zoom","0.8");
+    expect(await mounted.evaluate((el,original)=>el===original,native)).toBe(true);
+    await card.evaluate((el:any,cfg)=>el.setConfig(cfg),config);
+    await expect(card.locator(":scope > ha-card")).toHaveCSS("zoom","1");
   };
   const browse = choose("media_player",s=>(s.attributes.supported_features & 131072)!==0);
   await showView(browse,"media_browser","ha-media-player-browse");
@@ -79,6 +87,9 @@ test("native commands, state-dependent controls and visibility across simulated 
   const originalHeight = await mediaHeight();
   await card.evaluate((el:any,cfg)=>el.setConfig({...cfg,grid_options:{rows:6}}),browserConfig);
   await expect.poll(async()=>Math.abs(await mediaHeight() - (6*64-8))).toBeLessThan(2);
+  await expect(browser.locator(".content")).toBeVisible();
+  await card.evaluate((el:any,cfg)=>el.setConfig({...cfg,zoom:50,grid_options:{rows:3}}),browserConfig);
+  await expect.poll(async()=>Math.abs(await mediaHeight() - (3*64-8))).toBeLessThan(2);
   await expect(browser.locator(".content")).toBeVisible();
   await card.evaluate((el:any,cfg)=>el.setConfig(cfg),browserConfig);
   await expect.poll(async()=>Math.abs(await mediaHeight()-originalHeight)).toBeLessThan(2);

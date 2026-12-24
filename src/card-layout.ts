@@ -24,6 +24,7 @@ export const UNMEASURED_CARD_SIZE=6;
 // through its default 56px row / 8px gap formula. Project the measured row
 // count into that API's units rather than rounding a themed pixel height twice.
 export const PICKER_MAX_ROWS=8;
+const SECTION_COLUMNS=12;
 export function pickerCardSize(rows:number):number {
   return ((rows-0.5)*64-8)/CARD_SIZE_UNIT;
 }
@@ -34,7 +35,13 @@ export function contentRows(height:number,rowHeight=56,rowGap=8):number {
   return Math.max(1,Math.ceil((height+rowGap)/(rowHeight+rowGap)));
 }
 export function gridOptions(minRows?:number,minColumns=6) {
-  return {columns:12,min_columns:minColumns,rows:"auto" as const,...(minRows===undefined?{}:{min_rows:minRows})};
+  return {columns:SECTION_COLUMNS,min_columns:minColumns,rows:"auto" as const,...(minRows===undefined?{}:{min_rows:minRows})};
+}
+export function scaledMinimumColumns(columns:number,scale:number):number {
+  // The card contents scale, but the grid gaps do not. Leave room for an
+  // unscaled track when shrinking, independent of the current section width.
+  const scaled = scale < 1 ? 1 + Math.ceil((columns-1)*scale) : Math.ceil(columns*scale);
+  return Math.min(SECTION_COLUMNS, scaled);
 }
 // Sections publishes its row metrics as inherited custom properties. Fall
 // back to the native HA defaults in detached/non-Sections preview contexts.
@@ -59,13 +66,14 @@ export function requestedRows(config:CardConfig):number | undefined {
 // minimum. Subtract the actual surrounding content (title, Back, padding)
 // from the row budget. Never derive the floor from the requested height.
 export function fitSurface(height: number, surface: number, minimum: number,
-  requested: number | undefined, {row,gap}: {row:number;gap:number}) {
+  requested: number | undefined, {row,gap}: {row:number;gap:number}, minimumScale=1) {
   const overhead = Math.max(0, height - surface);
   const span = (rows:number) => rows * (row + gap) - gap;
-  const floor = Math.min(surface, span(minimum));
+  const minimumHeight = span(minimum)*minimumScale;
+  const floor = Math.min(surface, minimumHeight);
   return {
     minRows: contentRows(overhead + floor, row, gap),
     target: requested === undefined ? undefined :
-      Math.max(span(minimum), Math.floor(span(requested) - overhead)),
+      Math.max(minimumHeight, Math.floor(span(requested) - overhead)),
   };
 }

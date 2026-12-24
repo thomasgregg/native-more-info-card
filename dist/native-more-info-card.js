@@ -207,6 +207,8 @@ function loadView(doc, view, hass, id) {
 // src/translations/en.ts
 var en_default = {
   view: "View",
+  zoom: "Zoom (beta)",
+  zoom_hint: "Press Enter or leave the field to apply.",
   info: "More Info (default)",
   media_browser: "Media browser",
   clean_areas: "Clean areas",
@@ -248,6 +250,8 @@ var en_default = {
 // src/translations/de.ts
 var de_default = {
   view: "Ansicht",
+  zoom: "Zoom (Beta)",
+  zoom_hint: "Zum \xDCbernehmen Eingabetaste dr\xFCcken oder das Feld verlassen.",
   info: "Detailansicht (Standard)",
   media_browser: "Medienbrowser",
   clean_areas: "Bereiche reinigen",
@@ -289,6 +293,8 @@ var de_default = {
 // src/translations/fr.ts
 var fr_default = {
   view: "Vue",
+  zoom: "Zoom (b\xEAta)",
+  zoom_hint: "Appuyez sur Entr\xE9e ou quittez le champ pour appliquer.",
   info: "Plus d\u2019informations (par d\xE9faut)",
   media_browser: "Navigateur de m\xE9dias",
   clean_areas: "Nettoyer des pi\xE8ces",
@@ -498,6 +504,10 @@ function optionEnabled(config, option) {
 
 // src/config.ts
 var DETAILS_MODES = ["hidden", "collapsed", "expanded"];
+var DEFAULT_ZOOM = 100;
+function isZoom(value) {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
 function isDetailsMode(value) {
   return DETAILS_MODES.some((mode) => mode === value);
 }
@@ -513,6 +523,9 @@ function validateConfig(input, allowPickerDraft = false) {
     if (config[option] !== void 0 && typeof config[option] !== "boolean") throw new Error(`${option} must be a boolean.`);
   }
   if (config.name !== void 0 && typeof config.name !== "string") throw new Error("name must be a string.");
+  if (config.zoom !== void 0 && !isZoom(config.zoom)) {
+    throw new Error("zoom must be a positive whole percentage.");
+  }
   if (config.details !== void 0 && !isDetailsMode(config.details)) {
     throw new Error("details must be hidden, collapsed or expanded.");
   }
@@ -581,6 +594,7 @@ function hasLeadingPadding(view) {
 var CARD_SIZE_UNIT = 50;
 var UNMEASURED_CARD_SIZE = 6;
 var PICKER_MAX_ROWS = 8;
+var SECTION_COLUMNS = 12;
 function pickerCardSize(rows) {
   return ((rows - 0.5) * 64 - 8) / CARD_SIZE_UNIT;
 }
@@ -591,7 +605,11 @@ function contentRows(height, rowHeight = 56, rowGap = 8) {
   return Math.max(1, Math.ceil((height + rowGap) / (rowHeight + rowGap)));
 }
 function gridOptions(minRows, minColumns = 6) {
-  return { columns: 12, min_columns: minColumns, rows: "auto", ...minRows === void 0 ? {} : { min_rows: minRows } };
+  return { columns: SECTION_COLUMNS, min_columns: minColumns, rows: "auto", ...minRows === void 0 ? {} : { min_rows: minRows } };
+}
+function scaledMinimumColumns(columns, scale) {
+  const scaled = scale < 1 ? 1 + Math.ceil((columns - 1) * scale) : Math.ceil(columns * scale);
+  return Math.min(SECTION_COLUMNS, scaled);
 }
 function pixels(value, fallback) {
   const match = value.trim().match(/^(\d+(?:\.\d+)?)px$/);
@@ -608,13 +626,14 @@ function requestedRows(config) {
   const rows = config.grid_options?.rows ?? config.layout_options?.grid_rows;
   return typeof rows === "number" && Number.isFinite(rows) && rows > 0 ? rows : void 0;
 }
-function fitSurface(height, surface, minimum, requested, { row, gap }) {
+function fitSurface(height, surface, minimum, requested, { row, gap }, minimumScale = 1) {
   const overhead = Math.max(0, height - surface);
   const span = (rows) => rows * (row + gap) - gap;
-  const floor = Math.min(surface, span(minimum));
+  const minimumHeight = span(minimum) * minimumScale;
+  const floor = Math.min(surface, minimumHeight);
   return {
     minRows: contentRows(overhead + floor, row, gap),
-    target: requested === void 0 ? void 0 : Math.max(span(minimum), Math.floor(span(requested) - overhead))
+    target: requested === void 0 ? void 0 : Math.max(minimumHeight, Math.floor(span(requested) - overhead))
   };
 }
 
@@ -1354,8 +1373,12 @@ var optionLabels = {
 var NativeCardEditor = class extends HTMLElement {
   config;
   currentHass;
+  selectionForm;
   form;
+  zoomField;
+  displayedZoom;
   available = [];
+  selectionKey = "";
   schemaKey = "";
   dataKey = "";
   registry;
@@ -1384,12 +1407,18 @@ var NativeCardEditor = class extends HTMLElement {
   sync() {
     if (!this.isConnected || !this.config || !this.currentHass) return;
     const hass = this.currentHass, config = this.config;
-    if (!this.form) {
+    if (!this.form || !this.selectionForm) {
+      this.selectionForm = this.ownerDocument.createElement("ha-form");
+      this.selectionForm.className = "card-selection";
+      this.selectionForm.addEventListener("value-changed", this.selectionChanged);
       this.form = this.ownerDocument.createElement("ha-form");
+      this.form.className = "card-options";
       this.form.addEventListener("value-changed", this.changed);
-      this.append(this.form);
+      this.append(this.selectionForm, this.form);
     }
     const info = (config.view ?? "info") === "info";
+    this.syncSelection(this.selectionForm, config, hass);
+    this.syncZoomField(!!config.entity, config, hass);
     const ready = info && !!hass.states[config.entity] && hass.connected !== false && hass.connection?.connected !== false;
     if (this.lookupKey !== config.entity || this.connection !== hass.connection || this.lookupReady !== ready) {
       this.lookupReady = ready;
@@ -1407,62 +1436,131 @@ var NativeCardEditor = class extends HTMLElement {
     }
     const entity = hass.states[config.entity];
     this.available = info ? readVisibility(this, config.entity) ?? discoverOptions(entity, this.registry) : ["show_name"];
-    const choices = viewNames.filter((value) => value === config.view || supportsView(value, hass, config.entity)).map((value) => ({ value, label: localize(hass, value) }));
     const showName = optionEnabled(config, "show_name");
-    const names = ["entity", ...(config.entity ? this.available : []).flatMap((key) => key === "show_name" && showName ? [key, "name"] : [key])];
-    const labels = Object.fromEntries(names.map((name) => [name, localize(hass, name === "entity" ? "entity" : name === "name" ? "name" : config.entity.startsWith("cover.") && name === "show_control" ? "show_cover_control" : config.entity.startsWith("cover.") && name === "show_favorites" ? "show_cover_favorites" : optionLabels[name])]));
-    labels.view = localize(hass, "view");
+    const names = (config.entity ? this.available : []).flatMap((key) => key === "show_name" && showName ? [key, "name"] : [key]);
+    const labels = Object.fromEntries(names.map((name) => [name, localize(hass, name === "name" ? "name" : config.entity.startsWith("cover.") && name === "show_control" ? "show_cover_control" : config.entity.startsWith("cover.") && name === "show_favorites" ? "show_cover_favorites" : optionLabels[name])]));
     labels.details = localize(hass, "details");
     const options = DETAILS_MODES.map((value) => ({ value, label: localize(hass, value) }));
     const placeholder = showName ? entityName(hass, config.entity) : void 0;
-    const schemaKey = JSON.stringify([languageOf(hass), names, labels, placeholder, options, choices, info]);
+    const schemaKey = JSON.stringify([languageOf(hass), names, labels, placeholder, options, info]);
     this.form.hass = hass;
     if (this.schemaKey !== schemaKey) {
       this.schemaKey = schemaKey;
       this.form.computeLabel = (field) => labels[field.name];
-      const schema = names.map((name) => name === "entity" ? { name, required: true, selector: { entity: {} } } : name === "name" ? { name, default: placeholder, selector: { text: {} } } : { name, selector: { boolean: {} } });
-      if (config.entity) schema.splice(1, 0, { name: "view", required: true, selector: { select: { mode: "dropdown", options: choices } } });
+      const schema = names.map((name) => name === "name" ? { name, default: placeholder, selector: { text: {} } } : { name, selector: { boolean: {} } });
       if (config.entity && info) schema.push({ name: "details", required: true, selector: { select: { mode: "dropdown", options } } });
       this.form.schema = schema;
     }
-    const data = { entity: config.entity, view: config.view ?? "info", ...info ? { details: config.details ?? "hidden" } : {}, ...Object.fromEntries(this.available.map((key) => [key, optionEnabled(config, key)])), ...showName ? { name: config.name ?? "" } : {} };
+    const data = { ...info ? { details: config.details ?? "hidden" } : {}, ...Object.fromEntries(this.available.map((key) => [key, optionEnabled(config, key)])), ...showName ? { name: config.name ?? "" } : {} };
     const dataKey = JSON.stringify(data);
     if (dataKey !== this.dataKey) {
       this.dataKey = dataKey;
       this.form.data = data;
     }
   }
-  changed = (event) => {
+  syncSelection(form, config, hass) {
+    const choices = viewNames.filter((view2) => view2 === config.view || supportsView(view2, hass, config.entity)).map((value) => ({ value, label: localize(hass, value) }));
+    const labels = { entity: localize(hass, "entity"), view: localize(hass, "view") };
+    const key = JSON.stringify([!!config.entity, choices, labels]);
+    form.hass = hass;
+    if (this.selectionKey !== key) {
+      this.selectionKey = key;
+      const schema = [{ name: "entity", required: true, selector: { entity: {} } }];
+      if (config.entity) schema.push({ name: "view", required: true, selector: { select: { mode: "dropdown", options: choices } } });
+      form.computeLabel = (field) => field.name === "entity" ? labels.entity : labels.view;
+      form.schema = schema;
+    }
+    const view = config.view ?? "info";
+    if (form.data?.entity !== config.entity || form.data?.view !== view) form.data = { entity: config.entity, view };
+  }
+  syncZoomField(visible, config, hass) {
+    if (!this.zoomField && visible) {
+      const field2 = this.zoomField = this.ownerDocument.createElement("ha-input");
+      field2.setAttribute("type", "number");
+      field2.setAttribute("inputmode", "numeric");
+      field2.setAttribute("min", "1");
+      field2.setAttribute("step", "1");
+      field2.setAttribute("input-suffix", "%");
+      field2.setAttribute("auto-validate", "");
+      field2.style.marginBlock = "var(--ha-space-2, 8px)";
+      field2.addEventListener("focusout", this.commitZoom);
+      field2.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" || event.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.commitZoom();
+      });
+      this.form.before(field2);
+    }
+    const field = this.zoomField;
+    if (!field) return;
+    field.style.display = visible ? "block" : "none";
+    if (!visible) {
+      this.displayedZoom = void 0;
+      return;
+    }
+    const label = localize(hass, "zoom"), hint = localize(hass, "zoom_hint");
+    if (field.getAttribute("label") !== label) field.setAttribute("label", label);
+    if (field.getAttribute("hint") !== hint) field.setAttribute("hint", hint);
+    const zoom = isZoom(config.zoom) ? config.zoom : DEFAULT_ZOOM;
+    if (this.displayedZoom !== zoom) {
+      this.displayedZoom = zoom;
+      field.value = String(zoom);
+    }
+  }
+  commitZoom = () => {
+    const field = this.zoomField, config = this.config;
+    if (!field || !config?.entity) return;
+    const input = field.value?.trim();
+    const zoom = input ? Number(input) : DEFAULT_ZOOM;
+    if (!isZoom(zoom)) return;
+    if (zoom !== (config.zoom ?? DEFAULT_ZOOM)) {
+      const updated = { ...config };
+      if (zoom === DEFAULT_ZOOM) delete updated.zoom;
+      else updated.zoom = zoom;
+      this.applyConfig(updated);
+    }
+    field.value = String(zoom);
+  };
+  selectionChanged = (event) => {
     event.stopPropagation();
     const value = event.detail?.value;
     if (!value || !this.config || !isEntityId(value.entity)) return;
     const updated = { ...this.config, entity: value.entity };
     if (value.entity !== this.config.entity) {
       if (updated.view && this.currentHass && !supportsView(updated.view, this.currentHass, value.entity)) delete updated.view;
-    } else {
-      if (isView(value.view) && value.view !== (this.config.view ?? "info")) {
-        if (value.view === "info") delete updated.view;
-        else if (this.currentHass && supportsView(value.view, this.currentHass, value.entity)) updated.view = value.view;
-      }
-      if ((this.config.view ?? "info") === "info" && isDetailsMode(value.details)) {
-        if (value.details === "hidden") delete updated.details;
-        else updated.details = value.details;
-      }
-      if (optionEnabled(this.config, "show_name")) {
-        if (typeof value.name === "string" && value.name.trim()) updated.name = value.name;
-        else if (value.name == null || typeof value.name === "string") delete updated.name;
-      }
-      for (const key of this.available) if (typeof value[key] === "boolean" && value[key] !== optionEnabled(this.config, key)) {
-        const defaultValue = key !== "show_name";
-        if (value[key] === defaultValue) delete updated[key];
-        else updated[key] = value[key];
-      }
+    } else if (isView(value.view) && value.view !== (this.config.view ?? "info")) {
+      if (value.view === "info") delete updated.view;
+      else if (this.currentHass && supportsView(value.view, this.currentHass, value.entity)) updated.view = value.view;
     }
+    this.applyConfig(updated);
+  };
+  changed = (event) => {
+    event.stopPropagation();
+    const value = event.detail?.value;
+    if (!value || !this.config?.entity) return;
+    const updated = { ...this.config };
+    if ((this.config.view ?? "info") === "info" && isDetailsMode(value.details)) {
+      if (value.details === "hidden") delete updated.details;
+      else updated.details = value.details;
+    }
+    if (optionEnabled(this.config, "show_name")) {
+      if (typeof value.name === "string" && value.name.trim()) updated.name = value.name;
+      else if (value.name == null || typeof value.name === "string") delete updated.name;
+    }
+    for (const key of this.available) if (typeof value[key] === "boolean" && value[key] !== optionEnabled(this.config, key)) {
+      const defaultValue = key !== "show_name";
+      if (value[key] === defaultValue) delete updated[key];
+      else updated[key] = value[key];
+    }
+    this.applyConfig(updated);
+  };
+  applyConfig(updated) {
     if (JSON.stringify(updated) === JSON.stringify(this.config)) return;
     this.config = updated;
     this.sync();
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: updated }, bubbles: true, composed: true }));
-  };
+  }
 };
 if (!customElements.get("native-more-info-card-editor")) customElements.define("native-more-info-card-editor", NativeCardEditor);
 
@@ -1647,6 +1745,12 @@ var NativeMoreInfoCard = class extends HTMLElement {
   wasOffline = false;
   statusKey;
   statusTextKey;
+  get contentScale() {
+    return (this.config?.zoom ?? DEFAULT_ZOOM) / DEFAULT_ZOOM;
+  }
+  get layoutMinimumColumns() {
+    return scaledMinimumColumns(minimumColumns(this.config, !!this.graphic), this.contentScale);
+  }
   setConfig(input) {
     const config = validateConfig(input, true);
     if (this.config?.entity !== config.entity || (this.config?.view ?? "info") !== (config.view ?? "info")) {
@@ -1659,9 +1763,11 @@ var NativeMoreInfoCard = class extends HTMLElement {
       this.resizeObserver?.disconnect();
       this.resizeObserver = void 0;
     }
+    const previousScale = this.contentScale;
     this.inputConfig = input;
     this.config = config;
     this.render();
+    if (previousScale !== this.contentScale) this.measureSize();
   }
   set hass(hass) {
     const themeChanged = this.currentHass?.themes !== hass.themes || this.currentHass?.selectedTheme !== hass.selectedTheme;
@@ -1702,11 +1808,14 @@ var NativeMoreInfoCard = class extends HTMLElement {
   getGridOptions() {
     const preview = readPreviewSize(this);
     if (preview) return previewGridOptions(preview.minRows, preview.minColumns);
-    return gridOptions(this.minRows, minimumColumns(this.config, !!this.graphic));
+    return gridOptions(this.minRows, this.layoutMinimumColumns);
   }
   getCardSize() {
     const preview = readPreviewSize(this);
-    return preview ? previewCardSize(preview.rows) : cardSize(this.native || this.alternate || this.camera ? this.shell?.offsetHeight : void 0);
+    if (preview) return previewCardSize(preview.rows);
+    const shell = this.shell;
+    if (!shell || !this.native && !this.alternate && !this.camera) return cardSize();
+    return cardSize(this.contentScale === 1 ? shell.offsetHeight : shell.getBoundingClientRect().height);
   }
   observeSize() {
     if (this.resizeObserver || !this.shell) return;
@@ -1724,18 +1833,27 @@ var NativeMoreInfoCard = class extends HTMLElement {
     const metrics = gridMetrics(this);
     const rows = contentRows(height, metrics.row, metrics.gap);
     const requested = this.layout === "grid" && this.config ? requestedRows(this.config) : void 0;
-    const minColumns = minimumColumns(this.config, !!this.graphic);
+    const minColumns = this.layoutMinimumColumns;
     let minRows = rows;
     const surface = this.graphic ?? (this.config?.view === "media_browser" ? this.alternate : void 0);
     const surfaceHeight = surface?.getBoundingClientRect().height;
     if (surface && surfaceHeight) {
-      const fit = fitSurface(height, surfaceHeight, this.graphic ? 2 : views.media_browser.viewportRows, requested, metrics);
+      const fit = fitSurface(
+        height,
+        surfaceHeight,
+        this.graphic ? 2 : views.media_browser.viewportRows,
+        requested,
+        metrics,
+        this.graphic ? 1 : this.contentScale
+      );
       minRows = fit.minRows;
+      let target = fit.target;
+      if (target !== void 0 && this.contentScale !== 1) target = Math.floor(target / this.contentScale);
       if (this.graphic) {
-        const cap = fit.target === void 0 ? "100%" : `min(100%, ${fit.target}px)`;
+        const cap = target === void 0 ? "100%" : `min(100%, ${target}px)`;
         if (surface.style.maxWidth !== cap) surface.style.setProperty("max-width", cap, "important");
       } else {
-        const viewport = fit.target === void 0 ? MEDIA_VIEWPORT : `${fit.target}px`;
+        const viewport = target === void 0 ? MEDIA_VIEWPORT : `${target}px`;
         if (surface.style.height !== viewport) surface.style.height = viewport;
       }
     }
@@ -1879,6 +1997,8 @@ var NativeMoreInfoCard = class extends HTMLElement {
   render() {
     if (!this.isConnected || !this.config || !this.currentHass) return;
     this.ensureShell();
+    const zoom = this.contentScale === 1 ? "" : String(this.contentScale);
+    if (this.shell.style.zoom !== zoom) this.shell.style.zoom = zoom;
     this.observeSize();
     const hass = this.currentHass;
     const id = this.config.entity;

@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.7.0-beta.4
+
+<!-- release-title: Zoom across all card views -->
+
+**Zoom (beta)** sits directly below **View** and scales the title, controls and spacing together. Enter a positive whole percentage, then press Enter or leave the field to apply it. Zoom is saved per card and applies to all eight views. Leave it blank or set it to 100 for the original size.
+
+To try three brightness-only dimmers side by side in Sections, start with this on each dimmer. Leave your shade at 100%. Color lights with extra buttons may need more width.
+
+```yaml
+zoom: 75
+grid_options:
+  columns: 4
+  min_columns: 4
+  rows: auto
+```
+
+In HACS, open **Native More Info Card**, choose **Redownload** from the three-dot menu and select this prerelease under **Need a different version?**. Refresh the dashboard afterward.
+
+On Home Assistant frontends that predate [the scaled slider fix](https://github.com/home-assistant/frontend/pull/57234), use the editor preview to compare sizes. Keep live cards with sliders at 100% because taps and drags can land at a different value when scaled.
+
+## 0.7.0-beta.3
+
+<!-- release-title: Type a zoom level and resize in Layout -->
+
+Enter any positive whole percentage in **Zoom (beta)**. Press Enter or leave the field to update the preview. In Sections, a lower zoom can make narrower widths available in Layout. Use Layout to choose a new width for an existing card.
+
+Use the editor preview to compare sizes on earlier Home Assistant frontends. Live slider gestures at other scales require [the scaled slider fix](https://github.com/home-assistant/frontend/pull/57234).
+
+## 0.7.0-beta.2
+
+<!-- release-title: Easier zoom previews -->
+
+Choose **Zoom (beta)** near the top of the More Info editor. The dropdown applies the chosen level in one step and includes 50% through 100%. YAML accepts any whole percentage in that range.
+
+Use the editor preview to compare sizes. For live zoom below 100%, use a test dashboard with a Home Assistant frontend that includes [the scaled slider fix](https://github.com/home-assistant/frontend/pull/57234).
+
+## 0.7.0-beta.1
+
+<!-- release-title: Per-card zoom for More Info -->
+
+Use **Zoom (beta)** in the More Info card editor to scale the title, state, native controls and spacing together. Choose a whole percentage from 75 to 100. At 100% the card uses its usual size. Home Assistant's Layout tab still controls width and height in Sections.
+
+This beta is for a test dashboard running a Home Assistant frontend with [the scaled slider fix](https://github.com/home-assistant/frontend/pull/57234). Keep Zoom at 100% on older frontends where scaled native sliders can select a different value from the point you tap or drag to.
+
 ## 0.6.0
 
 <!-- release-title: More room on your dashboard -->

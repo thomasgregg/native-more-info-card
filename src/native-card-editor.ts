@@ -1,6 +1,6 @@
 import { isView, supportsView, viewNames } from "./native-views.ts";
 import { readVisibility, watchVisibility } from "./visibility-preview-bridge.ts";
-import { DETAILS_MODES, isDetailsMode, isEntityId } from "./config.ts";
+import { DEFAULT_ZOOM, DETAILS_MODES, isDetailsMode, isEntityId, isZoom } from "./config.ts";
 import type { CardConfig, Hass } from "./types.ts";
 import { entityName } from "./card-name.ts";
 import { registryEntry } from "./entity-registry.ts";
@@ -15,6 +15,7 @@ type NativeForm = HTMLElement & {
   data?: Record<string,unknown>;
   computeLabel?: (schema:Field)=>string;
 };
+type ZoomField = HTMLElement & {value?:string};
 
 const optionLabels: Record<VisibilityOption,Message> = {
   show_name:"show_name",show_state:"show_state",show_control:"show_control",
@@ -26,8 +27,12 @@ const optionLabels: Record<VisibilityOption,Message> = {
 class NativeCardEditor extends HTMLElement {
   private config?: CardConfig;
   private currentHass?: Hass;
+  private selectionForm?: NativeForm;
   private form?: NativeForm;
+  private zoomField?: ZoomField;
+  private displayedZoom?: number;
   private available: VisibilityOption[] = [];
+  private selectionKey = "";
   private schemaKey = "";
   private dataKey = "";
   private registry?: unknown;
@@ -43,12 +48,18 @@ class NativeCardEditor extends HTMLElement {
   private sync(){
     if(!this.isConnected || !this.config || !this.currentHass) return;
     const hass=this.currentHass, config=this.config;
-    if(!this.form){
+    if(!this.form || !this.selectionForm){
+      this.selectionForm=this.ownerDocument.createElement("ha-form") as NativeForm;
+      this.selectionForm.className="card-selection";
+      this.selectionForm.addEventListener("value-changed",this.selectionChanged);
       this.form=this.ownerDocument.createElement("ha-form") as NativeForm;
+      this.form.className="card-options";
       this.form.addEventListener("value-changed",this.changed);
-      this.append(this.form);
+      this.append(this.selectionForm,this.form);
     }
     const info=(config.view??"info")==="info";
+    this.syncSelection(this.selectionForm,config,hass);
+    this.syncZoomField(!!config.entity,config,hass);
     const ready=info && !!hass.states[config.entity] && hass.connected!==false && hass.connection?.connected!==false;
     if(this.lookupKey!==config.entity || this.connection!==hass.connection || this.lookupReady!==ready){
       this.lookupReady=ready;
@@ -60,31 +71,93 @@ class NativeCardEditor extends HTMLElement {
     }
     const entity=hass.states[config.entity];
     this.available=info ? readVisibility(this,config.entity)??discoverOptions(entity,this.registry) : ["show_name"];
-    const choices=viewNames.filter(value=>value===config.view || supportsView(value,hass,config.entity))
-      .map(value=>({value,label:localize(hass,value)}));
     const showName=optionEnabled(config,"show_name");
-    const names=["entity",...(config.entity ? this.available : []).flatMap(key=>key==="show_name" && showName ? [key,"name"] : [key])];
-    const labels = Object.fromEntries(names.map(name=>[name,localize(hass,name==="entity"?"entity":name==="name"?"name":config.entity.startsWith("cover.") && name==="show_control"?"show_cover_control":config.entity.startsWith("cover.") && name==="show_favorites"?"show_cover_favorites":optionLabels[name as VisibilityOption])]));
-    labels.view=localize(hass,"view");
+    const names=(config.entity ? this.available : []).flatMap(key=>key==="show_name" && showName ? [key,"name"] : [key]);
+    const labels = Object.fromEntries(names.map(name=>[name,localize(hass,name==="name"?"name":config.entity.startsWith("cover.") && name==="show_control"?"show_cover_control":config.entity.startsWith("cover.") && name==="show_favorites"?"show_cover_favorites":optionLabels[name as VisibilityOption])]));
     labels.details=localize(hass,"details");
     const options=DETAILS_MODES.map(value=>({value,label:localize(hass,value)}));
     const placeholder=showName?entityName(hass,config.entity):undefined;
-    const schemaKey=JSON.stringify([languageOf(hass),names,labels,placeholder,options,choices,info]);
+    const schemaKey=JSON.stringify([languageOf(hass),names,labels,placeholder,options,info]);
     this.form.hass=hass;
     if(this.schemaKey!==schemaKey){
       this.schemaKey=schemaKey;
       this.form.computeLabel=field=>labels[field.name];
-      const schema: Field[]=names.map(name=>name==="entity"?{name,required:true,selector:{entity:{}}}:name==="name"?{name,default:placeholder,selector:{text:{}}}:{name,selector:{boolean:{}}});
-      // Hidden is the default choice. A required HA select omits the redundant clear button.
-      if (config.entity) schema.splice(1,0,{name:"view",required:true,selector:{select:{mode:"dropdown",options:choices}}});
+      const schema: Field[]=names.map(name=>name==="name"?{name,default:placeholder,selector:{text:{}}}:{name,selector:{boolean:{}}});
       if (config.entity && info) schema.push({name:"details",required:true,selector:{select:{mode:"dropdown",options}}});
       this.form.schema=schema;
     }
-    const data={entity:config.entity,view:config.view??"info",...(info?{details:config.details??"hidden"}:{}),...Object.fromEntries(this.available.map(key=>[key,optionEnabled(config,key)])),...(showName?{name:config.name??""}:{})};
+    const data={...(info?{details:config.details??"hidden"}:{}),...Object.fromEntries(this.available.map(key=>[key,optionEnabled(config,key)])),...(showName?{name:config.name??""}:{})};
     const dataKey=JSON.stringify(data);
     if(dataKey!==this.dataKey){this.dataKey=dataKey;this.form.data=data;}
   }
-  private changed=(event:Event)=>{
+
+  private syncSelection(form:NativeForm,config:CardConfig,hass:Hass) {
+    const choices=viewNames.filter(view=>view===config.view || supportsView(view,hass,config.entity))
+      .map(value=>({value,label:localize(hass,value)}));
+    const labels={entity:localize(hass,"entity"),view:localize(hass,"view")};
+    const key=JSON.stringify([!!config.entity,choices,labels]);
+    form.hass=hass;
+    if (this.selectionKey!==key) {
+      this.selectionKey=key;
+      const schema:Field[]=[{name:"entity",required:true,selector:{entity:{}}}];
+      if (config.entity) schema.push({name:"view",required:true,selector:{select:{mode:"dropdown",options:choices}}});
+      form.computeLabel=field=>field.name==="entity"?labels.entity:labels.view;
+      form.schema=schema;
+    }
+    const view=config.view??"info";
+    if (form.data?.entity!==config.entity || form.data?.view!==view) form.data={entity:config.entity,view};
+  }
+
+  private syncZoomField(visible:boolean, config:CardConfig, hass:Hass) {
+    if (!this.zoomField && visible) {
+      const field = this.zoomField = this.ownerDocument.createElement("ha-input") as ZoomField;
+      field.setAttribute("type","number");
+      field.setAttribute("inputmode","numeric");
+      field.setAttribute("min","1");
+      field.setAttribute("step","1");
+      field.setAttribute("input-suffix","%");
+      field.setAttribute("auto-validate","");
+      field.style.marginBlock="var(--ha-space-2, 8px)";
+      // Commit once, before the editor reflows its preview and Layout tab.
+      field.addEventListener("focusout",this.commitZoom);
+      field.addEventListener("keydown",event=>{
+        if (event.key!=="Enter" || event.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.commitZoom();
+      });
+      this.form!.before(field);
+    }
+    const field = this.zoomField;
+    if (!field) return;
+    field.style.display=visible?"block":"none";
+    if (!visible) { this.displayedZoom=undefined; return; }
+    const label=localize(hass,"zoom"), hint=localize(hass,"zoom_hint");
+    if (field.getAttribute("label")!==label) field.setAttribute("label",label);
+    if (field.getAttribute("hint")!==hint) field.setAttribute("hint",hint);
+    const zoom = isZoom(config.zoom) ? config.zoom : DEFAULT_ZOOM;
+    if (this.displayedZoom!==zoom) {
+      this.displayedZoom=zoom;
+      field.value=String(zoom);
+    }
+  }
+
+  private commitZoom=()=>{
+    const field=this.zoomField, config=this.config;
+    if (!field || !config?.entity) return;
+    const input=field.value?.trim();
+    const zoom=input ? Number(input) : DEFAULT_ZOOM;
+    if (!isZoom(zoom)) return;
+    if (zoom!==(config.zoom??DEFAULT_ZOOM)) {
+      const updated={...config};
+      if (zoom===DEFAULT_ZOOM) delete updated.zoom;
+      else updated.zoom=zoom;
+      this.applyConfig(updated);
+    }
+    field.value=String(zoom);
+  };
+
+  private selectionChanged=(event:Event)=>{
     event.stopPropagation();
     const value=(event as CustomEvent<{value?:Record<string,unknown>}>).detail?.value;
     if(!value || !this.config || !isEntityId(value.entity)) return;
@@ -92,30 +165,38 @@ class NativeCardEditor extends HTMLElement {
     // An entity switch must not copy the other entity's computed defaults.
     if(value.entity!==this.config.entity){
       if(updated.view && this.currentHass && !supportsView(updated.view,this.currentHass,value.entity)) delete updated.view;
-    } else {
-      if(isView(value.view) && value.view!==(this.config.view??"info")){
-        if(value.view==="info")delete updated.view;
-        else if(this.currentHass && supportsView(value.view,this.currentHass,value.entity))updated.view=value.view;
-      }
-      if((this.config.view??"info")==="info" && isDetailsMode(value.details)){
-        if(value.details==="hidden")delete updated.details;
-        else updated.details=value.details;
-      }
-      if(optionEnabled(this.config,"show_name")){
-        // Native ha-form emits the full form data and drops an emptied
-        // text selector rather than returning an empty string.
-        if(typeof value.name==="string" && value.name.trim())updated.name=value.name;
-        else if(value.name==null || typeof value.name==="string")delete updated.name;
-      }
-      for(const key of this.available) if(typeof value[key]==="boolean" && value[key]!==optionEnabled(this.config,key)){
-        const defaultValue=key!=="show_name";
-        if(value[key]===defaultValue) delete updated[key];
-        else updated[key]=value[key] as boolean;
-      }
+    } else if(isView(value.view) && value.view!==(this.config.view??"info")){
+      if(value.view==="info")delete updated.view;
+      else if(this.currentHass && supportsView(value.view,this.currentHass,value.entity))updated.view=value.view;
     }
+    this.applyConfig(updated);
+  };
+  private changed=(event:Event)=>{
+    event.stopPropagation();
+    const value=(event as CustomEvent<{value?:Record<string,unknown>}>).detail?.value;
+    if(!value || !this.config?.entity) return;
+    const updated={...this.config};
+    if((this.config.view??"info")==="info" && isDetailsMode(value.details)){
+      if(value.details==="hidden")delete updated.details;
+      else updated.details=value.details;
+    }
+    if(optionEnabled(this.config,"show_name")){
+      // Native ha-form emits the full form data and drops an emptied
+      // text selector rather than returning an empty string.
+      if(typeof value.name==="string" && value.name.trim())updated.name=value.name;
+      else if(value.name==null || typeof value.name==="string")delete updated.name;
+    }
+    for(const key of this.available) if(typeof value[key]==="boolean" && value[key]!==optionEnabled(this.config,key)){
+      const defaultValue=key!=="show_name";
+      if(value[key]===defaultValue) delete updated[key];
+      else updated[key]=value[key] as boolean;
+    }
+    this.applyConfig(updated);
+  };
+  private applyConfig(updated:CardConfig){
     if(JSON.stringify(updated)===JSON.stringify(this.config))return;
     this.config=updated;this.sync();
     this.dispatchEvent(new CustomEvent("config-changed",{detail:{config:updated},bubbles:true,composed:true}));
-  };
+  }
 }
 if(!customElements.get("native-more-info-card-editor"))customElements.define("native-more-info-card-editor",NativeCardEditor);

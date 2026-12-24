@@ -245,7 +245,7 @@ test('real HA: cold start, native controls, correct state and interaction',async
   await expect(editor.getByText("Show name",{exact:true})).toBeVisible();
   await expect(editor.getByText("Show action buttons",{exact:true})).toBeVisible();
   await expect(editor.getByText("Show favorite positions",{exact:true})).toBeVisible();
-  const form=editor.locator("ha-form");
+  const form=editor.locator("ha-form.card-selection");
   const setView=async(view:string)=>form.evaluate((el:any,v)=>{
     el.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...el.data,view:v}}}));
   },view);
@@ -255,9 +255,41 @@ test('real HA: cold start, native controls, correct state and interaction',async
   await expect(sample.locator("ha-more-info-details")).toHaveJSProperty("inert",true);
   await expect(sample.locator("ha-more-info-info,.card-actions")).toHaveCount(0);
   await expect(editor.locator("ha-selector-select")).toHaveCount(1);
+  const zoomField=editor.getByRole("spinbutton",{name:"Zoom (beta)",exact:true});
+  await expect(zoomField).toHaveValue("100");
+  await zoomField.fill("80");
+  await zoomField.press("Enter");
+  await expect(sample.locator("ha-card")).toHaveCSS("zoom","0.8");
   await setView("info");
   await expect(sample.locator("ha-more-info-info")).toHaveJSProperty("inert",true);
+  await expect(sample.locator("ha-card")).toHaveCSS("zoom","0.8");
   await expect(editor.locator("ha-selector-select")).toHaveCount(2);
+  await zoomField.fill("");
+  await zoomField.blur();
+  await expect(zoomField).toHaveValue("100");
+  const previewShell=sample.locator("ha-card");
+  const originalViewport=page.viewportSize()!;
+  for (const width of [originalViewport.width,390]) {
+    await page.setViewportSize({width,height:originalViewport.height});
+    await expect(zoomField).toHaveValue("100");
+    await zoomField.scrollIntoViewIfNeeded();
+    const fieldTop=await zoomField.evaluate(el=>el.getBoundingClientRect().top);
+    const normalHeight=await previewShell.evaluate(el=>el.getBoundingClientRect().height);
+    await zoomField.fill("4");
+    await expect(previewShell).toHaveCSS("zoom","1");
+    await zoomField.fill("40");
+    await zoomField.press("Enter");
+    await expect(previewShell).toHaveCSS("zoom","0.4");
+    await expect.poll(()=>previewShell.evaluate(el=>el.getBoundingClientRect().height)).toBeLessThan(normalHeight);
+    await expect(sample.locator("ha-more-info-info")).toHaveJSProperty("inert",true);
+    await expect(zoomField).toBeInViewport();
+    await expect.poll(()=>zoomField.evaluate((el,top)=>Math.abs(el.getBoundingClientRect().top-top),fieldTop)).toBeLessThanOrEqual(16);
+    await zoomField.fill("");
+    await zoomField.blur();
+    await expect(previewShell).toHaveCSS("zoom","1");
+    await expect(zoomField).toHaveValue("100");
+  }
+  await page.setViewportSize(originalViewport);
   const nameSwitch=editor.locator("ha-selector-boolean").filter({hasText:"Show name"});
   const nameInput=editor.locator("ha-selector-text input");
   await expect(nameInput).toHaveCount(0);
@@ -278,7 +310,7 @@ test('real HA: cold start, native controls, correct state and interaction',async
     // Only the disposable lab is used here. Drive the editor through the same
     // form event as the selectors, and capture the actual HA dialog and card.
     const choose=async(details:string, showName=true, showState=true)=>{
-      await editor.locator("ha-form").evaluate((form:any,patch)=>{
+      await editor.locator("ha-form.card-options").evaluate((form:any,patch)=>{
         form.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...form.data,...patch}}}));
       },{details,show_name:showName,show_state:showState});
     };
@@ -304,7 +336,7 @@ test('real HA: cold start, native controls, correct state and interaction',async
     await expect(previewCard.locator("ha-yaml-editor")).toHaveJSProperty("readOnly",true);
     await yaml.click();
     await expect(lists).toHaveCount(2);
-    expect(await editor.locator("ha-form").evaluate((f:any)=>f.data.details)).toBe("collapsed");
+    expect(await editor.locator("ha-form.card-options").evaluate((f:any)=>f.data.details)).toBe("collapsed");
     await expect(previewCard.locator("ha-more-info-info")).toHaveJSProperty("inert",true);
     await toggle.click();
     await expect(previewCard.locator("ha-more-info-details")).toHaveCount(0);
@@ -412,6 +444,14 @@ test('real HA: cold start, native controls, correct state and interaction',async
   await page.locator("native-more-info-card-editor ha-selector-boolean").filter({hasText:"Show graphical control"}).locator("ha-switch").click();
   await page.getByRole("tab",{name:"Layout"}).click();
   await expect.poll(async()=>{const p=await pickerState(),m=await measured();return m===wideRows&&p.min===Math.min(m,8);}).toBeTruthy();
+  await expect.poll(()=>picker.evaluate((el:any)=>el.columnMin)).toBe(6);
+  await page.getByRole("tab",{name:"Config"}).click();
+  await zoomField.fill("40");
+  await zoomField.press("Enter");
+  await page.getByRole("tab",{name:"Layout"}).click();
+  await expect.poll(()=>picker.evaluate((el:any)=>el.columnMin)).toBe(3);
+  await picker.locator('td[data-column="3"][data-row="1"]').click();
+  await expect.poll(async()=> (await pickerState()).columns).toBe(3);
   await page.getByText("Fit height to content",{exact:true}).click();
   await expect.poll(async()=> (await pickerState()).rows).toBe("auto");
   await page.getByRole("button",{name:"Cancel",exact:true}).click();

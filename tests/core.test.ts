@@ -1,6 +1,6 @@
 import { supportsView, viewNames } from "../src/native-views.ts";
 import { minimumColumns } from "../src/native-exceptions.ts";
-import { fitSurface, requestedRows, cardSize, contentRows, gridOptions, pickerCardSize, PICKER_MAX_ROWS } from "../src/card-layout.ts";
+import { fitSurface, requestedRows, cardSize, contentRows, gridOptions, pickerCardSize, PICKER_MAX_ROWS, scaledMinimumColumns } from "../src/card-layout.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cardName } from "../src/card-name.ts";
@@ -51,6 +51,25 @@ test("show_name is optional and accepts only boolean values", () => {
   for (const show_name of ["true", "false", 1, 0, null, {}]) {
     assert.throws(() => validateConfig({entity:"cover.gate", show_name}), /show_name must be a boolean/);
   }
+});
+test("zoom is an optional positive whole percentage", () => {
+  const config = {entity:"light.a", grid_options:{rows:"auto"}};
+  assert.deepEqual(validateConfig(config), config);
+  for (const zoom of [1, 40, 50, 80, 99, 100, 125]) {
+    assert.deepEqual(validateConfig({...config,zoom}), {...config,zoom});
+  }
+  for (const zoom of [0, -1, 80.5, "80", NaN, Infinity, null]) {
+    assert.throws(() => validateConfig({...config,zoom}), /zoom must be a positive whole percentage/);
+  }
+});
+test("zoom adjusts the Sections width floor without scaling the grid gaps", () => {
+  assert.equal(scaledMinimumColumns(6,1),6);
+  assert.equal(scaledMinimumColumns(6,.8),5);
+  assert.equal(scaledMinimumColumns(6,.5),4);
+  assert.equal(scaledMinimumColumns(6,.4),3);
+  assert.equal(scaledMinimumColumns(4,.5),3);
+  assert.equal(scaledMinimumColumns(6,1.25),8);
+  assert.equal(scaledMinimumColumns(12,1.25),12);
 });
 test("loader shares in-flight request and waits only for native information", async () => {
   const reg = registry();
@@ -244,6 +263,7 @@ test("row budgets preserve surrounding content, respect themes and have a stable
   assert.deepEqual(fitSurface(350,300,2,undefined,metrics),{minRows:3,target:undefined});
   assert.deepEqual(fitSurface(550,480,4,6,metrics),{minRows:6,target:306});
   assert.deepEqual(fitSurface(550,480,4,6,{row:40,gap:5}),{minRows:6,target:195});
+  assert.deepEqual(fitSurface(255,230,4,3,metrics,.5),{minRows:3,target:159});
   assert.deepEqual(fitSurface(110,60,2,3,metrics),{minRows:2,target:134});
 });
 

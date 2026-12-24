@@ -35,6 +35,7 @@ export interface CardConfig {
   details?: DetailsMode;
   type?: string;
   entity: string;
+  zoom?: number;
   show_name?: boolean;
   name?: string;
   show_state?: boolean;

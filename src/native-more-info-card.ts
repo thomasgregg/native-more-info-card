@@ -5,14 +5,14 @@ import { createAlternate, MEDIA_VIEWPORT, type NativeView } from "./native-view-
 import { CameraPreview } from "./camera-preview.ts";
 import { defaultEntity, entitySuggestion } from "./entity-suggestion.ts";
 import { minimumColumns } from "./native-exceptions.ts";
-import { cardSize, gridOptions, gridMetrics, contentRows, fitSurface, requestedRows, hasLeadingPadding } from "./card-layout.ts";
+import { cardSize, gridOptions, gridMetrics, contentRows, fitSurface, requestedRows, hasLeadingPadding, scaledMinimumColumns } from "./card-layout.ts";
 import { readPreviewSize, publishPreviewSize, releasePreviewSize, previewGridOptions, previewCardSize } from "./layout-preview-bridge.ts";
 import { cardHost, publishVisibility, clearVisibility } from "./visibility-preview-bridge.ts";
 import { NativeDetails } from "./native-details.ts";
 import { NativeVisibility } from "./native-visibility.ts";
 import "./native-card-editor.ts";
 import { cardName } from "./card-name.ts";
-import { validateConfig } from "./config.ts";
+import { DEFAULT_ZOOM, validateConfig } from "./config.ts";
 import { registryEntry } from "./entity-registry.ts";
 import { localize, type Message } from "./localize.ts";
 import { createNativeInfo, updateNativeInfo } from "./native-info-adapter.ts";
@@ -63,6 +63,14 @@ class NativeMoreInfoCard extends HTMLElement {
   private statusKey?: Message;
   private statusTextKey?: string;
 
+  private get contentScale(): number {
+    return (this.config?.zoom??DEFAULT_ZOOM)/DEFAULT_ZOOM;
+  }
+
+  private get layoutMinimumColumns(): number {
+    return scaledMinimumColumns(minimumColumns(this.config,!!this.graphic),this.contentScale);
+  }
+
   public setConfig(input: unknown): void {
     // HA sets preview only after setConfig. An empty picker draft must
     // show a prompt without mounting a device or choosing one on refresh.
@@ -73,9 +81,11 @@ class NativeMoreInfoCard extends HTMLElement {
       this.resizeObserver?.disconnect();
       this.resizeObserver = undefined;
     }
+    const previousScale = this.contentScale;
     this.inputConfig = input as object;
     this.config = config;
     this.render();
+    if (previousScale !== this.contentScale) this.measureSize();
   }
 
   public set hass(hass: Hass) {
@@ -119,12 +129,14 @@ class NativeMoreInfoCard extends HTMLElement {
   public getGridOptions() {
     const preview = readPreviewSize(this);
     if (preview) return previewGridOptions(preview.minRows,preview.minColumns);
-    return gridOptions(this.minRows,minimumColumns(this.config,!!this.graphic));
+    return gridOptions(this.minRows,this.layoutMinimumColumns);
   }
   public getCardSize() {
     const preview = readPreviewSize(this);
-    return preview ? previewCardSize(preview.rows) :
-      cardSize(this.native || this.alternate || this.camera ? this.shell?.offsetHeight : undefined);
+    if (preview) return previewCardSize(preview.rows);
+    const shell = this.shell;
+    if (!shell || (!this.native && !this.alternate && !this.camera)) return cardSize();
+    return cardSize(this.contentScale === 1 ? shell.offsetHeight : shell.getBoundingClientRect().height);
   }
 
   private observeSize() {
@@ -146,19 +158,24 @@ class NativeMoreInfoCard extends HTMLElement {
     const metrics = gridMetrics(this);
     const rows = contentRows(height, metrics.row, metrics.gap);
     const requested = this.layout === "grid" && this.config ? requestedRows(this.config) : undefined;
-    const minColumns = minimumColumns(this.config, !!this.graphic);
+    const minColumns = this.layoutMinimumColumns;
     let minRows = rows;
     const surface = this.graphic ?? (this.config?.view === "media_browser" ? this.alternate : undefined);
     const surfaceHeight = surface?.getBoundingClientRect().height;
     if (surface && surfaceHeight) {
-      const fit = fitSurface(height,surfaceHeight,this.graphic ? 2 : views.media_browser.viewportRows,requested,metrics);
+      const fit = fitSurface(height,surfaceHeight,this.graphic ? 2 : views.media_browser.viewportRows,requested,metrics,
+        this.graphic ? 1 : this.contentScale);
       minRows = fit.minRows;
+      // The grid budget is in rendered pixels. Width and height set inside
+      // the zoomed shell use local CSS pixels.
+      let target = fit.target;
+      if (target !== undefined && this.contentScale !== 1) target = Math.floor(target / this.contentScale);
       if (this.graphic) {
         // The visibility adapter already owns and restores this width cap.
-        const cap = fit.target === undefined ? "100%" : `min(100%, ${fit.target}px)`;
+        const cap = target === undefined ? "100%" : `min(100%, ${target}px)`;
         if (surface.style.maxWidth !== cap) surface.style.setProperty("max-width",cap,"important");
       } else {
-        const viewport = fit.target === undefined ? MEDIA_VIEWPORT : `${fit.target}px`;
+        const viewport = target === undefined ? MEDIA_VIEWPORT : `${target}px`;
         if (surface.style.height !== viewport) surface.style.height = viewport;
       }
     }
@@ -167,8 +184,8 @@ class NativeMoreInfoCard extends HTMLElement {
     if (minRows === this.minRows && !widthChanged) return;
     this.minRows = minRows;
     this.minColumns = minColumns;
-    // Auto height flows naturally. A newly recognized responsive graphic
-    // can change the width limit even if the height stays the same.
+    // Auto height flows naturally. A responsive graphic or a zoom change can
+    // change the width limit even if the height stays the same.
     if (this.layout==="grid" && (requested !== undefined || widthChanged)) {
       this.dispatchEvent(new CustomEvent("card-updated",{bubbles:true,composed:true}));
     }
@@ -312,6 +329,10 @@ class NativeMoreInfoCard extends HTMLElement {
   private render(): void {
     if (!this.isConnected || !this.config || !this.currentHass) return;
     this.ensureShell();
+    // Keep the native ha-card slots and controls in their existing light DOM.
+    // CSS zoom participates in layout, so adjacent Sections cards can reflow.
+    const zoom = this.contentScale === 1 ? "" : String(this.contentScale);
+    if (this.shell!.style.zoom !== zoom) this.shell!.style.zoom = zoom;
     this.observeSize();
     const hass = this.currentHass;
     const id = this.config.entity;
