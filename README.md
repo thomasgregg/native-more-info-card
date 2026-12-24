@@ -30,7 +30,7 @@ Instead of opening an entity’s More Info dialog every time, access its native 
 - **[Control a group as a whole](#control-a-group-from-one-place).** Keep the shared controls and choose whether to display individual member tiles underneath. You can still open the group’s full More Info dialog to adjust a single member.
 - **[Inspect live entity data](#reveal-details-when-needed).** Show Details on its own or add an expandable row below the controls. Copy the entity ID, check when the state changed and inspect attributes. The expandable row also offers read-only YAML.
 - **[Configure visually](#visual-editor-example) or use YAML.** Pick an entity, give the card an optional title and preview changes without sending device commands. Enable **Show name** to follow the entity’s name, or enter a custom title for this card.
-- **[Fit the card to your layout](#layout-and-sizing).** In Sections, choose the width and let the height follow the visible content. In Masonry, the card reports its measured height automatically. It follows Home Assistant’s [theme, language and text direction](#themes-and-languages).
+- **[Fit the card to your layout](#layout-and-sizing).** Adjust the width and height or use [per-card Zoom](#per-card-zoom) to fit more controls on your dashboard.
 
 The card runs entirely in the frontend. It requires no additional integration, helper entities or external services and adds no polling or telemetry.
 
@@ -77,7 +77,7 @@ Choose an entity and a [view](#choose-a-view). The default **More Info** view le
 | --- | --- | --- |
 | `entity` | Required | Selects the Home Assistant entity. |
 | `view` | `info` | Selects the [primary view](#choose-a-view) that fills the card. |
-| `zoom` | `100` | [Scales the chosen view](#per-card-zoom) by a positive whole percentage. |
+| `zoom` | `100` | [Scales the card’s contents](#per-card-zoom) by a positive whole percentage. |
 | `show_name` | `false` | Shows a title above the controls. |
 | `name` | Entity name | Overrides the title on this card when Show name is on. |
 | `show_state` | `true` | Shows the state and last-changed time. Turn it off to hide both, even when the entity is unknown or unavailable. |
@@ -336,7 +336,7 @@ cards:
 
 ## Layout and sizing
 
-The card automatically adjusts its height to the visible native controls. In **Sections**, keep **Fit height to content** enabled for automatic sizing.
+In **Sections**, keep **Fit height to content** enabled so the card adjusts to the visible controls. In **Masonry**, the card reports its height automatically.
 
 <a name="card-layouts-in-sections"></a>
 <a name="card-layouts"></a>
@@ -350,27 +350,53 @@ The card automatically adjusts its height to the visible native controls. In **S
 
 In **Sections**, the minimum width in the editor depends on the view and the visible controls.
 
-| Native controls | Minimum width |
+| Native controls | Minimum width at 100% zoom |
 | --- | --- |
 | Most native controls | 6 columns |
 | Standalone cover graphic | 4 columns |
 | Browse media or More Info for Assist and media players | 12 columns |
 
-Some native controls have fixed dimensions. If controls overlap on a narrow screen, increase the card width.
+Some native controls have fixed dimensions. If controls overlap on a narrow screen, increase the card width or try [per-card zoom](#per-card-zoom).
 
 In our [layout tests](docs/domain-audit.md), 65 of the 67 examples fit at 246 px. Only the Assist chat and the media player’s bottom controls overflowed. All 67 examples fit at 420 px.
+
+### Per-card zoom
+
+Reduce **Zoom** to fit more cards side by side without hiding controls, or increase it to make a card easier to read on a wall-mounted tablet. Text, icons, controls and spacing scale together.
+
+All three cards have the same width and show the same light at 65% brightness. Only Zoom changes, from **100%** on the left to **80%** in the middle and **60%** on the right.
+
+<p align="center">
+  <img src="docs/images/per-card-zoom.png" alt="Three equally wide light cards at 100%, 80% and 60% zoom. The title, state and controls take up less height at each step." width="840">
+</p>
+
+In the card editor, enter a percentage in **Zoom** below **View**. Press Enter or leave the field to apply it. Use `100` or clear the field to restore the original size.
+
+Zoom works across all views in Sections and Masonry. In **Sections**, zooming out can make narrower widths available. Select the new width under **Layout**.
+
+<details>
+<summary>Show YAML</summary>
+
+```yaml
+type: custom:native-more-info-card
+entity: light.living_room
+show_name: true
+name: Light
+show_control: false
+show_favorites: false
+zoom: 80
+```
+
+</details>
+
+> [!WARNING]
+> A bug in Home Assistant can cause taps and drags on scaled sliders to select the wrong value. At 80% zoom, tapping halfway up a vertical slider can select 60% instead of 50%.
+>
+> **Keep Zoom at 100% on cards with sliders** until your Home Assistant version includes [the fix I submitted in frontend PR #57234](https://github.com/home-assistant/frontend/pull/57234).
 
 ### Fixed height
 
 Turn off **Fit height to content** and choose a row count to shorten a standalone cover graphic or the [media browser](#browse-media). The media library scrolls within the space left below the title and Back button. Other controls keep their native dimensions.
-
-### Per-card zoom
-
-In the card editor, enter a positive whole percentage in **Zoom** directly below **View**, or add `zoom: 80` to its YAML. Press Enter or leave the field to apply it. Zoom scales the title, content and spacing together. Use 100 or leave the field blank for the usual size. The setting is saved per card, follows it when you switch views, and applies in Sections and Masonry.
-
-In Sections, reducing zoom can make narrower widths available under **Layout**. For example, 50% makes four columns available for a card that usually requires six. Choose the width in Layout to resize an existing card. Larger zoom values can require more columns.
-
-Try a smaller zoom on a test dashboard with a frontend that includes [the scaled slider fix](https://github.com/home-assistant/frontend/pull/57234). Keep Zoom at 100% on earlier frontends to keep taps and drags aligned with the visible slider. Start with **Fit height to content** and use Home Assistant's Layout tab to choose a width that fits your controls.
 
 ### Override minimums in YAML
 
