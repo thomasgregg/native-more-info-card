@@ -32,3 +32,9 @@ test("published notes include the linked star request exactly once", () => {
   assert.ok(published.includes("[give it a star on GitHub](https://github.com/thomasgregg/native-more-info-card)"));
   assert.equal(withStarFooter(published+"\n"),published);
 });
+
+test("a custom linked star request replaces the default footer for that release", () => {
+  const notes = "New controls.\n\n---\n\n⭐ A [star on GitHub](https://github.com/thomasgregg/native-more-info-card) would be a lovely Christmas present.";
+  assert.equal(withStarFooter(notes), notes);
+  assert.equal(withStarFooter(notes + "\n"), notes);
+});

@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.7.0
+
+<!-- release-title: A little more room for Christmas -->
+
+My Christmas present to everyone who has ever tried to squeeze just one more card onto their dashboard.
+
+**Introducing per-card Zoom.**
+
+Home Assistant’s native More Info controls look great, but they can take up quite a bit of space. You can now make them smaller or larger while keeping their original proportions.
+
+- Fit more cards side by side without hiding controls.
+- Make individual cards larger and easier to read on a wall-mounted tablet.
+- Scale text, icons, controls and spacing together.
+- Choose a different zoom level for every card, across all views.
+
+Open the visual editor and enter your preferred percentage in **Zoom**, or simply add `zoom: 80` to your YAML.
+
+Everything stays at 100% by default, so your existing dashboards remain exactly as they are.
+
+Thanks to [@smorling-cmd](https://github.com/smorling-cmd) for the inspiration and for sharing real-world dashboard examples in [#4](https://github.com/thomasgregg/native-more-info-card/issues/4).
+
+> [!WARNING]
+> Keep Zoom at 100% on cards with sliders until your Home Assistant version includes [the slider fix I submitted in PR #57234](https://github.com/home-assistant/frontend/pull/57234).
+
+**Merry Christmas to you and your families!**
+
+Thank you for all the feedback, ideas and encouragement since I released this card just a few days ago. It's amazing to see what started as a little project for my own sliding gate finding its way onto so many different dashboards.
+
+---
+
+⭐ **Enjoying Native More Info Card?** A [star on GitHub](https://github.com/thomasgregg/native-more-info-card) would be a lovely Christmas present in return.
+
 ## 0.7.0-beta.5
 
 <!-- release-title: A simpler Zoom field -->

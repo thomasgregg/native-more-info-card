@@ -7,7 +7,10 @@ const starFooter = "⭐ **Enjoying Native More Info Card?** Please [give it a st
 
 export function withStarFooter(notes) {
   const body = notes.trimEnd();
-  return body.endsWith(starFooter) ? body : body + "\n\n---\n\n" + starFooter;
+  // Keep a release-specific star request when the author supplied one.
+  const footer = body.split("\n").at(-1);
+  if (footer?.startsWith("⭐ ") && footer.includes("](https://github.com/thomasgregg/native-more-info-card)")) return body;
+  return body + "\n\n---\n\n" + starFooter;
 }
 
 export function releaseMetadata(changelog, version) {
