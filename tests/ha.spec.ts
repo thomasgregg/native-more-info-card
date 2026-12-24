@@ -58,10 +58,9 @@ test.describe("README zoom comparison", () => {
     await page.mouse.move(0,0);
     const source=page.locator("native-more-info-card").first();
     for(const sample of [
-      {id:"light",cfg:{entity:"light.readme_light",name:"Light",show_control:false},widths:"264px 264px 264px"},
-      {id:"presets",cfg:{entity:"light.readme_light",name:"Living room",show_control:false,show_state:false},widths:"330px 264px 198px"},
-      {id:"shade",cfg:{entity:"cover.lab_shutter",name:"Shutter",show_favorites:false},widths:"330px 264px 198px"},
-      {id:"dimmer",cfg:{entity:"light.readme_light",name:"Light",show_favorites:false,show_state:false},widths:"264px 264px 264px"}
+      {id:"full",cfg:{entity:"light.readme_light",name:"Light",show_favorites:false},widths:"264px 264px 264px"},
+      {id:"compact",cfg:{entity:"light.readme_light",name:"Light",show_favorites:false},widths:"330px 264px 198px"},
+      {id:"equal",cfg:{entity:"light.readme_light",name:"Light",show_state:false,show_favorites:false},widths:"264px 264px 264px"}
     ]){
       await source.evaluate((el:any,{cfg,widths})=>{
         const surface=document.createElement("dialog");
@@ -69,6 +68,7 @@ test.describe("README zoom comparison", () => {
         surface.style.cssText="border:0;padding:0;max-height:none;max-width:none;background:transparent";
         const group=document.createElement("div");
         group.id="zoom-examples";
+        surface.style.margin="48px auto 0";
         group.style.cssText="display:grid;grid-template-columns:"+widths+";align-items:start;gap:12px;padding:12px;background:var(--primary-background-color);color:var(--primary-text-color)";
         surface.append(group);
         el.parentElement.append(surface);
@@ -98,6 +98,8 @@ test.describe("README zoom comparison", () => {
   });
 });
 
+test.describe("High resolution editor",()=>{
+test.use({deviceScaleFactor:2,colorScheme:"light"});
 test('real HA: cold start, native controls, correct state and interaction',async ({page,request})=>{
   test.setTimeout(90000);
   const errors: string[]=[];page.on('pageerror',err=>errors.push(err.message));
@@ -385,7 +387,15 @@ test('real HA: cold start, native controls, correct state and interaction',async
     await page.screenshot({path:output+"/card-editor.png",animations:"disabled"});
     const surface=dialog.locator("ha-dialog wa-dialog [part~=dialog]").first();
     if (await surface.isVisible()) {
-      await surface.screenshot({path:output+"/card-editor-dialog.png",animations:"disabled"});
+      // Preserve the native editor and frame it with a neutral 24px surround.
+      await dialog.locator("ha-dialog").first().evaluate((el:any)=>el.style.setProperty("--mdc-dialog-scrim-color","#f2f2f2"));
+      await page.waitForTimeout(600);
+      const bounds=await surface.boundingBox();
+      if(!bounds)throw Error("Editor not visible");
+      const clip={x:Math.floor(bounds.x)-24,y:Math.floor(bounds.y)-24,width:Math.ceil(bounds.width)+48,height:Math.ceil(bounds.height)+48};
+      const editorShot=await page.screenshot({path:output+"/card-editor-dialog.png",clip,animations:"disabled"});
+      console.log("Editor frame",JSON.stringify(clip));
+      for(const part of editorShot.toString("base64").match(/.{1,4096}/g)??[])console.log("READMESHOT_editor "+part);
     }
     const toggle=previewCard.locator("ha-expansion-panel.card-actions #summary, div.card-actions > ha-button");
     const yaml=previewCard.locator(".card-actions ha-icon-button[aria-pressed]");
@@ -549,6 +559,7 @@ test('real HA: cold start, native controls, correct state and interaction',async
   expect({errors,rejections,failedCommands}).toEqual({errors:[],rejections:[],failedCommands:[]});
 });
 
+});
 test('real HA: system theme, custom theme and live locale inheritance',async({page})=>{
   test.setTimeout(90000);
   await page.emulateMedia({colorScheme:"light"});
