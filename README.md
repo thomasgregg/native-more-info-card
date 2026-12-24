@@ -77,7 +77,7 @@ Choose an entity and a [view](#choose-a-view). The default **More Info** view le
 | --- | --- | --- |
 | `entity` | Required | Selects the Home Assistant entity. |
 | `view` | `info` | Selects the [primary view](#choose-a-view) that fills the card. |
-| `zoom` | `100` | [Beta. Scales the chosen view](#per-card-zoom-beta) by a positive whole percentage. |
+| `zoom` | `100` | [Scales the chosen view](#per-card-zoom) by a positive whole percentage. |
 | `show_name` | `false` | Shows a title above the controls. |
 | `name` | Entity name | Overrides the title on this card when Show name is on. |
 | `show_state` | `true` | Shows the state and last-changed time. Turn it off to hide both, even when the entity is unknown or unavailable. |
@@ -364,9 +364,9 @@ In our [layout tests](docs/domain-audit.md), 65 of the 67 examples fit at 246 px
 
 Turn off **Fit height to content** and choose a row count to shorten a standalone cover graphic or the [media browser](#browse-media). The media library scrolls within the space left below the title and Back button. Other controls keep their native dimensions.
 
-### Per-card zoom (beta)
+### Per-card zoom
 
-In the card editor, enter a positive whole percentage in **Zoom (beta)** directly below **View**, or add `zoom: 80` to its YAML. Press Enter or leave the field to apply it. Zoom scales the title, content and spacing together. Use 100 or leave the field blank for the usual size. The setting is saved per card, follows it when you switch views, and applies in Sections and Masonry.
+In the card editor, enter a positive whole percentage in **Zoom** directly below **View**, or add `zoom: 80` to its YAML. Press Enter or leave the field to apply it. Zoom scales the title, content and spacing together. Use 100 or leave the field blank for the usual size. The setting is saved per card, follows it when you switch views, and applies in Sections and Masonry.
 
 In Sections, reducing zoom can make narrower widths available under **Layout**. For example, 50% makes four columns available for a card that usually requires six. Choose the width in Layout to resize an existing card. Larger zoom values can require more columns.
 

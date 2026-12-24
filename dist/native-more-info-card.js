@@ -207,7 +207,7 @@ function loadView(doc, view, hass, id) {
 // src/translations/en.ts
 var en_default = {
   view: "View",
-  zoom: "Zoom (beta)",
+  zoom: "Zoom",
   zoom_hint: "Press Enter or leave the field to apply.",
   info: "More Info (default)",
   media_browser: "Media browser",
@@ -250,7 +250,7 @@ var en_default = {
 // src/translations/de.ts
 var de_default = {
   view: "Ansicht",
-  zoom: "Zoom (Beta)",
+  zoom: "Zoom",
   zoom_hint: "Zum \xDCbernehmen Eingabetaste dr\xFCcken oder das Feld verlassen.",
   info: "Detailansicht (Standard)",
   media_browser: "Medienbrowser",
@@ -293,7 +293,7 @@ var de_default = {
 // src/translations/fr.ts
 var fr_default = {
   view: "Vue",
-  zoom: "Zoom (b\xEAta)",
+  zoom: "Zoom",
   zoom_hint: "Appuyez sur Entr\xE9e ou quittez le champ pour appliquer.",
   info: "Plus d\u2019informations (par d\xE9faut)",
   media_browser: "Navigateur de m\xE9dias",

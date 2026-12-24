@@ -1,6 +1,6 @@
 export default {
   view: "Vue",
-  zoom: "Zoom (bêta)",
+  zoom: "Zoom",
   zoom_hint: "Appuyez sur Entrée ou quittez le champ pour appliquer.",
   info: "Plus d’informations (par défaut)",
   media_browser: "Navigateur de médias",

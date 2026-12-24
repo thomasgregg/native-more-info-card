@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+The card editor now labels the field **Zoom** in English, German and French.
+
 ## 0.7.0-beta.4
 
 <!-- release-title: Zoom across all card views -->
