@@ -342,13 +342,15 @@ cards:
 
 ### Compact layouts
 
-To fit two covers in one row, give each card six columns in **Sections**. Hide the state and favorites to make each card shorter while keeping the name, graphical control and action buttons visible.
+To fit more controls on your dashboard, hide the elements you don’t need. Most cards can display their native controls at half the width of a section (six columns).
+
+In this example, both cards show the name, graphical control and action buttons. The state and favorites are hidden.
 
 <p align="center">
   <img src="docs/images/half-width.png" alt="A driveway gate and an office shutter side by side, each taking half the row." width="504">
 </p>
 
-To fit three covers in one row, leave only the graphical control visible. Hide the name, state, action buttons, favorites and Details. The card then lowers its minimum width from six to four columns. Covers with a position/tilt selector or visible group members still need more space.
+For covers, you can go one step further. When only the graphical control remains visible, the minimum width drops from six to four columns, so three cards fit in one row. Covers with a position/tilt selector or visible group members still need more space.
 
 Hiding the action buttons also hides **Stop** on the card. You can still use it in the full More Info dialog.
 
