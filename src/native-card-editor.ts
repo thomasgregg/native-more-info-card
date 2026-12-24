@@ -132,9 +132,8 @@ class NativeCardEditor extends HTMLElement {
     if (!field) return;
     field.style.display=visible?"block":"none";
     if (!visible) { this.displayedZoom=undefined; return; }
-    const label=localize(hass,"zoom"), hint=localize(hass,"zoom_hint");
+    const label=localize(hass,"zoom");
     if (field.getAttribute("label")!==label) field.setAttribute("label",label);
-    if (field.getAttribute("hint")!==hint) field.setAttribute("hint",hint);
     const zoom = isZoom(config.zoom) ? config.zoom : DEFAULT_ZOOM;
     if (this.displayedZoom!==zoom) {
       this.displayedZoom=zoom;

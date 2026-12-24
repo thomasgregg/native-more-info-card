@@ -257,6 +257,7 @@ test('real HA: cold start, native controls, correct state and interaction',async
   await expect(editor.locator("ha-selector-select")).toHaveCount(1);
   const zoomField=editor.getByRole("spinbutton",{name:"Zoom",exact:true});
   await expect(zoomField).toHaveValue("100");
+  await expect(editor.locator('ha-input[label="Zoom"][hint]')).toHaveCount(0);
   await zoomField.fill("80");
   await zoomField.press("Enter");
   await expect(sample.locator("ha-card")).toHaveCSS("zoom","0.8");

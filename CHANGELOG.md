@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.7.0-beta.5
 
-The card editor now labels the field **Zoom** in English, German and French.
+<!-- release-title: A simpler Zoom field -->
+
+The card editor now shows **Zoom** and the percentage without the beta label or the extra line of instructions. Press Enter or tap outside the field to update the preview. Your existing zoom settings stay the same.
+
+Keep live cards with sliders at 100% until your Home Assistant frontend includes [the slider fix](https://github.com/home-assistant/frontend/pull/57234). At other zoom levels, taps and drags can select the wrong value.
 
 ## 0.7.0-beta.4
 

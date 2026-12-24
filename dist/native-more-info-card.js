@@ -208,7 +208,6 @@ function loadView(doc, view, hass, id) {
 var en_default = {
   view: "View",
   zoom: "Zoom",
-  zoom_hint: "Press Enter or leave the field to apply.",
   info: "More Info (default)",
   media_browser: "Media browser",
   clean_areas: "Clean areas",
@@ -251,7 +250,6 @@ var en_default = {
 var de_default = {
   view: "Ansicht",
   zoom: "Zoom",
-  zoom_hint: "Zum \xDCbernehmen Eingabetaste dr\xFCcken oder das Feld verlassen.",
   info: "Detailansicht (Standard)",
   media_browser: "Medienbrowser",
   clean_areas: "Bereiche reinigen",
@@ -294,7 +292,6 @@ var de_default = {
 var fr_default = {
   view: "Vue",
   zoom: "Zoom",
-  zoom_hint: "Appuyez sur Entr\xE9e ou quittez le champ pour appliquer.",
   info: "Plus d\u2019informations (par d\xE9faut)",
   media_browser: "Navigateur de m\xE9dias",
   clean_areas: "Nettoyer des pi\xE8ces",
@@ -1499,9 +1496,8 @@ var NativeCardEditor = class extends HTMLElement {
       this.displayedZoom = void 0;
       return;
     }
-    const label = localize(hass, "zoom"), hint = localize(hass, "zoom_hint");
+    const label = localize(hass, "zoom");
     if (field.getAttribute("label") !== label) field.setAttribute("label", label);
-    if (field.getAttribute("hint") !== hint) field.setAttribute("hint", hint);
     const zoom = isZoom(config.zoom) ? config.zoom : DEFAULT_ZOOM;
     if (this.displayedZoom !== zoom) {
       this.displayedZoom = zoom;

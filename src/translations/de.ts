@@ -1,7 +1,6 @@
 export default {
   view: "Ansicht",
   zoom: "Zoom",
-  zoom_hint: "Zum Übernehmen Eingabetaste drücken oder das Feld verlassen.",
   info: "Detailansicht (Standard)",
   media_browser: "Medienbrowser",
   clean_areas: "Bereiche reinigen",

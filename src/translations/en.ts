@@ -1,7 +1,6 @@
 export default {
   view: "View",
   zoom: "Zoom",
-  zoom_hint: "Press Enter or leave the field to apply.",
   info: "More Info (default)",
   media_browser: "Media browser",
   clean_areas: "Clean areas",
