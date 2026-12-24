@@ -333,52 +333,29 @@ cards:
 
 </details>
 
+## Layout and sizing
+
+The card automatically adjusts its height to the visible native controls. In **Sections**, keep **Fit height to content** enabled for automatic sizing.
+
 <a name="card-layouts-in-sections"></a>
 <a name="card-layouts"></a>
 <a name="place-two-cards-side-by-side"></a>
 <a name="place-cards-side-by-side"></a>
 <a name="three-graphics-in-one-row"></a>
 <a name="compact-graphical-controls"></a>
-
-### Compact layouts
-
-To fit more controls on your dashboard, hide the elements you don’t need. Most cards can display their native controls at half the width of a section (six columns).
-
-In this example, both cards show the name, graphical control and action buttons. The state and favorites are hidden.
-
-<p align="center">
-  <img src="docs/images/half-width.png" alt="A driveway gate and an office shutter side by side, each taking half the row." width="504">
-</p>
-
-For covers, you can go one step further. When only the graphical control remains visible, the minimum width drops from six to four columns, so three cards fit in one row. Covers with a position/tilt selector or visible group members still need more space.
-
-Hiding the action buttons also hides **Stop** on the card. You can still use it in the full More Info dialog.
-
-<details>
-<summary>Show YAML</summary>
-
-```yaml
-type: custom:native-more-info-card
-entity: cover.driveway_gate
-show_state: false
-show_buttons: false
-show_favorites: false
-grid_options:
-  columns: 4
-  rows: auto
-```
-
-</details>
-
-## Layout and sizing
-
-The card automatically adjusts its height to the visible native controls. In **Sections**, keep **Fit height to content** enabled for automatic sizing.
+<a name="compact-layouts"></a>
 
 ### Native width requirements
 
-Most cards can go down to six columns. A [standalone cover graphic](#compact-layouts) can go down to four. More Info for Assist and media players, as well as Browse media, require all 12 columns in the editor.
+In **Sections**, the minimum width in the editor depends on the view and the visible controls.
 
-On a narrow phone, even six columns can be too tight for a light’s color controls. If the buttons overlap, give the card more columns or use the full section width. Fit height to content helps with wrapped text, but it cannot make a row of buttons narrower.
+| Native controls | Minimum width |
+| --- | --- |
+| Most native controls | 6 columns |
+| Standalone cover graphic | 4 columns |
+| Browse media or More Info for Assist and media players | 12 columns |
+
+Some native controls have fixed dimensions. If controls overlap on a narrow screen, increase the card width.
 
 In our [layout tests](docs/domain-audit.md), 65 of the 67 examples fit at 246 px. Only the Assist chat and the media player’s bottom controls overflowed. All 67 examples fit at 420 px.
 
