@@ -96,7 +96,7 @@ Choose an entity and a [view](#choose-a-view). The default **More Info** view le
 
 This card displays **Lab Shutter** as **Office shutter** without renaming the entity in Home Assistant.
 
-<img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor with Details set to Collapsed and a closed Details row below the Office shutter controls." width="100%">
+<img src="docs/images/card-editor-dialog.png" alt="Home Assistant card editor showing Zoom below View and the Office shutter preview with Details collapsed." width="100%">
 
 - Turn on **Show name** and enter a title in **Name**. Leave it blank to use the entity’s name. Turning off **Show name** keeps your custom title for later.
 - Toggle **Show favorite positions** to see how much space the presets take up.
@@ -364,10 +364,10 @@ In our [layout tests](docs/domain-audit.md), 65 of the 67 examples fit at 246 px
 
 Reduce **Zoom** to fit more cards side by side without hiding controls, or increase it to make a card easier to read on a wall-mounted tablet. Text, icons, controls and spacing scale together.
 
-All three cards have the same width and show the same light at 65% brightness. Only Zoom changes, from **100%** on the left to **80%** in the middle and **60%** on the right.
+The same dimmer at **100%**, **80%** and **60%** zoom, from left to right. All three cards have the same width.
 
 <p align="center">
-  <img src="docs/images/per-card-zoom.png" alt="Three equally wide light cards at 100%, 80% and 60% zoom. The title, state and controls take up less height at each step." width="840">
+  <img src="docs/images/per-card-zoom.png" alt="Three light cards at 100%, 80% and 60% zoom. The brightness slider stays at 65% as the controls get smaller." width="840">
 </p>
 
 In the card editor, enter a percentage in **Zoom** below **View**. Press Enter or leave the field to apply it. Use `100` or clear the field to restore the original size.
@@ -382,7 +382,6 @@ type: custom:native-more-info-card
 entity: light.living_room
 show_name: true
 name: Light
-show_control: false
 show_favorites: false
 zoom: 80
 ```
@@ -390,9 +389,7 @@ zoom: 80
 </details>
 
 > [!WARNING]
-> A bug in Home Assistant can cause taps and drags on scaled sliders to select the wrong value. At 80% zoom, tapping halfway up a vertical slider can select 60% instead of 50%.
->
-> **Keep Zoom at 100% on cards with sliders** until your Home Assistant version includes [the fix I submitted in frontend PR #57234](https://github.com/home-assistant/frontend/pull/57234).
+> Keep Zoom at **100%** on cards with sliders until your Home Assistant version includes [the slider fix (PR #57234)](https://github.com/home-assistant/frontend/pull/57234).
 
 ### Fixed height
 
