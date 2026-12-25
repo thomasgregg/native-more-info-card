@@ -1,3 +1,5 @@
+import { locationDialog } from "./native-view-loader.ts";
+import { mediaLocation } from "./media-location.ts";
 import { isView, supportsView, viewNames } from "./native-views.ts";
 import { readVisibility, watchVisibility } from "./visibility-preview-bridge.ts";
 import { DEFAULT_ZOOM, DETAILS_MODES, isDetailsMode, isEntityId, isZoom } from "./config.ts";
@@ -30,6 +32,9 @@ class NativeCardEditor extends HTMLElement {
   private selectionForm?: NativeForm;
   private form?: NativeForm;
   private zoomField?: ZoomField;
+  private locationRow?: HTMLElement;
+  private locationKey = "";
+  private locationEpoch = 0;
   private displayedZoom?: number;
   private available: VisibilityOption[] = [];
   private selectionKey = "";
@@ -44,7 +49,7 @@ class NativeCardEditor extends HTMLElement {
   setConfig(config:CardConfig) { this.config={...config};this.sync(); }
   private unwatch?: ()=>void;
   connectedCallback(){ this.unwatch=watchVisibility(this,()=>this.sync()); this.sync(); }
-  disconnectedCallback(){this.unwatch?.();this.epoch++;this.lookupKey=undefined;}
+  disconnectedCallback(){this.unwatch?.();this.epoch++;this.locationEpoch++;this.lookupKey=undefined;}
   private sync(){
     if(!this.isConnected || !this.config || !this.currentHass) return;
     const hass=this.currentHass, config=this.config;
@@ -59,6 +64,7 @@ class NativeCardEditor extends HTMLElement {
     }
     const info=(config.view??"info")==="info";
     this.syncSelection(this.selectionForm,config,hass);
+    this.syncLocation(config,hass);
     this.syncZoomField(!!config.entity,config,hass);
     const ready=info && !!hass.states[config.entity] && hass.connected!==false && hass.connection?.connected!==false;
     if(this.lookupKey!==config.entity || this.connection!==hass.connection || this.lookupReady!==ready){
@@ -106,6 +112,73 @@ class NativeCardEditor extends HTMLElement {
     }
     const view=config.view??"info";
     if (form.data?.entity!==config.entity || form.data?.view!==view) form.data={entity:config.entity,view};
+  }
+
+  private syncLocation(config:CardConfig,hass:Hass) {
+    const visible=config.view==="media_browser";
+    const enabled=visible && supportsView("media_browser",hass,config.entity) &&
+      hass.states[config.entity]?.state!=="unavailable" && hass.connected!==false && hass.connection?.connected!==false;
+    const location=mediaLocation(config.start_location);
+    const key=JSON.stringify([visible,enabled,config.entity,location,languageOf(hass),hass.user?.id]);
+    if (key===this.locationKey && this.connection===hass.connection) return;
+    this.locationKey=key;
+    this.locationEpoch++;
+    this.locationRow?.remove();
+    if (!visible) return;
+    const row=this.locationRow=this.ownerDocument.createElement("div");
+    const label=this.ownerDocument.createElement("div");
+    const title=location ? location.title || location.media_content_id || location.media_content_type : localize(hass,"media_library");
+    label.textContent=localize(hass,"start_location")+" · "+title;
+    row.append(label);
+    const button=(message:Message,click:()=>void)=>{
+      const el=this.ownerDocument.createElement("ha-button");
+      el.setAttribute("appearance","plain");
+      el.textContent=localize(hass,message);
+      el.addEventListener("click",click);
+      row.append(el);
+      return el;
+    };
+    button("choose_location",()=>{if(enabled) void this.chooseLocation();}).toggleAttribute("disabled",!enabled);
+    if (config.start_location) button("reset_location",()=>this.saveLocation());
+    this.selectionForm!.after(row);
+  }
+
+  private saveLocation(location?:CardConfig["start_location"]) {
+    if (!this.config) return;
+    const updated={...this.config};
+    if (location) updated.start_location=location;
+    else delete updated.start_location;
+    this.applyConfig(updated);
+  }
+
+  private async chooseLocation() {
+    const epoch=++this.locationEpoch;
+    const current=()=>this.isConnected && this.locationEpoch===epoch;
+    const fail=()=>this.dispatchEvent(new CustomEvent("hass-notification",{
+      bubbles:true,composed:true,detail:{message:localize(this.currentHass!,"location_error")},
+    }));
+    try {
+      const dialog=await locationDialog(this.ownerDocument,this.currentHass!,this.config!.entity,detail=>{
+        if (!current()) return;
+        this.locationEpoch++;
+        const {item,navigateIds}=(detail??{}) as {item?:{can_expand?:boolean;can_play?:boolean;children?:unknown[];title?:string};navigateIds?:unknown[]};
+        if (!item?.can_expand || !Array.isArray(navigateIds) || !navigateIds.length) { fail(); return; }
+        // Playable containers can also be chosen with the + on a child.
+        // In that case the path still points to the parent.
+        if (item.can_play && !Array.isArray(item.children)) {
+          const child=mediaLocation(item);
+          if (child) this.saveLocation(child);
+          else fail();
+          return;
+        }
+        if (navigateIds.length===1) { this.saveLocation(); return; }
+        // Keep the requested ID, even when the response resolves a dynamic folder.
+        const location=mediaLocation(navigateIds.at(-1));
+        if (!location) { fail(); return; }
+        this.saveLocation(mediaLocation({...location,title:item.title??location.title}));
+      });
+      if (current()) this.dispatchEvent(dialog);
+    } catch { if (current()) fail(); }
   }
 
   private syncZoomField(visible:boolean, config:CardConfig, hass:Hass) {
@@ -163,6 +236,7 @@ class NativeCardEditor extends HTMLElement {
     const updated={...this.config,entity:value.entity};
     // An entity switch must not copy the other entity's computed defaults.
     if(value.entity!==this.config.entity){
+      delete updated.start_location;
       if(updated.view && this.currentHass && !supportsView(updated.view,this.currentHass,value.entity)) delete updated.view;
     } else if(isView(value.view) && value.view!==(this.config.view??"info")){
       if(value.view==="info")delete updated.view;

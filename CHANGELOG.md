@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.0-beta.1
+
+<!-- release-title: Open your dashboard directly in a playlist or folder -->
+
+If you always open the same folder to find your music, you can now start there.
+
+In the card editor, select **Browse media**, then **Choose location**. Open a folder, album or playlist and select it in Home Assistant’s media picker. Each card can start somewhere different, even on the same player.
+
+**Back** takes you to the library without changing your saved location. It also works if you delete the playlist. Use **Reset** in the editor to start at the library again.
+
+Existing cards keep their current behaviour. Available folders depend on your player. A current playlist works when the integration exposes it as a browsable location. The card does not track the live queue.
+
+For this beta, I’d love to hear which integration you use and whether the same location opens again after a dashboard reload.
+
 ## 0.7.0
 
 <!-- release-title: A little more room for Christmas -->

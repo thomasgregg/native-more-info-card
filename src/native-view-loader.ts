@@ -15,13 +15,13 @@ type Request = {
 // renders, receives a click, opens a dialog or touches an existing control.
 // These private entry points are version-sensitive. Verify the event contract
 // before using its importer, and let the card show Retry on any mismatch.
-async function requestView(doc: Document, view: View, hass: Hass, id: string) {
+async function navigationRequest(doc: Document, view: View, hass: Hass, id: string) {
   const win = doc.defaultView as (Window & { loadCardHelpers?: () => Promise<Helpers> });
   const registry = win.customElements;
   const spec = views[view];
   const media = view === "media_browser";
   const voice = view === "voice_assistants";
-  if (!media && registry.get(spec.tag)) return;
+
   if (!media && !voice && view !== "clean_areas") throw new Error("Missing native view");
   const owner = voice ? "entity-registry-settings-editor" : "more-info-" + id.split(".")[0];
   if (!registry.get(owner) && "domain" in spec) {
@@ -43,15 +43,40 @@ async function requestView(doc: Document, view: View, hass: Hass, id: string) {
     if (!media) Object.assign(control, { _i18n: { localize: hass.localize } });
   }
   start.call(control);
-  if (media) {
+  return { request, control };
+}
+
+function checkMedia(request:Request|undefined,id:string) {
     const params = request?.dialogParams;
     if (request?.dialogTag !== "dialog-media-player-browse" || params?.entityId !== id ||
         params.action !== "play" || typeof params.mediaPickedCallback !== "function") {
       throw new Error("Incompatible media browser");
     }
-    if (!registry.get(spec.tag)) await request.dialogImport?.();
+    return { ...request, pick: params.mediaPickedCallback };
+}
+
+export async function locationDialog(doc: Document, hass:Hass, id:string, picked:(detail:unknown)=>void) {
+  const {request} = await bounded(navigationRequest(doc,"media_browser",hass,id),8000);
+  const {dialogTag,dialogImport} = checkMedia(request,id);
+  if (!dialogImport) throw new Error("Missing browser importer");
+  await bounded(dialogImport(),8000);
+  if (!doc.defaultView?.customElements.get(dialogTag!)) throw new Error("Missing picker");
+  return new CustomEvent("show-dialog", {bubbles:true, composed:true, detail:{
+    dialogTag, dialogImport,
+    dialogParams:{entityId:id,action:"pick",accept:["directory"],mediaPickedCallback:picked},
+  }});
+}
+
+async function requestView(doc: Document, view: View, hass: Hass, id: string) {
+  const registry = doc.defaultView!.customElements;
+  const spec = views[view];
+  if (view !== "media_browser" && registry.get(spec.tag)) return;
+  const {request,control} = await navigationRequest(doc,view,hass,id);
+  if (view === "media_browser") {
+    const {pick} = checkMedia(request,id);
+    if (!registry.get(spec.tag)) await request!.dialogImport?.();
     if (!registry.get(spec.tag)) throw new Error("Missing browser");
-    const pick = params.mediaPickedCallback;
+
     // HA's callback owns playback, including TTS announcement semantics.
     // Supply the current API only at the time of an intentional selection.
     return (detail: unknown, current: Hass) => {

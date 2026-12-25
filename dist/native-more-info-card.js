@@ -1,3 +1,28 @@
+// src/media-location.ts
+function mediaId(value) {
+  if (typeof value === "string") return value;
+  return typeof value === "number" && Number.isSafeInteger(value) ? String(value) : void 0;
+}
+function safe(value) {
+  return !/[\u0000-\u001f]|(?:https?|blob|data|javascript|file):|[?#]|:\/\/[^/]*@|(?:access_token|authsig|signature|token)=/i.test(value);
+}
+function mediaLocation(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return;
+  const item = input;
+  const type = item.media_content_type;
+  const id = mediaId(item.media_content_id);
+  if (typeof type !== "string" || !type.trim() || !safe(type) || id === void 0 || !safe(id)) return;
+  const title = typeof item.title === "string" ? item.title.trim() : "";
+  return { media_content_type: type, media_content_id: id, ...title && safe(title) ? { title } : {} };
+}
+function sameLocation(a, b) {
+  return a?.media_content_type === b?.media_content_type && a?.media_content_id === b?.media_content_id;
+}
+function initialPath(location) {
+  const root = { media_content_id: void 0, media_content_type: void 0 };
+  return location ? [root, { media_content_id: location.media_content_id, media_content_type: location.media_content_type }] : [root];
+}
+
 // src/registry-updates.ts
 function watchOptions(hass, id, refresh) {
   let active = true;
@@ -151,13 +176,12 @@ function supportsView(view, hass, id) {
 }
 
 // src/native-view-loader.ts
-async function requestView(doc, view, hass, id) {
+async function navigationRequest(doc, view, hass, id) {
   const win = doc.defaultView;
   const registry = win.customElements;
   const spec = views[view];
   const media = view === "media_browser";
   const voice = view === "voice_assistants";
-  if (!media && registry.get(spec.tag)) return;
   if (!media && !voice && view !== "clean_areas") throw new Error("Missing native view");
   const owner = voice ? "entity-registry-settings-editor" : "more-info-" + id.split(".")[0];
   if (!registry.get(owner) && "domain" in spec) {
@@ -179,14 +203,36 @@ async function requestView(doc, view, hass, id) {
     if (!media) Object.assign(control, { _i18n: { localize: hass.localize } });
   }
   start.call(control);
-  if (media) {
-    const params = request?.dialogParams;
-    if (request?.dialogTag !== "dialog-media-player-browse" || params?.entityId !== id || params.action !== "play" || typeof params.mediaPickedCallback !== "function") {
-      throw new Error("Incompatible media browser");
-    }
+  return { request, control };
+}
+function checkMedia(request, id) {
+  const params = request?.dialogParams;
+  if (request?.dialogTag !== "dialog-media-player-browse" || params?.entityId !== id || params.action !== "play" || typeof params.mediaPickedCallback !== "function") {
+    throw new Error("Incompatible media browser");
+  }
+  return { ...request, pick: params.mediaPickedCallback };
+}
+async function locationDialog(doc, hass, id, picked) {
+  const { request } = await bounded(navigationRequest(doc, "media_browser", hass, id), 8e3);
+  const { dialogTag, dialogImport } = checkMedia(request, id);
+  if (!dialogImport) throw new Error("Missing browser importer");
+  await bounded(dialogImport(), 8e3);
+  if (!doc.defaultView?.customElements.get(dialogTag)) throw new Error("Missing picker");
+  return new CustomEvent("show-dialog", { bubbles: true, composed: true, detail: {
+    dialogTag,
+    dialogImport,
+    dialogParams: { entityId: id, action: "pick", accept: ["directory"], mediaPickedCallback: picked }
+  } });
+}
+async function requestView(doc, view, hass, id) {
+  const registry = doc.defaultView.customElements;
+  const spec = views[view];
+  if (view !== "media_browser" && registry.get(spec.tag)) return;
+  const { request, control } = await navigationRequest(doc, view, hass, id);
+  if (view === "media_browser") {
+    const { pick } = checkMedia(request, id);
     if (!registry.get(spec.tag)) await request.dialogImport?.();
     if (!registry.get(spec.tag)) throw new Error("Missing browser");
-    const pick = params.mediaPickedCallback;
     return (detail, current) => {
       Object.assign(control, { _api: current });
       try {
@@ -209,6 +255,11 @@ var en_default = {
   view: "View",
   zoom: "Zoom",
   info: "More Info (default)",
+  start_location: "Starting location",
+  media_library: "Media library",
+  choose_location: "Choose location",
+  reset_location: "Reset",
+  location_error: "Could not save this location. Choose a browsable folder with a persistent ID.",
   media_browser: "Media browser",
   clean_areas: "Clean areas",
   history: "History & activity",
@@ -251,6 +302,11 @@ var de_default = {
   view: "Ansicht",
   zoom: "Zoom",
   info: "Detailansicht (Standard)",
+  start_location: "Startort",
+  media_library: "Mediathek",
+  choose_location: "Ort ausw\xE4hlen",
+  reset_location: "Zur\xFCcksetzen",
+  location_error: "Dieser Ort konnte nicht gespeichert werden. W\xE4hle einen Ordner mit einer dauerhaften ID.",
   media_browser: "Medienbrowser",
   clean_areas: "Bereiche reinigen",
   history: "Verlauf und Aktivit\xE4t",
@@ -293,6 +349,11 @@ var fr_default = {
   view: "Vue",
   zoom: "Zoom",
   info: "Plus d\u2019informations (par d\xE9faut)",
+  start_location: "Emplacement de d\xE9part",
+  media_library: "M\xE9diath\xE8que",
+  choose_location: "Choisir un emplacement",
+  reset_location: "R\xE9initialiser",
+  location_error: "Impossible d\u2019enregistrer cet emplacement. Choisissez un dossier avec un identifiant permanent.",
   media_browser: "Navigateur de m\xE9dias",
   clean_areas: "Nettoyer des pi\xE8ces",
   history: "Historique et activit\xE9",
@@ -368,7 +429,7 @@ function localize(hass, key) {
 
 // src/native-view-adapter.ts
 var MEDIA_VIEWPORT = "min(65dvh, 30rem)";
-function createAlternate(body, name, id, hass, pick, current) {
+function createAlternate(body, name, id, hass, pick, current, resumePath, restart, location) {
   const doc = body.ownerDocument;
   const spec = views[name];
   const el = doc.createElement(spec.tag);
@@ -390,7 +451,8 @@ function createAlternate(body, name, id, hass, pick, current) {
   if (name === "media_browser") {
     if (!pick || !("navigateIds" in el) || !("action" in el)) throw new Error("Missing browser API");
     const browser = el;
-    Object.assign(browser, { action: "play", navigateIds: [{ media_content_id: void 0, media_content_type: void 0 }] });
+    Object.assign(browser, { action: "play", navigateIds: resumePath ?? initialPath(location) });
+    let pending2 = true;
     browser.style.height = MEDIA_VIEWPORT;
     const back = doc.createElement("ha-button");
     back.setAttribute("appearance", "plain");
@@ -398,12 +460,16 @@ function createAlternate(body, name, id, hass, pick, current) {
       if (browser.navigateIds.length < 2) back.remove();
       else if (!back.isConnected) {
         back.textContent = localize(current() ?? hass, "back");
-        body.insertBefore(back, browser);
+        body.insertBefore(back, browser.parentNode === body ? browser : null);
       }
     };
+    updateBack();
     back.addEventListener("click", () => {
       if (!current() || browser.navigateIds.length < 2) return;
-      browser.navigateIds = browser.navigateIds.slice(0, -1);
+      const path = browser.navigateIds.slice(0, -1);
+      if (pending2 || location && path.length === 1) return restart(path);
+      pending2 = true;
+      browser.navigateIds = path;
       updateBack();
     });
     browser.addEventListener("media-browsed", (event) => {
@@ -411,6 +477,7 @@ function createAlternate(body, name, id, hass, pick, current) {
       const { ids, current: item } = event.detail ?? {};
       if (!browser.isConnected || !Array.isArray(ids) || !ids.length) return;
       if (item && ids !== browser.navigateIds) return;
+      pending2 = !item;
       browser.navigateIds = ids;
       updateBack();
     });
@@ -418,9 +485,11 @@ function createAlternate(body, name, id, hass, pick, current) {
       event.stopPropagation();
       const api = current();
       const detail = event.detail;
-      if (!api || !browser.isConnected || typeof detail?.item?.media_content_id !== "string" || typeof detail.item.media_content_type !== "string") return;
+      const contentId = mediaId(detail?.item?.media_content_id);
+      if (!api || !browser.isConnected || contentId === void 0 || typeof detail.item.media_content_type !== "string") return;
+      const selection = contentId === detail.item.media_content_id ? detail : { ...detail, item: { ...detail.item, media_content_id: contentId } };
       try {
-        await pick(detail, api);
+        await pick(selection, api);
       } catch {
         if (current()) browser.dispatchEvent(new CustomEvent("hass-notification", {
           detail: { message: localize(api, "play_error") },
@@ -525,6 +594,11 @@ function validateConfig(input, allowPickerDraft = false) {
   }
   if (config.details !== void 0 && !isDetailsMode(config.details)) {
     throw new Error("details must be hidden, collapsed or expanded.");
+  }
+  if (config.start_location !== void 0) {
+    const location = mediaLocation(config.start_location);
+    if (!location) throw new Error("start_location requires a media_content_type and a persistent media_content_id.");
+    return { ...config, start_location: location };
   }
   return { ...config };
 }
@@ -1373,6 +1447,9 @@ var NativeCardEditor = class extends HTMLElement {
   selectionForm;
   form;
   zoomField;
+  locationRow;
+  locationKey = "";
+  locationEpoch = 0;
   displayedZoom;
   available = [];
   selectionKey = "";
@@ -1399,6 +1476,7 @@ var NativeCardEditor = class extends HTMLElement {
   disconnectedCallback() {
     this.unwatch?.();
     this.epoch++;
+    this.locationEpoch++;
     this.lookupKey = void 0;
   }
   sync() {
@@ -1415,6 +1493,7 @@ var NativeCardEditor = class extends HTMLElement {
     }
     const info = (config.view ?? "info") === "info";
     this.syncSelection(this.selectionForm, config, hass);
+    this.syncLocation(config, hass);
     this.syncZoomField(!!config.entity, config, hass);
     const ready = info && !!hass.states[config.entity] && hass.connected !== false && hass.connection?.connected !== false;
     if (this.lookupKey !== config.entity || this.connection !== hass.connection || this.lookupReady !== ready) {
@@ -1470,6 +1549,81 @@ var NativeCardEditor = class extends HTMLElement {
     const view = config.view ?? "info";
     if (form.data?.entity !== config.entity || form.data?.view !== view) form.data = { entity: config.entity, view };
   }
+  syncLocation(config, hass) {
+    const visible = config.view === "media_browser";
+    const enabled = visible && supportsView("media_browser", hass, config.entity) && hass.states[config.entity]?.state !== "unavailable" && hass.connected !== false && hass.connection?.connected !== false;
+    const location = mediaLocation(config.start_location);
+    const key = JSON.stringify([visible, enabled, config.entity, location, languageOf(hass), hass.user?.id]);
+    if (key === this.locationKey && this.connection === hass.connection) return;
+    this.locationKey = key;
+    this.locationEpoch++;
+    this.locationRow?.remove();
+    if (!visible) return;
+    const row = this.locationRow = this.ownerDocument.createElement("div");
+    const label = this.ownerDocument.createElement("div");
+    const title = location ? location.title || location.media_content_id || location.media_content_type : localize(hass, "media_library");
+    label.textContent = localize(hass, "start_location") + " \xB7 " + title;
+    row.append(label);
+    const button = (message, click) => {
+      const el = this.ownerDocument.createElement("ha-button");
+      el.setAttribute("appearance", "plain");
+      el.textContent = localize(hass, message);
+      el.addEventListener("click", click);
+      row.append(el);
+      return el;
+    };
+    button("choose_location", () => {
+      if (enabled) void this.chooseLocation();
+    }).toggleAttribute("disabled", !enabled);
+    if (config.start_location) button("reset_location", () => this.saveLocation());
+    this.selectionForm.after(row);
+  }
+  saveLocation(location) {
+    if (!this.config) return;
+    const updated = { ...this.config };
+    if (location) updated.start_location = location;
+    else delete updated.start_location;
+    this.applyConfig(updated);
+  }
+  async chooseLocation() {
+    const epoch = ++this.locationEpoch;
+    const current = () => this.isConnected && this.locationEpoch === epoch;
+    const fail = () => this.dispatchEvent(new CustomEvent("hass-notification", {
+      bubbles: true,
+      composed: true,
+      detail: { message: localize(this.currentHass, "location_error") }
+    }));
+    try {
+      const dialog = await locationDialog(this.ownerDocument, this.currentHass, this.config.entity, (detail) => {
+        if (!current()) return;
+        this.locationEpoch++;
+        const { item, navigateIds } = detail ?? {};
+        if (!item?.can_expand || !Array.isArray(navigateIds) || !navigateIds.length) {
+          fail();
+          return;
+        }
+        if (item.can_play && !Array.isArray(item.children)) {
+          const child2 = mediaLocation(item);
+          if (child2) this.saveLocation(child2);
+          else fail();
+          return;
+        }
+        if (navigateIds.length === 1) {
+          this.saveLocation();
+          return;
+        }
+        const location = mediaLocation(navigateIds.at(-1));
+        if (!location) {
+          fail();
+          return;
+        }
+        this.saveLocation(mediaLocation({ ...location, title: item.title ?? location.title }));
+      });
+      if (current()) this.dispatchEvent(dialog);
+    } catch {
+      if (current()) fail();
+    }
+  }
   syncZoomField(visible, config, hass) {
     if (!this.zoomField && visible) {
       const field2 = this.zoomField = this.ownerDocument.createElement("ha-input");
@@ -1524,6 +1678,7 @@ var NativeCardEditor = class extends HTMLElement {
     if (!value || !this.config || !isEntityId(value.entity)) return;
     const updated = { ...this.config, entity: value.entity };
     if (value.entity !== this.config.entity) {
+      delete updated.start_location;
       if (updated.view && this.currentHass && !supportsView(updated.view, this.currentHass, value.entity)) delete updated.view;
     } else if (isView(value.view) && value.view !== (this.config.view ?? "info")) {
       if (value.view === "info") delete updated.view;
@@ -1709,6 +1864,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
   body;
   native;
   alternate;
+  resumeMediaPath;
   viewer;
   stopWatchingOptions;
   camera;
@@ -1749,7 +1905,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
   }
   setConfig(input) {
     const config = validateConfig(input, true);
-    if (this.config?.entity !== config.entity || (this.config?.view ?? "info") !== (config.view ?? "info")) {
+    if (this.config?.entity !== config.entity || (this.config?.view ?? "info") !== (config.view ?? "info") || config.view === "media_browser" && !sameLocation(this.config?.start_location, config.start_location)) {
       this.reset();
       this.minRows = void 0;
       this.minColumns = void 0;
@@ -1902,6 +2058,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.body?.replaceChildren();
     this.native = void 0;
     this.alternate = void 0;
+    this.resumeMediaPath = void 0;
     this.viewer = void 0;
     if (this.body) this.body.inert = false;
     this.heading?.style.removeProperty("padding-block-end");
@@ -2111,8 +2268,17 @@ var NativeMoreInfoCard = class extends HTMLElement {
           id,
           this.currentHass,
           pick,
-          () => current() && !this.isPreview && this.alternate === element ? this.currentHass : void 0
+          () => current() && !this.isPreview && this.alternate === element ? this.currentHass : void 0,
+          this.resumeMediaPath,
+          (path) => {
+            if (!current() || this.alternate !== element || this.isPreview) return;
+            this.reset();
+            this.resumeMediaPath = path;
+            this.render();
+          },
+          this.config?.start_location
         );
+        this.resumeMediaPath = void 0;
         if ("entry" in spec) element.entry = entry;
         this.alternate = element;
         body.inert = this.isPreview;
@@ -2172,6 +2338,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
       this.body?.replaceChildren();
       this.native = void 0;
       this.alternate = void 0;
+      this.resumeMediaPath = void 0;
       this.render();
     });
   }

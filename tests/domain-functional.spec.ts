@@ -75,7 +75,7 @@ test("native commands, state-dependent controls and visibility across simulated 
     await card.evaluate((el:any,cfg)=>el.setConfig(cfg),config);
     await expect(card.locator(":scope > ha-card")).toHaveCSS("zoom","1");
   };
-  const browse = choose("media_player",s=>(s.attributes.supported_features & 131072)!==0);
+  const browse = choose("media_player",s=>s.entity_id!=="media_player.bookmark_lab" && (s.attributes.supported_features & 131072)!==0);
   await showView(browse,"media_browser","ha-media-player-browse");
   const browser=card.locator("ha-media-player-browse");
   await expect(browser).toHaveJSProperty("entityId",browse);
@@ -110,6 +110,41 @@ test("native commands, state-dependent controls and visibility across simulated 
     ["media_player","play_media",{entity_id:browse,media_content_id:"song-1",media_content_type:"music"}],
     ["media_player","play_media",{entity_id:browse,media_content_id:"media-source://tts/demo",media_content_type:"provider",announce:true}],
   ]);
+  // Use HA's actual directory picker, native browser and websocket round trip.
+  const lab=choose("media_player",s=>s.entity_id==="media_player.bookmark_lab");
+  await card.evaluate((el:any,entity)=>{
+    const editor:any=document.createElement("native-more-info-card-editor");
+    editor.hass=el.hass;
+    editor.setConfig({entity,view:"media_browser"});
+    editor.addEventListener("config-changed",(ev:any)=>el.setConfig(ev.detail.config));
+    el.parentElement.append(editor);
+  },lab);
+  const editor=page.locator("native-more-info-card-editor");
+  await editor.getByText("Choose location",{exact:true}).click();
+  const picker=page.locator("dialog-media-player-browse ha-media-player-browse");
+  await expect(picker).toHaveJSProperty("action","pick");
+  for (const name of ["My folders","Current playlists"]) {
+    await picker.locator(".content .title").filter({hasText:name}).first().click();
+    await expect(picker.locator(".header h1.title")).toHaveText(name);
+  }
+  await picker.locator(".header-content ha-button").click();
+  await expect(picker).toBeHidden();
+  await expect(editor).toContainText("Current playlists");
+  await expect(browser.locator(".content")).toContainText("Morning train");
+  const back=card.getByText("Back",{exact:true});
+  await back.click();
+  await expect(browser.locator(".content")).toContainText("My folders");
+  await expect(back).toHaveCount(0);
+  await expect(editor).toContainText("Current playlists");
+  await card.evaluate((el:any,entity)=>el.setConfig({entity,view:"media_browser",
+    start_location:{media_content_type:"directory",media_content_id:"deleted"}}),lab);
+  await expect(browser.locator("ha-alert")).toBeVisible();
+  await back.click();
+  await expect(browser.locator(".content")).toContainText("My folders");
+  await editor.getByText("Reset",{exact:true}).click();
+  await expect(editor).toContainText("Media library");
+  await editor.evaluate(el=>el.remove());
+  expect(calls.slice(baseline)).toEqual([]);
   const cleaner = choose("vacuum",s=>s.entity_id.includes("ground_floor"));
   await showView(cleaner,"clean_areas","ha-more-info-view-vacuum-clean-areas",true);
   await expect(card.locator("ha-more-info-view-vacuum-clean-areas")).toBeVisible();

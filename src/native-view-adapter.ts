@@ -1,3 +1,4 @@
+import { initialPath, mediaId, type MediaLocation } from "./media-location.ts";
 import { localize } from "./localize.ts";
 import { views, type View } from "./native-views.ts";
 import type { Hass } from "./types.ts";
@@ -17,6 +18,7 @@ type Browser = NativeView & { navigateIds: unknown[] };
 export function createAlternate(
   body: HTMLElement, name: Exclude<View,"info">, id: string, hass: Hass,
   pick: Awaited<ReturnType<typeof loadView>>, current: () => Hass | undefined,
+  resumePath: unknown[] | undefined, restart: (path: unknown[]) => void, location?: MediaLocation,
 ): NativeView {
   const doc = body.ownerDocument;
   const spec = views[name];
@@ -39,7 +41,8 @@ export function createAlternate(
   if (name === "media_browser") {
     if (!pick || !("navigateIds" in el) || !("action" in el)) throw new Error("Missing browser API");
     const browser = el as Browser;
-    Object.assign(browser, { action:"play", navigateIds:[{media_content_id:undefined,media_content_type:undefined}] });
+    Object.assign(browser, { action:"play", navigateIds:resumePath ?? initialPath(location) });
+    let pending = true;
     // HA virtualizes the library and needs a definite viewport. Only its
     // own scroller scrolls. The card adds no scrolling container.
     browser.style.height = MEDIA_VIEWPORT;
@@ -49,12 +52,19 @@ export function createAlternate(
       if (browser.navigateIds.length < 2) back.remove();
       else if (!back.isConnected) {
         back.textContent = localize(current() ?? hass,"back");
-        body.insertBefore(back,browser);
+        body.insertBefore(back,browser.parentNode === body ? browser : null);
       }
     };
+    // A failed initial browse never emits media-browsed. Back must already exist.
+    updateBack();
     back.addEventListener("click", () => {
       if (!current() || browser.navigateIds.length < 2) return;
-      browser.navigateIds = browser.navigateIds.slice(0,-1);
+      const path = browser.navigateIds.slice(0,-1);
+      // HA caches the previous item. During a load or after an error it may
+      // not exist yet. Detach the old browser so late results cannot win.
+      if (pending || (location && path.length === 1)) return restart(path);
+      pending = true;
+      browser.navigateIds = path;
       updateBack();
     });
     browser.addEventListener("media-browsed", event => {
@@ -64,6 +74,7 @@ export function createAlternate(
       // A load result echoes its original array. A late result must not
       // navigate the user to a folder they have already left.
       if (item && ids !== browser.navigateIds) return;
+      pending = !item;
       browser.navigateIds = ids;
       updateBack();
     });
@@ -71,9 +82,12 @@ export function createAlternate(
       event.stopPropagation();
       const api = current();
       const detail = (event as CustomEvent).detail;
-      if (!api || !browser.isConnected || typeof detail?.item?.media_content_id !== "string" ||
+      const contentId = mediaId(detail?.item?.media_content_id);
+      if (!api || !browser.isConnected || contentId === undefined ||
           typeof detail.item.media_content_type !== "string") return;
-      try { await pick(detail,api); }
+      const selection = contentId === detail.item.media_content_id ? detail :
+        {...detail, item:{...detail.item,media_content_id:contentId}};
+      try { await pick(selection,api); }
       catch {
         if (current()) browser.dispatchEvent(new CustomEvent("hass-notification", {
           detail:{message:localize(api,"play_error")}, bubbles:true, composed:true,

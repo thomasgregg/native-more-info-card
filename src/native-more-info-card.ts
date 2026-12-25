@@ -1,3 +1,4 @@
+import { sameLocation } from "./media-location.ts";
 import { watchOptions } from "./registry-updates.ts";
 import { supportsView, views } from "./native-views.ts";
 import { loadView } from "./native-view-loader.ts";
@@ -33,6 +34,7 @@ class NativeMoreInfoCard extends HTMLElement {
   private body?: HTMLElement;
   private native?: NativeInfo;
   private alternate?: NativeView;
+  private resumeMediaPath?: unknown[];
   private viewer?: string;
   private stopWatchingOptions?: () => void;
   private camera?: CameraPreview;
@@ -75,7 +77,12 @@ class NativeMoreInfoCard extends HTMLElement {
     // HA sets preview only after setConfig. An empty picker draft must
     // show a prompt without mounting a device or choosing one on refresh.
     const config = validateConfig(input, true);
-    if (this.config?.entity !== config.entity || (this.config?.view??"info") !== (config.view??"info")) { this.reset(); this.minRows = undefined; this.minColumns = undefined; }
+    if (this.config?.entity !== config.entity || (this.config?.view??"info") !== (config.view??"info") ||
+        (config.view === "media_browser" && !sameLocation(this.config?.start_location,config.start_location))) {
+      this.reset();
+      this.minRows = undefined;
+      this.minColumns = undefined;
+    }
     if (this.inputConfig !== input) {
       releasePreviewSize(this,this.inputConfig);
       this.resizeObserver?.disconnect();
@@ -236,6 +243,7 @@ class NativeMoreInfoCard extends HTMLElement {
     this.body?.replaceChildren();
     this.native = undefined;
     this.alternate = undefined;
+    this.resumeMediaPath = undefined;
     this.viewer = undefined;
     if (this.body) this.body.inert = false;
     this.heading?.style.removeProperty("padding-block-end");
@@ -439,7 +447,14 @@ class NativeMoreInfoCard extends HTMLElement {
         if (view === "voice_assistants" && !entry) throw new Error("Missing registry entry");
         const body = this.body!;
         const element = createAlternate(body,view,id,this.currentHass!,pick,
-          () => current() && !this.isPreview && this.alternate === element ? this.currentHass : undefined);
+          () => current() && !this.isPreview && this.alternate === element ? this.currentHass : undefined,
+          this.resumeMediaPath, path => {
+            if (!current() || this.alternate !== element || this.isPreview) return;
+            this.reset();
+            this.resumeMediaPath = path;
+            this.render();
+          }, this.config?.start_location);
+        this.resumeMediaPath = undefined;
         if ("entry" in spec) element.entry = entry;
         this.alternate = element;
         body.inert = this.isPreview;
@@ -499,6 +514,7 @@ class NativeMoreInfoCard extends HTMLElement {
       this.body?.replaceChildren();
       this.native = undefined;
       this.alternate = undefined;
+      this.resumeMediaPath = undefined;
       this.render();
     });
   }

@@ -77,6 +77,7 @@ Choose an entity and a [view](#choose-a-view). The default **More Info** view le
 | --- | --- | --- |
 | `entity` | Required | Selects the Home Assistant entity. |
 | `view` | `info` | Selects the [primary view](#choose-a-view) that fills the card. |
+| `start_location` | Media library | Optional [starting folder or playlist](#browse-media) for `media_browser`. |
 | `zoom` | `100` | [Scales the card’s contents](#per-card-zoom) by a positive whole percentage. |
 | `show_name` | `false` | Shows a title above the controls. |
 | `name` | Entity name | Overrides the title on this card when Show name is on. |
@@ -259,7 +260,11 @@ details: collapsed
 
 #### Browse media
 
-Browse folders and play tracks directly on the dashboard. **Back** takes you up one folder inside the card.
+Open a favourite playlist or folder directly on your dashboard. Select **Browse media** in the editor, click **Choose location**, open a folder and select it in Home Assistant’s media picker. Choosing a location does not start playback. Tapping a track on the dashboard can play it immediately.
+
+The card starts at the library by default. **Back** goes up one level inside the card. From a saved starting location it goes straight to the library, even if the folder was deleted. Your choice stays saved until you select another location, click **Reset** or change the player in the editor.
+
+Only locations the player exposes for browsing are available. If your integration offers **Current playlists** as a folder, you can select it. The card does not follow the playback queue or poll for changes.
 
 <p align="center">
   <img src="docs/images/media-browser.png" alt="Kitchen speaker showing the media folders on the left and the tracks in Acoustic mornings on the right." width="840">
@@ -274,6 +279,23 @@ entity: media_player.kitchen
 view: media_browser
 show_name: true
 name: Kitchen speaker
+```
+
+</details>
+
+<details>
+<summary>Show YAML with a starting location</summary>
+
+Use the type and ID from your player. The example below illustrates a local media folder. The optional title is a label for the editor. Omit URLs, credentials and temporary links from dashboard YAML.
+
+```yaml
+type: custom:native-more-info-card
+entity: media_player.kitchen
+view: media_browser
+start_location:
+  media_content_type: directory
+  media_content_id: media-source://media_source/local/Podcasts
+  title: Podcasts
 ```
 
 </details>

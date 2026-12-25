@@ -49,7 +49,7 @@ test("By card mounts an inert preview even without the preview property",async({
     document.body.append(picker);
     const hass=w.hassFor();
     hass.states["cover.a"].attributes={device_class:"shutter",supported_features:15};
-    const card=w.card=document.createElement("native-more-info-card") as any;
+    const card:any=w.card=document.createElement("native-more-info-card") as any;
     card.setConfig(card.constructor.getStubConfig(hass,["cover.a"],[]));
     card.hass=hass;
     root.append(card);
@@ -986,4 +986,75 @@ test("restricted views disappear when permissions or Companion capabilities chan
   await expect(page.locator("ha-more-info-add-to")).toHaveJSProperty("entityId","cover.a");
   await guest(false);
   await expect(views).toHaveCount(0);
+});
+
+test("starting location is per card, never plays on selection and ignores stale picker results",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.defineNative();
+    w.plays=[];
+    customElements.define("ha-media-player-browse",class extends HTMLElement {
+      action=""; navigateIds=[]; entityId="";
+    });
+    customElements.define("dialog-media-player-browse",class extends HTMLElement {});
+    customElements.define("more-info-media_player",class extends HTMLElement {
+      stateObj:any;
+      _showBrowseMedia(){
+        this.dispatchEvent(new CustomEvent("show-dialog",{detail:{
+          dialogTag:"dialog-media-player-browse",dialogImport:async()=>{},
+          dialogParams:{action:"play",entityId:this.stateObj.entity_id,
+            mediaPickedCallback:async(d:any)=>w.plays.push(d.item.media_content_id)}
+        }}));
+      }
+    });
+    const h=w.hassFor();
+    for (const id of ["media_player.a","media_player.b"]) h.states[id]={entity_id:id,state:"idle",attributes:{supported_features:131072}};
+    const card:any=w.card=document.createElement("native-more-info-card");
+    const other=document.createElement("native-more-info-card");
+    const ed:any=w.ed=document.createElement("native-more-info-card-editor");
+    w.cfg={entity:"media_player.a",view:"media_browser",zoom:85};
+    for (const el of [card,other,ed]) {el.hass=h;el.setConfig(w.cfg);document.body.append(el);}
+    ed.addEventListener("show-dialog",(e:any)=>w.dialog=e.detail.dialogParams);
+    ed.addEventListener("config-changed",(e:any)=>{w.cfg=e.detail.config;card.setConfig(w.cfg);});
+    w.locationPick=()=>w.dialog.mediaPickedCallback({
+      item:{can_expand:true,title:"My mix",media_content_id:"temporary",children:[]},
+      navigateIds:[{},{media_content_type:"playlist",media_content_id:"",thumbnail:"private"}]});
+    w.select=(value:any)=>ed.querySelector(".card-selection").dispatchEvent(new CustomEvent("value-changed",
+      {detail:{value:{entity:w.cfg.entity,...value}}}));
+  });
+  const choose=page.getByText("Choose location",{exact:true});
+  await choose.click();
+  await expect.poll(()=>page.evaluate(()=>(window as any).dialog?.action)).toBe("pick");
+  await page.evaluate(()=> (window as any).locationPick());
+  const browsers=page.locator("ha-media-player-browse");
+  await expect(browsers).toHaveCount(2);
+  const lengths=()=>browsers.evaluateAll(els=>els.map((el:any)=>el.navigateIds.length));
+  await expect.poll(lengths).toEqual([2,1]);
+  const start={media_content_type:"playlist",media_content_id:"",title:"My mix"};
+  expect(await page.evaluate(()=>(window as any).cfg.start_location)).toEqual(start);
+  await browsers.first().evaluate((el:any)=>{
+    const w=window as any;
+    w.oldBrowser=el;
+    w.play=(b:any)=>b.dispatchEvent(new CustomEvent("media-picked",{detail:{item:{media_content_id:0,media_content_type:"music"}}}));
+    w.card.hass={...w.card.hass};
+  });
+  await page.getByText("Back",{exact:true}).click();
+  await expect.poll(lengths).toEqual([1,1]);
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.play(w.oldBrowser);
+    w.card.setConfig({...w.cfg,name:"Another label"});
+    w.oldBrowser.dispatchEvent(new CustomEvent("media-browsed",{detail:{ids:w.oldBrowser.navigateIds,current:{}}}));
+  });
+  expect(await lengths()).toEqual([1,1]);
+  expect(await page.evaluate(()=>(window as any).plays)).toEqual([]);
+  await browsers.first().evaluate(el=>(window as any).play(el));
+  expect(await page.evaluate(()=>(window as any).plays)).toEqual(["0"]);
+  await page.evaluate(()=>{const w=window as any; w.select({view:"info"});w.select({view:"media_browser"});w.dialog=null;});
+  await expect.poll(lengths).toEqual([2,1]);
+  await choose.click();
+  await expect.poll(()=>page.evaluate(()=>(window as any).dialog?.entityId)).toBe("media_player.a");
+  await page.evaluate(()=>{const w=window as any;w.select({entity:"media_player.b"});w.locationPick();});
+  expect(await page.evaluate(()=>(window as any).cfg)).toEqual({entity:"media_player.b",view:"media_browser",zoom:85});
+  await expect.poll(lengths).toEqual([1,1]);
 });

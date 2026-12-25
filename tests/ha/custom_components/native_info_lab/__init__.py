@@ -14,6 +14,12 @@ from homeassistant.components.image import ImageEntity
 from homeassistant.components.image.const import DATA_COMPONENT as IMAGE_COMPONENT
 from homeassistant.components.infrared.const import DATA_COMPONENT as IR_COMPONENT
 from homeassistant.components.infrared.entity import InfraredReceiverEntity
+from homeassistant.components.media_player import BrowseError, BrowseMedia, MediaPlayerEntity
+from homeassistant.components.media_player.const import (
+    DATA_COMPONENT as MEDIA_COMPONENT,
+    MediaPlayerEntityFeature,
+    MediaPlayerState,
+)
 from homeassistant.components.radio_frequency.const import DATA_COMPONENT as RF_COMPONENT
 from homeassistant.components.radio_frequency.entity import RadioFrequencyReceiverEntity
 from homeassistant.components.tag import async_scan_tag
@@ -27,6 +33,38 @@ from homeassistant.util import dt
 
 # One valid tiny PNG, no external traffic or hardware.
 PNG = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=")
+
+class LabPlayer(MediaPlayerEntity):
+    """Silent, deterministic library for the real frontend picker."""
+    _attr_name = "Bookmark Lab"
+    _attr_unique_id = "bookmark_lab"
+    _attr_should_poll = False
+    _attr_supported_features = MediaPlayerEntityFeature.BROWSE_MEDIA | MediaPlayerEntityFeature.PLAY_MEDIA
+    _attr_state = MediaPlayerState.IDLE
+
+    async def async_browse_media(self, media_content_type=None, media_content_id=None):
+        def folder(title, kind, key, children=None):
+            return BrowseMedia(
+                media_class="directory", media_content_type=kind, media_content_id=key,
+                title=title, can_play=False, can_expand=True, children=children,
+                children_media_class="track" if kind == "current" else "directory",
+            )
+
+        if media_content_id == "deleted":
+            raise BrowseError("The saved folder has been removed")
+        if media_content_type == "current" and media_content_id == "":
+            return folder("Current playlists", "current", "", [
+                BrowseMedia(media_class="track", media_content_type="music", media_content_id="0",
+                            title="Morning train", can_play=True, can_expand=False)
+            ])
+        if media_content_id == "shelf":
+            return folder("My folders", "directory", "shelf", [
+                folder("Current playlists", "current", "")
+            ])
+        return folder("Library", "directory", "root", [
+            folder("My folders", "directory", "shelf")
+        ])
+
 
 class LabImage(ImageEntity):
     _attr_name = "Audit Image"
@@ -108,6 +146,8 @@ class LabWakeWord(WakeWordDetectionEntity):
 
 async def async_setup(hass, config):
     """Use actual HA entity implementations, services and subscriptions."""
+    if hass.config.path().rstrip("/").endswith("/functional"):
+        await hass.data[MEDIA_COMPONENT].async_add_entities([LabPlayer()])
     await async_scan_tag(hass, "audit_tag", None)
     # Use local state fixtures for the hardware hub and external task account.
     hass.states.async_set("homematic.audit_hub", "0", {"friendly_name": "Audit hub"})

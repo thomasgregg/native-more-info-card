@@ -278,3 +278,19 @@ test("preserve explicit HA grid limits and read only numeric row requests",()=>{
     assert.equal(requestedRows({entity,grid_options:{rows}}),undefined);
   }
 });
+
+test("start_location stores only persistent browse identifiers and a safe display title",()=>{
+  const base={entity:"media_player.a",view:"media_browser"};
+  const current={media_content_type:"current",media_content_id:""};
+  const config=validateConfig({...base,start_location:{...current,children:[{}],thumbnail:"https://example.com",title:" Current playlists "}});
+  assert.deepEqual(config.start_location,{...current,title:"Current playlists"});
+  assert.deepEqual(validateConfig({...base,start_location:{...current,media_content_id:0}}).start_location,
+    {...current,media_content_id:"0"});
+  for(const id of ["media-source://media_source/local/Podcasts","library://playlist/7","some folder/冬"]) {
+    assert.equal(validateConfig({...base,start_location:{...current,media_content_id:id}}).start_location?.media_content_id,id);
+  }
+  for(const invalid of [null,[],{},7,"", {media_content_type:"directory"}, {...current,media_content_type:"  "},
+    ...[{},false,1.5,"https://host/file","/api/item?authSig=private","data:payload","token=secret"].map(media_content_id=>({...current,media_content_id}))]){
+    assert.throws(()=>validateConfig({...base,start_location:invalid}),/start_location/);
+  }
+});

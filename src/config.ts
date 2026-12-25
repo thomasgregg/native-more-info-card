@@ -1,3 +1,4 @@
+import { mediaLocation } from "./media-location.ts";
 import { isView } from "./native-views.ts";
 import type { CardConfig, DetailsMode } from "./types.ts";
 import { VISIBILITY_OPTIONS } from "./visibility.ts";
@@ -31,6 +32,11 @@ export function validateConfig(input: unknown, allowPickerDraft = false): CardCo
   }
   if (config.details !== undefined && !isDetailsMode(config.details)) {
     throw new Error("details must be hidden, collapsed or expanded.");
+  }
+  if (config.start_location !== undefined) {
+    const location = mediaLocation(config.start_location);
+    if (!location) throw new Error("start_location requires a media_content_type and a persistent media_content_id.");
+    return { ...config, start_location:location };
   }
   return { ...config };
 }
