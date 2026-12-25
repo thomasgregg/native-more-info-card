@@ -13,7 +13,7 @@ FOLDERS = ["Acoustic mornings", "Weekend drive", "Evening session"]
 
 
 class Kitchen(MediaPlayerEntity):
-    _attr_name = "Kitchen"
+    _attr_name = "Kitchen Speaker"
     _attr_unique_id = "music_view_kitchen"
     _attr_should_poll = False
     _attr_supported_features = (F.PLAY | F.PAUSE | F.PLAY_MEDIA | F.BROWSE_MEDIA

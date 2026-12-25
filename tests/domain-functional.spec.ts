@@ -396,8 +396,8 @@ test("native commands, state-dependent controls and visibility across simulated 
     const player = page.locator("more-info-media_player").first();
     const library = page.locator("ha-media-player-browse").first();
     const song = "Morning Ferry";
-    const album = library.getByText("Acoustic mornings",{exact:true}).first();
-    const track = library.getByText(song,{exact:true}).first();
+    const album = library.getByText("Acoustic mornings",{exact:true}).and(library.locator('.title')).first();
+    const track = library.getByText(song,{exact:true}).and(library.locator('.title')).first();
     const capture = async (label:string) => {
       await page.mouse.move(2,2);
       await page.evaluate(()=>document.fonts.ready);
@@ -420,12 +420,12 @@ test("native commands, state-dependent controls and visibility across simulated 
       await album.click();
       await expect(track).toBeVisible();
       await track.click();
-      const kitchen = () => getState("media_player.kitchen");
+      const kitchen = () => getState("media_player.kitchen_speaker");
       await expect.poll(async()=> (await kitchen()).attributes.media_title).toBe(song);
       await expect(player.locator(".media-title")).toHaveText(song);
       await expect.poll(async()=> (await kitchen()).state).toBe("playing");
       await request.post(origin+"/api/services/media_player/media_seek",{headers,data:{
-        entity_id:"media_player.kitchen",seek_position:83}});
+        entity_id:"media_player.kitchen_speaker",seek_position:83}});
       await expect.poll(async()=> (await kitchen()).attributes.media_position).toBe(83);
       await expect.poll(()=>player.locator("img.cover-image").evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);
       await page.waitForTimeout(900);
@@ -436,12 +436,12 @@ test("native commands, state-dependent controls and visibility across simulated 
       await capture("paused");
       await player.locator(".center-control").first().click();
       await expect.poll(async()=> (await kitchen()).state).toBe("playing");
-      const last=library.getByText("Afterglow",{exact:true}).first();
+      const last=library.getByText("Afterglow",{exact:true}).and(library.locator('.title')).first();
       await library.hover();
       await page.mouse.wheel(0,1000);
       await expect(last).toBeInViewport();
-      await page.getByRole("button",{name:"Back",exact:true}).last().click();
-      await expect(library.getByText("Weekend drive",{exact:true}).first()).toBeVisible();
+      await page.locator("native-more-info-card ha-button").filter({hasText:"Back"}).last().click();
+      await expect(library.getByText("Weekend drive",{exact:true}).and(library.locator('.title')).first()).toBeVisible();
       console.log("Music verified: browse, select, seek, pause, play, scroll and Back");
     } catch (error) {
       await page.screenshot({path:"test-results/readme/music-diagnostic.png"});

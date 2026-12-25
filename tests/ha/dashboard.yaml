@@ -33,16 +33,16 @@ views:
       - type: grid
         cards:
           - type: custom:native-more-info-card
-            entity: media_player.kitchen
+            entity: media_player.kitchen_speaker
             show_name: true
             name: Kitchen speaker
       - type: grid
         cards:
           - type: custom:native-more-info-card
-            entity: media_player.kitchen
+            entity: media_player.kitchen_speaker
             view: media_browser
             show_name: true
             name: Browse music
             grid_options:
               columns: 12
-              rows: 11
+              rows: 13
