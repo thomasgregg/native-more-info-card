@@ -68,14 +68,17 @@ test("Music view with a simulated speaker",async({page,request})=>{
       console.log("Opened the folder");
       await capture("tracks");
       console.log("Clicking track");
-      await track.click({timeout:5000});
+      await library.getByRole("listitem").filter({hasText:song}).first().click({timeout:6500});
       console.log("Clicked track");
       const kitchen = () => getState("media_player.kitchen_speaker");
       await expect.poll(async()=> (await kitchen()).attributes.media_title).toBe(song);
       console.log("Track confirmed by server");
       await expect(player.locator(".media-title")).toHaveText(song);
       await expect.poll(async()=> (await kitchen()).state).toBe("playing");
-      console.log("Confirmed selection and playing state");
+      await request.post(origin+"/api/services/media_player/media_seek",{headers,data:{
+        entity_id:"media_player.kitchen_speaker",seek_position:83}});
+      await expect.poll(async()=> (await kitchen()).attributes.media_position).toBe(83);
+      console.log("Confirmed selection and seek");
       await page.waitForTimeout(900);
       await capture("playing");
       await player.locator(".center-control").first().click();
@@ -85,12 +88,12 @@ test("Music view with a simulated speaker",async({page,request})=>{
       await player.locator(".center-control").first().click();
       await expect.poll(async()=> (await kitchen()).state).toBe("playing");
       const last=library.getByText("Afterglow",{exact:true}).and(library.locator('.title')).first();
-      await track.hover();
+      await library.hover();
       await page.mouse.wheel(0,1000);
       await expect(last).toBeInViewport();
       await page.locator("native-more-info-card ha-button").filter({hasText:"Back"}).last().click();
       await expect(library.getByText("Weekend drive",{exact:true}).and(library.locator('.title')).first()).toBeVisible();
-      console.log("Music verified: browse, select, pause, play, scroll and Back");
+      console.log("Music verified: browse, select, seek, pause, play, scroll and Back");
     } catch (error) {
       console.log("Music error", String(error));
       await capture("diagnostic").catch(()=>{});

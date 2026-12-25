@@ -45,4 +45,4 @@ views:
             name: Browse music
             grid_options:
               columns: 12
-              rows: 12
+              rows: 13
