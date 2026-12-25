@@ -47,13 +47,13 @@ class Kitchen(MediaPlayerEntity):
         return folder(media_content_id, [
             BrowseMedia(media_class="track", media_content_type="music",
                         media_content_id=str(i), title=TITLES[i], can_play=True,
-                        can_expand=False, thumbnail="/local/harbour.svg")
+                        can_expand=False)
             for i in [*range(offset, len(TITLES)), *range(offset)]])
 
     async def async_play_media(self, media_type, media_id, **kwargs):
         self._attr_media_content_id = media_id
         self._attr_media_title = TITLES[int(media_id)]
-        self._attr_media_position = 0
+        self._attr_media_position = 83
         await self.async_media_play()
 
     async def async_media_play(self):
