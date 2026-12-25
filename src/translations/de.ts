@@ -4,8 +4,6 @@ export default {
   info: "Detailansicht (Standard)",
   start_location: "Startort",
   media_library: "Mediathek",
-  choose_location: "Ort auswählen",
-  reset_location: "Zurücksetzen",
   location_error: "Dieser Ort konnte nicht gespeichert werden. Wähle einen Ordner mit einer dauerhaften ID.",
   media_browser: "Medienbrowser",
   clean_areas: "Bereiche reinigen",

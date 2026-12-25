@@ -32,7 +32,7 @@ class NativeCardEditor extends HTMLElement {
   private selectionForm?: NativeForm;
   private form?: NativeForm;
   private zoomField?: ZoomField;
-  private locationRow?: HTMLElement;
+  private locationField?: HTMLElement;
   private locationKey = "";
   private locationEpoch = 0;
   private displayedZoom?: number;
@@ -123,24 +123,32 @@ class NativeCardEditor extends HTMLElement {
     if (key===this.locationKey && this.connection===hass.connection) return;
     this.locationKey=key;
     this.locationEpoch++;
-    this.locationRow?.remove();
-    if (!visible) return;
-    const row=this.locationRow=this.ownerDocument.createElement("div");
-    const label=this.ownerDocument.createElement("div");
-    const title=location ? location.title || location.media_content_id || location.media_content_type : localize(hass,"media_library");
-    label.textContent=localize(hass,"start_location")+" · "+title;
-    row.append(label);
-    const button=(message:Message,click:()=>void)=>{
-      const el=this.ownerDocument.createElement("ha-button");
-      el.setAttribute("appearance","plain");
-      el.textContent=localize(hass,message);
-      el.addEventListener("click",click);
-      row.append(el);
-      return el;
-    };
-    button("choose_location",()=>{if(enabled) void this.chooseLocation();}).toggleAttribute("disabled",!enabled);
-    if (config.start_location) button("reset_location",()=>this.saveLocation());
-    this.selectionForm!.after(row);
+    if (!visible) {
+      this.locationField?.remove();
+      this.locationField=undefined;
+      return;
+    }
+    // HA owns the trigger, keyboard behaviour, label, value and clear icon.
+    // Keep the same field mounted so the dialog can return focus to it.
+    if (!this.locationField) {
+      const field=this.locationField=this.ownerDocument.createElement("ha-picker-field");
+      field.setAttribute("icon","mdi:folder-outline");
+      field.addEventListener("click",()=>{
+        if (field===this.locationField && !field.hasAttribute("disabled")) void this.chooseLocation();
+      });
+      field.addEventListener("clear",event=>{
+        event.stopPropagation();
+        if (field===this.locationField && this.config?.start_location) this.saveLocation();
+      });
+      this.selectionForm!.after(field);
+    }
+    const field=this.locationField;
+    field.setAttribute("label",localize(hass,"start_location"));
+    field.setAttribute("value",location
+      ? location.title || location.media_content_id || location.media_content_type
+      : localize(hass,"media_library"));
+    field.toggleAttribute("hide-clear-icon",!location);
+    field.toggleAttribute("disabled",!enabled);
   }
 
   private saveLocation(location?:CardConfig["start_location"]) {

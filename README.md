@@ -260,9 +260,9 @@ details: collapsed
 
 #### Browse media
 
-Open a favourite playlist or folder directly on your dashboard. Select **Browse media** in the editor, click **Choose location**, open a folder and select it in Home Assistant’s media picker. Choosing a location does not start playback. Tapping a track on the dashboard can play it immediately.
+Open a favourite playlist or folder directly on your dashboard. Select **Browse media** in the editor and click **Starting location**. Open a folder, album or playlist and click **Pick**. The media picker closes. Check the selection in the card editor and click **Save**. Choosing a location does not start playback. Tapping a track on the dashboard can play it immediately.
 
-The card starts at the library by default. **Back** goes up one level inside the card. From a saved starting location it goes straight to the library, even if the folder was deleted. Your choice stays saved until you select another location, click **Reset** or change the player in the editor.
+The card starts at the library by default. **Back** goes up one level inside the card. From a saved starting location it goes straight to the library, even if the folder was deleted. To restore the library as the starting location, clear the field with **×** and save. Changing players in the editor also clears the selection.
 
 Only locations the player exposes for browsing are available. If your integration offers **Current playlists** as a folder, you can select it. The card does not follow the playback queue or poll for changes.
 

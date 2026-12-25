@@ -4,8 +4,6 @@ export default {
   info: "Plus d’informations (par défaut)",
   start_location: "Emplacement de départ",
   media_library: "Médiathèque",
-  choose_location: "Choisir un emplacement",
-  reset_location: "Réinitialiser",
   location_error: "Impossible d’enregistrer cet emplacement. Choisissez un dossier avec un identifiant permanent.",
   media_browser: "Navigateur de médias",
   clean_areas: "Nettoyer des pièces",

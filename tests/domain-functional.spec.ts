@@ -120,7 +120,10 @@ test("native commands, state-dependent controls and visibility across simulated 
     el.parentElement.append(editor);
   },lab);
   const editor=page.locator("native-more-info-card-editor");
-  await editor.getByText("Choose location",{exact:true}).click();
+  const location=editor.locator("ha-picker-field[label='Starting location']");
+  await expect(location).toHaveJSProperty("value","Media library");
+  await expect(location.locator("ha-icon-button")).toHaveCount(0);
+  await location.getByRole("button").click();
   const picker=page.locator("dialog-media-player-browse ha-media-player-browse");
   await expect(picker).toHaveJSProperty("action","pick");
   for (const name of ["My folders","Current playlists"]) {
@@ -129,20 +132,21 @@ test("native commands, state-dependent controls and visibility across simulated 
   }
   await picker.locator(".header-content ha-button").click();
   await expect(picker).toBeHidden();
-  await expect(editor).toContainText("Current playlists");
+  await expect(location).toHaveJSProperty("value","Current playlists");
   await expect(browser.locator(".content .title").filter({hasText:"Morning train"})).toBeVisible();
   const back=card.getByText("Back",{exact:true});
   await back.click();
   await expect(browser.locator(".content .title").filter({hasText:"My folders"})).toBeVisible();
   await expect(back).toHaveCount(0);
-  await expect(editor).toContainText("Current playlists");
+  await expect(location).toHaveJSProperty("value","Current playlists");
   await card.evaluate((el:any,entity)=>el.setConfig({entity,view:"media_browser",
     start_location:{media_content_type:"directory",media_content_id:"deleted"}}),lab);
   await expect(browser.locator("ha-alert")).toBeVisible();
   await back.click();
   await expect(browser.locator(".content .title").filter({hasText:"My folders"})).toBeVisible();
-  await editor.getByText("Reset",{exact:true}).click();
-  await expect(editor).toContainText("Media library");
+  await location.locator("ha-icon-button").click();
+  await expect(location).toHaveJSProperty("value","Media library");
+  await expect(picker).toBeHidden();
   await editor.evaluate(el=>el.remove());
   expect(calls.slice(baseline)).toEqual([]);
   const cleaner = choose("vacuum",s=>s.entity_id.includes("ground_floor"));
@@ -427,4 +431,46 @@ test("native commands, state-dependent controls and visibility across simulated 
     mkdirSync("test-results/readme",{recursive:true});
     await gallery.screenshot({path:"test-results/readme/domain-gallery.png",animations:"disabled",timeout:30000});
   }
+
+  // Reproduce Pick inside HA's actual edit-card dialog, including the empty
+  // Tracks directory. The simulated player never receives a playback command.
+  const beforeEdit=calls.length;
+  await card.evaluate(async (el:any,entity)=>{
+    const url_path="location-lab";
+    await el.hass.callWS({type:"lovelace/dashboards/create",title:"Location lab",url_path,
+      mode:"storage",show_in_sidebar:false,require_admin:true});
+    await el.hass.callWS({type:"lovelace/config/save",url_path,config:{views:[
+      {title:"Editor",type:"masonry",cards:[{type:"custom:native-more-info-card",entity,view:"media_browser"}]}
+    ]}});
+  },lab);
+  await page.setViewportSize({width:1280,height:850});
+  await page.goto(origin+"/location-lab/0?edit=1");
+  const openEditor=()=>page.getByRole("button",{name:"Edit",exact:true}).click({timeout:15000});
+  const save=page.getByRole("button",{name:"Save",exact:true});
+  const dialog=page.locator("hui-dialog-edit-card");
+  await openEditor();
+  await expect(location).toHaveJSProperty("value","Media library");
+  await location.getByRole("button").press("Enter");
+  await picker.locator(".content .title").filter({hasText:"Tracks"}).first().click();
+  await expect(picker.locator(".header h1.title")).toHaveText("Tracks");
+  await picker.locator(".header-content ha-button").click();
+  await expect(picker).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(location).toHaveJSProperty("value","Tracks");
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  await page.setViewportSize({width:390,height:844});
+  await page.reload();
+  await openEditor();
+  await expect(location).toHaveJSProperty("value","Tracks");
+  await location.locator("ha-icon-button").click();
+  await expect(location).toHaveJSProperty("value","Media library");
+  await expect(picker).toBeHidden();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await openEditor();
+  await expect(location).toHaveJSProperty("value","Media library");
+  expect(calls.slice(beforeEdit)).toEqual([]);
 });

@@ -57,12 +57,15 @@ class LabPlayer(MediaPlayerEntity):
                 BrowseMedia(media_class="track", media_content_type="music", media_content_id="0",
                             title="Morning train", can_play=True, can_expand=False)
             ])
+        if media_content_id == "tracks":
+            return folder("Tracks", "track", "tracks", [])
         if media_content_id == "shelf":
             return folder("My folders", "directory", "shelf", [
                 folder("Current playlists", "current", "")
             ])
         return folder("Library", "directory", "root", [
-            folder("My folders", "directory", "shelf")
+            folder("My folders", "directory", "shelf"),
+            folder("Tracks", "music", "tracks"),
         ])
 
 

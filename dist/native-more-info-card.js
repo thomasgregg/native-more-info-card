@@ -257,8 +257,6 @@ var en_default = {
   info: "More Info (default)",
   start_location: "Starting location",
   media_library: "Media library",
-  choose_location: "Choose location",
-  reset_location: "Reset",
   location_error: "Could not save this location. Choose a browsable folder with a persistent ID.",
   media_browser: "Media browser",
   clean_areas: "Clean areas",
@@ -304,8 +302,6 @@ var de_default = {
   info: "Detailansicht (Standard)",
   start_location: "Startort",
   media_library: "Mediathek",
-  choose_location: "Ort ausw\xE4hlen",
-  reset_location: "Zur\xFCcksetzen",
   location_error: "Dieser Ort konnte nicht gespeichert werden. W\xE4hle einen Ordner mit einer dauerhaften ID.",
   media_browser: "Medienbrowser",
   clean_areas: "Bereiche reinigen",
@@ -351,8 +347,6 @@ var fr_default = {
   info: "Plus d\u2019informations (par d\xE9faut)",
   start_location: "Emplacement de d\xE9part",
   media_library: "M\xE9diath\xE8que",
-  choose_location: "Choisir un emplacement",
-  reset_location: "R\xE9initialiser",
   location_error: "Impossible d\u2019enregistrer cet emplacement. Choisissez un dossier avec un identifiant permanent.",
   media_browser: "Navigateur de m\xE9dias",
   clean_areas: "Nettoyer des pi\xE8ces",
@@ -1447,7 +1441,7 @@ var NativeCardEditor = class extends HTMLElement {
   selectionForm;
   form;
   zoomField;
-  locationRow;
+  locationField;
   locationKey = "";
   locationEpoch = 0;
   displayedZoom;
@@ -1557,26 +1551,28 @@ var NativeCardEditor = class extends HTMLElement {
     if (key === this.locationKey && this.connection === hass.connection) return;
     this.locationKey = key;
     this.locationEpoch++;
-    this.locationRow?.remove();
-    if (!visible) return;
-    const row = this.locationRow = this.ownerDocument.createElement("div");
-    const label = this.ownerDocument.createElement("div");
-    const title = location ? location.title || location.media_content_id || location.media_content_type : localize(hass, "media_library");
-    label.textContent = localize(hass, "start_location") + " \xB7 " + title;
-    row.append(label);
-    const button = (message, click) => {
-      const el = this.ownerDocument.createElement("ha-button");
-      el.setAttribute("appearance", "plain");
-      el.textContent = localize(hass, message);
-      el.addEventListener("click", click);
-      row.append(el);
-      return el;
-    };
-    button("choose_location", () => {
-      if (enabled) void this.chooseLocation();
-    }).toggleAttribute("disabled", !enabled);
-    if (config.start_location) button("reset_location", () => this.saveLocation());
-    this.selectionForm.after(row);
+    if (!visible) {
+      this.locationField?.remove();
+      this.locationField = void 0;
+      return;
+    }
+    if (!this.locationField) {
+      const field2 = this.locationField = this.ownerDocument.createElement("ha-picker-field");
+      field2.setAttribute("icon", "mdi:folder-outline");
+      field2.addEventListener("click", () => {
+        if (field2 === this.locationField && !field2.hasAttribute("disabled")) void this.chooseLocation();
+      });
+      field2.addEventListener("clear", (event) => {
+        event.stopPropagation();
+        if (field2 === this.locationField && this.config?.start_location) this.saveLocation();
+      });
+      this.selectionForm.after(field2);
+    }
+    const field = this.locationField;
+    field.setAttribute("label", localize(hass, "start_location"));
+    field.setAttribute("value", location ? location.title || location.media_content_id || location.media_content_type : localize(hass, "media_library"));
+    field.toggleAttribute("hide-clear-icon", !location);
+    field.toggleAttribute("disabled", !enabled);
   }
   saveLocation(location) {
     if (!this.config) return;

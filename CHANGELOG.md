@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0-beta.2
+
+<!-- release-title: A native starting location field for Browse media -->
+
+The **Starting location** field now uses Home Assistant’s own picker control. It shows the current folder or playlist, with a clear button to return to the media library.
+
+Open the field, browse to a folder and click **Pick**. The media picker closes and the card editor stays open. Click **Save** to keep your choice.
+
+Existing locations from beta.1 work without YAML changes.
+
 ## 0.8.0-beta.1
 
 <!-- release-title: Open your dashboard directly in a playlist or folder -->

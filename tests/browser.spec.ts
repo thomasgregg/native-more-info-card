@@ -993,6 +993,10 @@ test("starting location is per card, never plays on selection and ignores stale 
     const w=window as any;
     w.defineNative();
     w.plays=[];
+    // Make the fixture's click target visible. Real HA renders the field in its shadow root.
+    customElements.define("ha-picker-field",class extends HTMLElement {
+      connectedCallback(){this.textContent=this.getAttribute("label")||"Picker";}
+    });
     customElements.define("ha-media-player-browse",class extends HTMLElement {
       action=""; navigateIds=[]; entityId="";
     });
@@ -1022,7 +1026,11 @@ test("starting location is per card, never plays on selection and ignores stale 
     w.select=(value:any)=>ed.querySelector(".card-selection").dispatchEvent(new CustomEvent("value-changed",
       {detail:{value:{entity:w.cfg.entity,...value}}}));
   });
-  const choose=page.getByText("Choose location",{exact:true});
+  const choose=page.locator("native-more-info-card-editor ha-picker-field");
+  await expect(choose).toHaveAttribute("label","Starting location");
+  await expect(choose).toHaveAttribute("value","Media library");
+  await expect(choose).toHaveAttribute("hide-clear-icon","");
+  await expect(page.locator("native-more-info-card-editor ha-button")).toHaveCount(0);
   await choose.click();
   await expect.poll(()=>page.evaluate(()=>(window as any).dialog?.action)).toBe("pick");
   await page.evaluate(()=> (window as any).locationPick());
@@ -1032,6 +1040,18 @@ test("starting location is per card, never plays on selection and ignores stale 
   await expect.poll(lengths).toEqual([2,1]);
   const start={media_content_type:"playlist",media_content_id:"",title:"My mix"};
   expect(await page.evaluate(()=>(window as any).cfg.start_location)).toEqual(start);
+  await expect(choose).toHaveAttribute("value","My mix");
+  await expect(choose).not.toHaveAttribute("hide-clear-icon","");
+  await choose.evaluate((field:any)=>{
+    const w=window as any;
+    w.ed.hass={...w.card.hass,connected:false};
+    w.dialog=null;
+    field.click();
+  });
+  await expect(choose).toHaveAttribute("disabled","");
+  await page.evaluate(()=>{const w=window as any;w.ed.hass=w.card.hass;});
+  await expect(choose).not.toHaveAttribute("disabled","");
+  expect(await page.evaluate(()=>(window as any).dialog)).toBeNull();
   await browsers.first().evaluate((el:any)=>{
     const w=window as any;
     w.oldBrowser=el;
