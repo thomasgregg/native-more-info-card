@@ -446,8 +446,8 @@ test("native commands, state-dependent controls and visibility across simulated 
   await page.setViewportSize({width:1280,height:850});
   await page.goto(origin+"/location-lab/0?edit=1");
   const openEditor=()=>page.getByRole("button",{name:"Edit",exact:true}).click({timeout:15000});
-  const save=page.getByRole("button",{name:"Save",exact:true});
-  const dialog=page.locator("hui-dialog-edit-card");
+  // The dialog host has no box of its own. Assert the visible controls inside it.
+  const save=page.locator("hui-dialog-edit-card").getByRole("button",{name:"Save",exact:true});
   await openEditor();
   await expect(location).toHaveJSProperty("value","Media library");
   await location.getByRole("button").press("Enter");
@@ -455,11 +455,12 @@ test("native commands, state-dependent controls and visibility across simulated 
   await expect(picker.locator(".header h1.title")).toHaveText("Tracks");
   await picker.locator(".header-content ha-button").click();
   await expect(picker).toBeHidden();
-  await expect(dialog).toBeVisible();
+  await expect(save).toBeVisible();
+  await expect(location.getByText("Tracks",{exact:true})).toBeVisible();
   await expect(location).toHaveJSProperty("value","Tracks");
   await expect(save).toBeEnabled();
   await save.click();
-  await expect(dialog).toBeHidden();
+  await expect(save).toBeHidden();
   await page.setViewportSize({width:390,height:844});
   await page.reload();
   await openEditor();
@@ -468,7 +469,7 @@ test("native commands, state-dependent controls and visibility across simulated 
   await expect(location).toHaveJSProperty("value","Media library");
   await expect(picker).toBeHidden();
   await save.click();
-  await expect(dialog).toBeHidden();
+  await expect(save).toBeHidden();
   await page.reload();
   await openEditor();
   await expect(location).toHaveJSProperty("value","Media library");
