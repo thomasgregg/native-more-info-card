@@ -210,7 +210,7 @@ function checkMedia(request, id) {
   if (request?.dialogTag !== "dialog-media-player-browse" || params?.entityId !== id || params.action !== "play" || typeof params.mediaPickedCallback !== "function") {
     throw new Error("Incompatible media browser");
   }
-  return { ...request, pick: params.mediaPickedCallback };
+  return { dialogTag: request.dialogTag, dialogImport: request.dialogImport, pick: params.mediaPickedCallback };
 }
 async function locationDialog(doc, hass, id, picked) {
   const { request } = await bounded(navigationRequest(doc, "media_browser", hass, id), 8e3);
@@ -230,8 +230,8 @@ async function requestView(doc, view, hass, id) {
   if (view !== "media_browser" && registry.get(spec.tag)) return;
   const { request, control } = await navigationRequest(doc, view, hass, id);
   if (view === "media_browser") {
-    const { pick } = checkMedia(request, id);
-    if (!registry.get(spec.tag)) await request.dialogImport?.();
+    const { pick, dialogImport } = checkMedia(request, id);
+    if (!registry.get(spec.tag)) await dialogImport?.();
     if (!registry.get(spec.tag)) throw new Error("Missing browser");
     return (detail, current) => {
       Object.assign(control, { _api: current });
@@ -456,14 +456,14 @@ function createAlternate(body, name, id, hass, pick, current, resumePath, restar
     browser.style.height = MEDIA_VIEWPORT;
     const back = doc.createElement("ha-button");
     back.setAttribute("appearance", "plain");
-    const updateBack = () => {
+    const updateBack = (context = current() ?? hass) => {
       if (browser.navigateIds.length < 2) back.remove();
       else if (!back.isConnected) {
-        back.textContent = localize(current() ?? hass, "back");
+        back.textContent = localize(context, "back");
         body.insertBefore(back, browser.parentNode === body ? browser : null);
       }
     };
-    updateBack();
+    updateBack(hass);
     back.addEventListener("click", () => {
       if (!current() || browser.navigateIds.length < 2) return;
       const path = browser.navigateIds.slice(0, -1);

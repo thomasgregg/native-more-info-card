@@ -48,15 +48,15 @@ export function createAlternate(
     browser.style.height = MEDIA_VIEWPORT;
     const back = doc.createElement("ha-button");
     back.setAttribute("appearance","plain");
-    const updateBack = () => {
+    const updateBack = (context = current() ?? hass) => {
       if (browser.navigateIds.length < 2) back.remove();
       else if (!back.isConnected) {
-        back.textContent = localize(current() ?? hass,"back");
+        back.textContent = localize(context,"back");
         body.insertBefore(back,browser.parentNode === body ? browser : null);
       }
     };
     // A failed initial browse never emits media-browsed. Back must already exist.
-    updateBack();
+    updateBack(hass);
     back.addEventListener("click", () => {
       if (!current() || browser.navigateIds.length < 2) return;
       const path = browser.navigateIds.slice(0,-1);

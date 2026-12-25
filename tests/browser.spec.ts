@@ -49,7 +49,7 @@ test("By card mounts an inert preview even without the preview property",async({
     document.body.append(picker);
     const hass=w.hassFor();
     hass.states["cover.a"].attributes={device_class:"shutter",supported_features:15};
-    const card:any=w.card=document.createElement("native-more-info-card") as any;
+    const card=w.card=document.createElement("native-more-info-card") as any;
     card.setConfig(card.constructor.getStubConfig(hass,["cover.a"],[]));
     card.hass=hass;
     root.append(card);

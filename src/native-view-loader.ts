@@ -47,12 +47,12 @@ async function navigationRequest(doc: Document, view: View, hass: Hass, id: stri
 }
 
 function checkMedia(request:Request|undefined,id:string) {
-    const params = request?.dialogParams;
-    if (request?.dialogTag !== "dialog-media-player-browse" || params?.entityId !== id ||
-        params.action !== "play" || typeof params.mediaPickedCallback !== "function") {
-      throw new Error("Incompatible media browser");
-    }
-    return { ...request, pick: params.mediaPickedCallback };
+  const params = request?.dialogParams;
+  if (request?.dialogTag !== "dialog-media-player-browse" || params?.entityId !== id ||
+      params.action !== "play" || typeof params.mediaPickedCallback !== "function") {
+    throw new Error("Incompatible media browser");
+  }
+  return { dialogTag:request.dialogTag, dialogImport:request.dialogImport, pick:params.mediaPickedCallback };
 }
 
 export async function locationDialog(doc: Document, hass:Hass, id:string, picked:(detail:unknown)=>void) {
@@ -60,7 +60,7 @@ export async function locationDialog(doc: Document, hass:Hass, id:string, picked
   const {dialogTag,dialogImport} = checkMedia(request,id);
   if (!dialogImport) throw new Error("Missing browser importer");
   await bounded(dialogImport(),8000);
-  if (!doc.defaultView?.customElements.get(dialogTag!)) throw new Error("Missing picker");
+  if (!doc.defaultView?.customElements.get(dialogTag)) throw new Error("Missing picker");
   return new CustomEvent("show-dialog", {bubbles:true, composed:true, detail:{
     dialogTag, dialogImport,
     dialogParams:{entityId:id,action:"pick",accept:["directory"],mediaPickedCallback:picked},
@@ -73,8 +73,8 @@ async function requestView(doc: Document, view: View, hass: Hass, id: string) {
   if (view !== "media_browser" && registry.get(spec.tag)) return;
   const {request,control} = await navigationRequest(doc,view,hass,id);
   if (view === "media_browser") {
-    const {pick} = checkMedia(request,id);
-    if (!registry.get(spec.tag)) await request!.dialogImport?.();
+    const {pick,dialogImport} = checkMedia(request,id);
+    if (!registry.get(spec.tag)) await dialogImport?.();
     if (!registry.get(spec.tag)) throw new Error("Missing browser");
 
     // HA's callback owns playback, including TTS announcement semantics.
