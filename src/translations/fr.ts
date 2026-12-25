@@ -11,7 +11,6 @@ export default {
   related: "Éléments liés",
   add_to: "Ajouter à",
   voice_assistants: "Assistants vocaux",
-  back: "Retour",
   play_error: "Lecture impossible.",
   unavailable_view: "Cette vue est indisponible pour cette entité ou cet utilisateur.",
   details: "Détails",

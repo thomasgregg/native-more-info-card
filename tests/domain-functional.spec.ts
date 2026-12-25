@@ -123,6 +123,21 @@ test("native commands, state-dependent controls and visibility across simulated 
   const location=editor.locator("ha-picker-field[label='Starting location']");
   await expect(location).toHaveJSProperty("value","Media library");
   await expect(location.locator("ha-icon-button")).toHaveCount(0);
+  // Compare the separate rows to HA's own Entity-to-View gap, including
+  // when the editor is narrow. Do not freeze any pixel value in the test.
+  await expect(editor.locator(".card-selection ha-selector")).toHaveCount(2);
+  for (const width of ["420px","280px"]) {
+    await editor.evaluate((el,size)=>el.style.width=size,width);
+    await expect.poll(()=>editor.evaluate(el=>{
+      const form=el.querySelector(".card-selection")!;
+      const fields=Array.from(form.shadowRoot!.querySelectorAll("ha-selector"));
+      const rows=[...fields,...Array.from(el.children).slice(1)].map(row=>row.getBoundingClientRect());
+      const gap=rows[1].top-rows[0].bottom;
+      return gap>0 && rows.length===5 && rows.slice(2).every((row,i)=>
+        Math.abs(row.top-rows[i+1].bottom-gap)<1);
+    })).toBe(true);
+  }
+  await editor.evaluate(el=>el.style.removeProperty("width"));
   await location.getByRole("button").click();
   const picker=page.locator("dialog-media-player-browse ha-media-player-browse");
   await expect(picker).toHaveJSProperty("action","pick");
@@ -134,13 +149,18 @@ test("native commands, state-dependent controls and visibility across simulated 
   await expect(picker).toBeHidden();
   await expect(location).toHaveJSProperty("value","Current playlists");
   await expect(browser.locator(".content .title").filter({hasText:"Morning train"})).toBeVisible();
-  const back=card.getByText("Back",{exact:true});
+  const navigation=card.locator('ha-dialog-header > ha-icon-button-arrow-prev[slot="navigationIcon"]');
+  const back=navigation.getByRole("button",{name:"Back",exact:true});
+  await expect(card.locator("h1.card-header")).toHaveCount(0);
+  await expect(back).toBeVisible();
+  await measureView(card,"media_browser with back arrow");
   await back.click();
   await expect(browser.locator(".content .title").filter({hasText:"My folders"})).toBeVisible();
-  await expect(back).toHaveCount(0);
+  await expect(card.locator("ha-dialog-header")).toHaveCount(0);
   await expect(location).toHaveJSProperty("value","Current playlists");
   await card.evaluate((el:any,entity)=>el.setConfig({entity,view:"media_browser",
-    start_location:{media_content_type:"directory",media_content_id:"deleted"}}),lab);
+    show_name:true,start_location:{media_content_type:"directory",media_content_id:"deleted"}}),lab);
+  await expect(card.locator("h1.card-header")).toBeVisible();
   await expect(browser.locator("ha-alert")).toBeVisible();
   await back.click();
   await expect(browser.locator(".content .title").filter({hasText:"My folders"})).toBeVisible();

@@ -11,7 +11,6 @@ export default {
   related: "Related",
   add_to: "Add to",
   voice_assistants: "Voice assistants",
-  back: "Back",
   play_error: "Unable to play this item.",
   unavailable_view: "This view is unavailable for this entity or user.",
   details: "Details",

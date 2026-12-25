@@ -46,17 +46,19 @@ export function createAlternate(
     // HA virtualizes the library and needs a definite viewport. Only its
     // own scroller scrolls. The card adds no scrolling container.
     browser.style.height = MEDIA_VIEWPORT;
-    const back = doc.createElement("ha-button");
-    back.setAttribute("appearance","plain");
-    const updateBack = (context = current() ?? hass) => {
-      if (browser.navigateIds.length < 2) back.remove();
-      else if (!back.isConnected) {
-        back.textContent = localize(context,"back");
-        body.insertBefore(back,browser.parentNode === body ? browser : null);
-      }
+    // Use the media dialog's navigation slot. The browser already shows the
+    // folder title and the card's optional entity heading stays independent.
+    const header = doc.createElement("ha-dialog-header");
+    header.setAttribute("show-border", "");
+    const back = doc.createElement("ha-icon-button-arrow-prev");
+    back.slot = "navigationIcon";
+    header.append(back);
+    const updateBack = () => {
+      if (browser.navigateIds.length < 2) header.remove();
+      else if (header.parentNode !== body) body.prepend(header);
     };
     // A failed initial browse never emits media-browsed. Back must already exist.
-    updateBack(hass);
+    updateBack();
     back.addEventListener("click", () => {
       if (!current() || browser.navigateIds.length < 2) return;
       const path = browser.navigateIds.slice(0,-1);

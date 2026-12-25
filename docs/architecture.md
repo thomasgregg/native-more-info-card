@@ -51,7 +51,7 @@ sequenceDiagram
     User->>Browser: Open a folder
     Browser-->>Card: media-browsed
     Card->>Browser: Set the new folder path
-    Card->>Card: Show Back below the title
+    Card->>Card: Show the native back arrow in the media header
     User->>Browser: Select a track
     Browser-->>Card: media-picked
     Card->>Card: Check the active card and item
@@ -161,7 +161,7 @@ From the default More Info view, the [child-view adapter](../src/native-child-na
 
 When the card mounts Clean areas directly, the native picker stays in the card. The picker reads its room mapping when it opens. The [registry listener](../src/registry-updates.ts) remounts it when Home Assistant reports an options change for that entity. The card releases the listener when the view changes or the card disconnects.
 
-Media browser keeps a separate folder path for each card. Back moves one level up and disappears at the root. A late response for a folder the user already left cannot move the card back into it. Browsing never rewrites dashboard YAML. The editor displays `start_location` in Home Assistant’s `ha-picker-field`. Activating it opens the native media dialog in directory selection mode. The field’s native clear event removes the setting. The card keeps the type, ID and optional label only. The initial path contains the library root and that location, so Back is available even if the request fails. Leaving a pending request detaches the old browser to isolate late responses. The vacuum’s selected rooms remain local.
+Media browser keeps a separate folder path for each card. The native `ha-dialog-header` hosts `ha-icon-button-arrow-prev` in its navigation slot. Home Assistant supplies the accessible label, arrow direction and spacing. The adapter moves one level up on click and removes the entire header at the root. The optional card name is independent. A late response for a folder the user already left cannot move the card back into it. Browsing never rewrites dashboard YAML. The editor uses the same `--ha-space-6` row gap as Home Assistant’s form grid between the two native forms, the directory picker and Zoom. The editor displays `start_location` in Home Assistant’s `ha-picker-field`. Activating it opens the native media dialog in directory selection mode. The field’s native clear event removes the setting. The card keeps the type, ID and optional label only. The initial path contains the library root and that location, so Back is available even if the request fails. Leaving a pending request detaches the old browser to isolate late responses. The vacuum’s selected rooms remain local.
 
 The [Assist scroll boundary](../src/native-scroll-boundary.ts) confines the native chat bubble’s smooth block-start scroll to the embedded message area. It restores the original method when the bubble leaves the view. Other scroll requests and ordinary dialogs remain under Home Assistant’s control.
 

@@ -26,6 +26,8 @@ The lab is disposable and uses simulated entities on loopback. Never point autom
 
 ## Design rules
 
+- Check how Home Assistant places and groups controls as well as which components it uses. Prefer its layouts and navigation. Where separate components need a shared layout, use HA spacing tokens and avoid pixel offsets, fixed widths, custom colours and typography.
+- Keep shared behaviour independent of the entity domain and of optional labels. Put necessary view-specific behaviour in the adapter. Verify navigation with the name both hidden and visible.
 - Keep native implementations, services, permissions, confirmation dialogs and translations in Home Assistant.
 - Discover visibility from scoped native components; leave unknown components visible. Do not traverse or modify unrelated controls.
 - Avoid independent styling, internal card scrollbars and hard-coded entity capability assumptions.

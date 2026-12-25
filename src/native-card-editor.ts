@@ -54,6 +54,11 @@ class NativeCardEditor extends HTMLElement {
     if(!this.isConnected || !this.config || !this.currentHass) return;
     const hass=this.currentHass, config=this.config;
     if(!this.form || !this.selectionForm){
+      // The directory picker and commit-on-blur Zoom input sit between two
+      // ha-forms. Use the same row gap as HA's own ha-form-grid.
+      this.style.display="grid";
+      this.style.gridTemplateColumns="minmax(0, 1fr)";
+      this.style.rowGap="var(--ha-space-6)";
       this.selectionForm=this.ownerDocument.createElement("ha-form") as NativeForm;
       this.selectionForm.className="card-selection";
       this.selectionForm.addEventListener("value-changed",this.selectionChanged);
@@ -90,6 +95,7 @@ class NativeCardEditor extends HTMLElement {
       this.form.computeLabel=field=>labels[field.name];
       const schema: Field[]=names.map(name=>name==="name"?{name,default:placeholder,selector:{text:{}}}:{name,selector:{boolean:{}}});
       if (config.entity && info) schema.push({name:"details",required:true,selector:{select:{mode:"dropdown",options}}});
+      this.form.hidden=!schema.length;
       this.form.schema=schema;
     }
     const data={...(info?{details:config.details??"hidden"}:{}),...Object.fromEntries(this.available.map(key=>[key,optionEnabled(config,key)])),...(showName?{name:config.name??""}:{})};
@@ -199,7 +205,6 @@ class NativeCardEditor extends HTMLElement {
       field.setAttribute("step","1");
       field.setAttribute("input-suffix","%");
       field.setAttribute("auto-validate","");
-      field.style.marginBlock="var(--ha-space-2, 8px)";
       // Commit once, before the editor reflows its preview and Layout tab.
       field.addEventListener("focusout",this.commitZoom);
       field.addEventListener("keydown",event=>{

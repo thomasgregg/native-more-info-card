@@ -231,8 +231,9 @@ async function requestView(doc, view, hass, id) {
   const { request, control } = await navigationRequest(doc, view, hass, id);
   if (view === "media_browser") {
     const { pick, dialogImport } = checkMedia(request, id);
-    if (!registry.get(spec.tag)) await dialogImport?.();
-    if (!registry.get(spec.tag)) throw new Error("Missing browser");
+    const ready = () => registry.get(spec.tag) && registry.get("ha-dialog-header") && registry.get("ha-icon-button-arrow-prev");
+    if (!ready()) await dialogImport?.();
+    if (!ready()) throw new Error("Missing browser or navigation");
     return (detail, current) => {
       Object.assign(control, { _api: current });
       try {
@@ -264,7 +265,6 @@ var en_default = {
   related: "Related",
   add_to: "Add to",
   voice_assistants: "Voice assistants",
-  back: "Back",
   play_error: "Unable to play this item.",
   unavailable_view: "This view is unavailable for this entity or user.",
   details: "Details",
@@ -309,7 +309,6 @@ var de_default = {
   related: "Verkn\xFCpfungen",
   add_to: "Hinzuf\xFCgen zu",
   voice_assistants: "Sprachassistenten",
-  back: "Zur\xFCck",
   play_error: "Wiedergabe nicht m\xF6glich.",
   unavailable_view: "Diese Ansicht ist f\xFCr diese Entit\xE4t oder diesen Benutzer nicht verf\xFCgbar.",
   details: "Details",
@@ -354,7 +353,6 @@ var fr_default = {
   related: "\xC9l\xE9ments li\xE9s",
   add_to: "Ajouter \xE0",
   voice_assistants: "Assistants vocaux",
-  back: "Retour",
   play_error: "Lecture impossible.",
   unavailable_view: "Cette vue est indisponible pour cette entit\xE9 ou cet utilisateur.",
   details: "D\xE9tails",
@@ -394,7 +392,6 @@ var nativeKeys = {
   show_state: "ui.panel.lovelace.editor.card.generic.show_state",
   open: "ui.panel.lovelace.cards.show_more_info",
   retry: "ui.common.retry",
-  back: "ui.common.back",
   media_browser: "ui.card.media_player.browse_media",
   clean_areas: "ui.dialogs.more_info_control.vacuum.clean_areas",
   related: "ui.dialogs.more_info_control.related",
@@ -448,16 +445,16 @@ function createAlternate(body, name, id, hass, pick, current, resumePath, restar
     Object.assign(browser, { action: "play", navigateIds: resumePath ?? initialPath(location) });
     let pending2 = true;
     browser.style.height = MEDIA_VIEWPORT;
-    const back = doc.createElement("ha-button");
-    back.setAttribute("appearance", "plain");
-    const updateBack = (context = current() ?? hass) => {
-      if (browser.navigateIds.length < 2) back.remove();
-      else if (!back.isConnected) {
-        back.textContent = localize(context, "back");
-        body.insertBefore(back, browser.parentNode === body ? browser : null);
-      }
+    const header = doc.createElement("ha-dialog-header");
+    header.setAttribute("show-border", "");
+    const back = doc.createElement("ha-icon-button-arrow-prev");
+    back.slot = "navigationIcon";
+    header.append(back);
+    const updateBack = () => {
+      if (browser.navigateIds.length < 2) header.remove();
+      else if (header.parentNode !== body) body.prepend(header);
     };
-    updateBack(hass);
+    updateBack();
     back.addEventListener("click", () => {
       if (!current() || browser.navigateIds.length < 2) return;
       const path = browser.navigateIds.slice(0, -1);
@@ -1477,6 +1474,9 @@ var NativeCardEditor = class extends HTMLElement {
     if (!this.isConnected || !this.config || !this.currentHass) return;
     const hass = this.currentHass, config = this.config;
     if (!this.form || !this.selectionForm) {
+      this.style.display = "grid";
+      this.style.gridTemplateColumns = "minmax(0, 1fr)";
+      this.style.rowGap = "var(--ha-space-6)";
       this.selectionForm = this.ownerDocument.createElement("ha-form");
       this.selectionForm.className = "card-selection";
       this.selectionForm.addEventListener("value-changed", this.selectionChanged);
@@ -1519,6 +1519,7 @@ var NativeCardEditor = class extends HTMLElement {
       this.form.computeLabel = (field) => labels[field.name];
       const schema = names.map((name) => name === "name" ? { name, default: placeholder, selector: { text: {} } } : { name, selector: { boolean: {} } });
       if (config.entity && info) schema.push({ name: "details", required: true, selector: { select: { mode: "dropdown", options } } });
+      this.form.hidden = !schema.length;
       this.form.schema = schema;
     }
     const data = { ...info ? { details: config.details ?? "hidden" } : {}, ...Object.fromEntries(this.available.map((key) => [key, optionEnabled(config, key)])), ...showName ? { name: config.name ?? "" } : {} };
@@ -1629,7 +1630,6 @@ var NativeCardEditor = class extends HTMLElement {
       field2.setAttribute("step", "1");
       field2.setAttribute("input-suffix", "%");
       field2.setAttribute("auto-validate", "");
-      field2.style.marginBlock = "var(--ha-space-2, 8px)";
       field2.addEventListener("focusout", this.commitZoom);
       field2.addEventListener("keydown", (event) => {
         if (event.key !== "Enter" || event.isComposing) return;
@@ -2201,11 +2201,6 @@ var NativeMoreInfoCard = class extends HTMLElement {
       this.connection = hass.connection;
       if (this.alternate) {
         if ("hass" in this.alternate && this.alternate.hass !== hass) this.alternate.hass = hass;
-        if (view === "media_browser") {
-          const back = this.body.querySelector(":scope > ha-button");
-          const label = localize(hass, "back");
-          if (back && back.textContent !== label) back.textContent = label;
-        }
         this.clearStatus();
         return;
       }

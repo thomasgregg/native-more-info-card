@@ -392,11 +392,6 @@ class NativeMoreInfoCard extends HTMLElement {
       this.connection = hass.connection;
       if (this.alternate) {
         if ("hass" in this.alternate && this.alternate.hass !== hass) this.alternate.hass = hass;
-        if (view === "media_browser") {
-          const back = this.body!.querySelector(":scope > ha-button");
-          const label = localize(hass, "back");
-          if (back && back.textContent !== label) back.textContent = label;
-        }
         this.clearStatus();
         return;
       }

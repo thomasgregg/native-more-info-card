@@ -74,8 +74,11 @@ async function requestView(doc: Document, view: View, hass: Hass, id: string) {
   const {request,control} = await navigationRequest(doc,view,hass,id);
   if (view === "media_browser") {
     const {pick,dialogImport} = checkMedia(request,id);
-    if (!registry.get(spec.tag)) await dialogImport?.();
-    if (!registry.get(spec.tag)) throw new Error("Missing browser");
+    // A dashboard can already have the browser without the dialog's navigation.
+    const ready = () => registry.get(spec.tag) && registry.get("ha-dialog-header") &&
+      registry.get("ha-icon-button-arrow-prev");
+    if (!ready()) await dialogImport?.();
+    if (!ready()) throw new Error("Missing browser or navigation");
 
     // HA's callback owns playback, including TTS announcement semantics.
     // Supply the current API only at the time of an intentional selection.

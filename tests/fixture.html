@@ -5,6 +5,12 @@
   customElements.define('ha-card',class extends HTMLElement {});
   customElements.define('ha-alert',class extends HTMLElement {});
   customElements.define('ha-button',class extends HTMLElement {});
+  window.defineMediaNavigation = () => {
+    customElements.define('ha-dialog-header',class extends HTMLElement {});
+    customElements.define('ha-icon-button-arrow-prev',class extends HTMLElement {
+      connectedCallback(){this.textContent='←'}
+    });
+  };
   document.addEventListener('context-request',() => fixture.context++);
   window.defineNative = () => {
     customElements.define('more-info-cover',class extends HTMLElement {});

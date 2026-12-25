@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+The editor now uses Home Assistant’s form spacing around **Starting location** and **Zoom**. **Browse media** uses the native back arrow, including when **Show name** is off.
+
 ## 0.8.0-beta.2
 
 <!-- release-title: A native starting location field for Browse media -->

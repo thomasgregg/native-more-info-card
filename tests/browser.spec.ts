@@ -850,9 +850,12 @@ test("media folders, back, playback, preview and teardown stay local to the sele
       _showBrowseMedia(){
         this.dispatchEvent(new CustomEvent("show-dialog",{detail:{
           dialogTag:"dialog-media-player-browse",
-          dialogImport:async()=>customElements.define("ha-media-player-browse",class extends HTMLElement {
-            action="";navigateIds=[];entityId="";
-          }),
+          dialogImport:async()=>{
+            w.defineMediaNavigation();
+            customElements.define("ha-media-player-browse",class extends HTMLElement {
+              action="";navigateIds=[];entityId="";
+            });
+          },
           dialogParams:{action:"play",entityId:this.stateObj.entity_id,
             mediaPickedCallback:async(d:any)=>w.picks.push([this.stateObj.entity_id,d.item.media_content_id])}
         }}));
@@ -872,14 +875,19 @@ test("media folders, back, playback, preview and teardown stay local to the sele
     el.dispatchEvent(new CustomEvent("media-browsed",{detail:{ids:[...el.navigateIds,{media_content_id:"albums"}]}}));
     w.demo.hass={...w.demo.hass};
   });
-  for(const [language,label] of [["de","Zurück"],["fr","Retour"],["en","Back"]]){
+  const arrow=page.locator('ha-dialog-header > ha-icon-button-arrow-prev[slot="navigationIcon"]');
+  await expect(page.locator("h1.card-header")).toHaveCount(0);
+  for(const language of ["de","fr","en"]){
     await page.evaluate(language=>{
       const w=window as any;w.demo.hass={...w.demo.hass,language};
     },language);
-    await expect(page.getByText(label,{exact:true})).toBeVisible();
+    await expect(arrow).toBeVisible();
+    // HA consumes the current locale and direction itself.
+    await expect(arrow).not.toHaveAttribute("label",/.*/);
     expect(await browser.evaluate(el=>el===(window as any).original)).toBe(true);
   }
-  await page.getByText("Back",{exact:true}).click();
+  await arrow.click();
+  await expect(page.locator("ha-dialog-header")).toHaveCount(0);
   expect(await browser.evaluate((el:any)=>el.navigateIds.length)).toBe(1);
   await browser.evaluate(el=>(window as any).pick(el));
   await page.evaluate(()=>{const w=window as any;w.demo.preview=true;w.pick(w.original)});
@@ -1005,7 +1013,9 @@ test("starting location is per card, never plays on selection and ignores stale 
       stateObj:any;
       _showBrowseMedia(){
         this.dispatchEvent(new CustomEvent("show-dialog",{detail:{
-          dialogTag:"dialog-media-player-browse",dialogImport:async()=>{},
+          dialogTag:"dialog-media-player-browse",dialogImport:async()=>{
+            if (!customElements.get("ha-dialog-header")) w.defineMediaNavigation();
+          },
           dialogParams:{action:"play",entityId:this.stateObj.entity_id,
             mediaPickedCallback:async(d:any)=>w.plays.push(d.item.media_content_id)}
         }}));
@@ -1028,6 +1038,13 @@ test("starting location is per card, never plays on selection and ignores stale 
   });
   const choose=page.locator("native-more-info-card-editor ha-picker-field");
   await expect(choose).toHaveAttribute("label","Starting location");
+  const editor=page.locator("native-more-info-card-editor");
+  await editor.evaluate(el=>el.style.setProperty("--ha-space-6","1.5em"));
+  expect(await editor.evaluate(el=>{
+    const rows=Array.from(el.children,child=>child.getBoundingClientRect());
+    const gap=parseFloat(getComputedStyle(el).fontSize)*1.5;
+    return rows.slice(1).map((row,i)=>row.top-rows[i].bottom===gap);
+  })).toEqual([true,true,true]);
   await expect(choose).toHaveAttribute("value","Media library");
   await expect(choose).toHaveAttribute("hide-clear-icon","");
   await expect(page.locator("native-more-info-card-editor ha-button")).toHaveCount(0);
@@ -1058,7 +1075,7 @@ test("starting location is per card, never plays on selection and ignores stale 
     w.play=(b:any)=>b.dispatchEvent(new CustomEvent("media-picked",{detail:{item:{media_content_id:0,media_content_type:"music"}}}));
     w.card.hass={...w.card.hass};
   });
-  await page.getByText("Back",{exact:true}).click();
+  await page.locator("ha-dialog-header ha-icon-button-arrow-prev").click();
   await expect.poll(lengths).toEqual([1,1]);
   await page.evaluate(()=>{
     const w=window as any;

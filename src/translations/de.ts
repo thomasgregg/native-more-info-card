@@ -11,7 +11,6 @@ export default {
   related: "Verknüpfungen",
   add_to: "Hinzufügen zu",
   voice_assistants: "Sprachassistenten",
-  back: "Zurück",
   play_error: "Wiedergabe nicht möglich.",
   unavailable_view: "Diese Ansicht ist für diese Entität oder diesen Benutzer nicht verfügbar.",
   details: "Details",
