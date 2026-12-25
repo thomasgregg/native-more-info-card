@@ -108,6 +108,10 @@ class LabWakeWord(WakeWordDetectionEntity):
 
 async def async_setup(hass, config):
     """Use actual HA entity implementations, services and subscriptions."""
+    if hass.config.path().endswith("functional"):
+        from homeassistant.components.media_player.const import DATA_COMPONENT as MEDIA
+        from .kitchen import Kitchen
+        await hass.data[MEDIA].async_add_entities([Kitchen()])
     await async_scan_tag(hass, "audit_tag", None)
     # Use local state fixtures for the hardware hub and external task account.
     hass.states.async_set("homematic.audit_hub", "0", {"friendly_name": "Audit hub"})

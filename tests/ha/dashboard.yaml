@@ -25,3 +25,24 @@ views:
     cards:
       - type: tile
         entity: input_number.cover_a_position
+  - title: Music
+    path: music
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: custom:native-more-info-card
+            entity: media_player.kitchen
+            show_name: true
+            name: Kitchen speaker
+      - type: grid
+        cards:
+          - type: custom:native-more-info-card
+            entity: media_player.kitchen
+            view: media_browser
+            show_name: true
+            name: Browse music
+            grid_options:
+              columns: 12
+              rows: 11

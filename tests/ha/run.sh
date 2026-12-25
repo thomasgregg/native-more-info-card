@@ -7,6 +7,7 @@ python="${HA_PYTHON:-.ha-venv/bin/python}"
 bash tests/ha/prepare.sh "$lab"
 if [[ "$spec" == tests/domain-*.spec.ts ]]; then
   cat tests/ha/domain-audit.yaml >> "$lab/configuration.yaml"
+  cp tests/ha/harbour.svg "$lab/www/"
   cp -r tests/ha/custom_components "$lab/"
 fi
 env -u ALL_PROXY -u all_proxy -u HTTP_PROXY -u http_proxy -u HTTPS_PROXY -u https_proxy "$python" tests/ha/launch.py -c "$lab" > "$lab/ha.log" 2>&1 &
