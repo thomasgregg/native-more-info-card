@@ -5,11 +5,30 @@ from homeassistant.components.media_player.const import (
 )
 from homeassistant.util import dt
 
-TITLES = ["First Light", "Pine & Cedar", "Morning Ferry", "The Long Way Home",
-          "Window Seat", "Low Tide", "Coastal Path", "Out Past the Dunes",
-          "Salt Air", "September Sky", "Driftwood", "Sunday Papers",
-          "Paper Lanterns", "Before the Rain", "Cloudbreak", "Afterglow"]
+# Fictional tracks. Artwork and metadata change together on selection.
+TRACKS = [
+    ("First Light", "Lena Vale", 198),
+    ("Pine & Cedar", "Hollow Pines", 226),
+    ("Morning Ferry", "Harbour North", 243),
+    ("The Long Way Home", "Eli Rhodes", 256),
+    ("Window Seat", "The Late Trains", 205),
+    ("Low Tide", "Alma Reed", 183),
+    ("Coastal Path", "Ben Marlow", 219),
+    ("Out Past the Dunes", "June Hollis", 231),
+    ("Salt Air", "The Blue Ferns", 212),
+    ("September Sky", "Mae Wilder", 245),
+    ("Driftwood", "Caleb Hayes", 203),
+    ("Sunday Papers", "Ivy & Finn", 216),
+    ("Paper Lanterns", "Kite Parade", 192),
+    ("Before the Rain", "Nina Ellis", 264),
+    ("Cloudbreak", "Palm Arcade", 178),
+    ("Afterglow", "Violet Hours", 237),
+]
 FOLDERS = ["Acoustic mornings", "Weekend drive", "Evening session"]
+
+
+def artwork(index):
+    return f"/local/covers/{index}.jpg"
 
 
 class Kitchen(MediaPlayerEntity):
@@ -20,15 +39,13 @@ class Kitchen(MediaPlayerEntity):
                                 | F.NEXT_TRACK | F.PREVIOUS_TRACK | F.VOLUME_SET
                                 | F.SEEK | F.VOLUME_MUTE)
     _attr_media_content_type = "music"
-    _attr_media_artist = "Harbour North"
-    _attr_media_title = TITLES[0]
+    _attr_media_title, _attr_media_artist, _attr_media_duration = TRACKS[0]
     _attr_media_content_id = "0"
-    _attr_media_duration = 243
     _attr_media_position = 0
     _attr_volume_level = 0.38
     _attr_is_volume_muted = False
     _attr_state = State.PAUSED
-    _attr_media_image_url = "/local/harbour.svg"
+    _attr_media_image_url = artwork(0)
     _attr_media_image_remotely_accessible = True
 
     @property
@@ -46,13 +63,16 @@ class Kitchen(MediaPlayerEntity):
         offset = 5 * FOLDERS.index(media_content_id)
         return folder(media_content_id, [
             BrowseMedia(media_class="track", media_content_type="music",
-                        media_content_id=str(i), title=TITLES[i], can_play=True,
-                        can_expand=False, thumbnail="/local/harbour.svg")
-            for i in [*range(offset, len(TITLES)), *range(offset)]])
+                        media_content_id=str(i),
+                        title=f"{TRACKS[i][0]} · {TRACKS[i][1]}", can_play=True,
+                        can_expand=False, thumbnail=artwork(i))
+            for i in [*range(offset, len(TRACKS)), *range(offset)]])
 
     async def async_play_media(self, media_type, media_id, **kwargs):
         self._attr_media_content_id = media_id
-        self._attr_media_title = TITLES[int(media_id)]
+        index = int(media_id)
+        self._attr_media_title, self._attr_media_artist, self._attr_media_duration = TRACKS[index]
+        self._attr_media_image_url = artwork(index)
         self._attr_media_position = 0
         await self.async_media_play()
 
@@ -71,10 +91,10 @@ class Kitchen(MediaPlayerEntity):
         self.async_write_ha_state()
 
     async def async_media_next_track(self):
-        await self.async_play_media("music", str((int(self.media_content_id)+1)%len(TITLES)))
+        await self.async_play_media("music", str((int(self.media_content_id)+1)%len(TRACKS)))
 
     async def async_media_previous_track(self):
-        await self.async_play_media("music", str((int(self.media_content_id)-1)%len(TITLES)))
+        await self.async_play_media("music", str((int(self.media_content_id)-1)%len(TRACKS)))
 
     async def async_set_volume_level(self, volume):
         self._attr_volume_level = volume

@@ -42,7 +42,7 @@ test("Music view with a simulated speaker",async({page,request})=>{
     const library = page.locator("ha-media-player-browse").first();
     const song = "Morning Ferry";
     const album = library.getByText("Acoustic mornings",{exact:true}).and(library.locator('.title')).first();
-    const track = library.getByText(song,{exact:true}).and(library.locator('.title')).first();
+    const track = library.getByText("Morning Ferry · Harbour North",{exact:true}).and(library.locator('.title')).first();
     const capture = async (label:string) => {
       await page.mouse.move(2,2);
       await page.waitForTimeout(300);
@@ -62,6 +62,9 @@ test("Music view with a simulated speaker",async({page,request})=>{
     try {
       await expect(album).toBeVisible({timeout:18000});
       await expect(player.locator(".media-title")).toHaveText("First Light");
+      const cover=player.locator("img.cover-image");
+      const loadedCover=()=>cover.evaluate((img:HTMLImageElement)=>img.naturalWidth>0 ? img.src.split("/").pop() : "");
+      await expect.poll(loadedCover).toBe("0.jpg");
       await capture("folders");
       await album.click({timeout:4000}).catch(()=>album.click({force:true}));
       await expect(track).toBeVisible();
@@ -80,6 +83,8 @@ test("Music view with a simulated speaker",async({page,request})=>{
       await expect.poll(async()=> (await kitchen()).attributes.media_position).toBe(83);
       console.log("Confirmed selection and seek");
       await page.waitForTimeout(900);
+      await expect(player.locator(".media-artist")).toContainText("Harbour North");
+      await expect.poll(loadedCover).toBe("2.jpg");
       await capture("playing");
       await player.locator(".center-control").first().click();
       await expect.poll(async()=> (await kitchen()).state).toBe("paused");
@@ -87,7 +92,15 @@ test("Music view with a simulated speaker",async({page,request})=>{
       await capture("paused");
       await player.locator(".center-control").first().click();
       await expect.poll(async()=> (await kitchen()).state).toBe("playing");
-      const last=library.getByText("Afterglow",{exact:true}).and(library.locator('.title')).first();
+      await library.getByRole("listitem").filter({hasText:"Window Seat"}).first().click();
+      await expect(player.locator(".media-title")).toHaveText("Window Seat");
+      await expect(player.locator(".media-artist")).toContainText("The Late Trains");
+      await expect.poll(loadedCover).toBe("4.jpg");
+      await expect.poll(async()=> (await kitchen()).attributes.media_duration).toBe(205);
+      await page.waitForTimeout(600);
+      await capture("window-seat");
+      console.log("Verified artwork and artist changes for three different tracks");
+      const last=library.getByText("Afterglow · Violet Hours",{exact:true}).and(library.locator('.title')).first();
       await library.hover();
       await page.mouse.wheel(0,1000);
       await expect(last).toBeInViewport();
