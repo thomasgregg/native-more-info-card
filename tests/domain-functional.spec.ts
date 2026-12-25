@@ -75,7 +75,7 @@ test("native commands, state-dependent controls and visibility across simulated 
     await card.evaluate((el:any,cfg)=>el.setConfig(cfg),config);
     await expect(card.locator(":scope > ha-card")).toHaveCSS("zoom","1");
   };
-  const browse = choose("media_player",s=>s.entity_id!=="media_player.bookmark_lab" && (s.attributes.supported_features & 131072)!==0);
+  const browse = choose("media_player",s=>s.entity_id!=="media_player.bookmark_lab" && s.state!=="unavailable" && (s.attributes.supported_features & 131072)!==0);
   await showView(browse,"media_browser","ha-media-player-browse");
   const browser=card.locator("ha-media-player-browse");
   await expect(browser).toHaveJSProperty("entityId",browse);
@@ -434,6 +434,7 @@ test("native commands, state-dependent controls and visibility across simulated 
 
   // Reproduce Pick inside HA's actual edit-card dialog, including the empty
   // Tracks directory. The simulated player never receives a playback command.
+  const offline=choose("media_player",s=>s.entity_id==="media_player.offline_library_lab" && s.state==="unavailable");
   const beforeEdit=calls.length;
   await card.evaluate(async (el:any,entity)=>{
     const url_path="location-lab";
@@ -442,7 +443,7 @@ test("native commands, state-dependent controls and visibility across simulated 
     await el.hass.callWS({type:"lovelace/config/save",url_path,config:{views:[
       {title:"Editor",type:"masonry",cards:[{type:"custom:native-more-info-card",entity,view:"media_browser"}]}
     ]}});
-  },lab);
+  },offline);
   await page.setViewportSize({width:1280,height:850});
   await page.goto(origin+"/location-lab/0?edit=1");
   const openEditor=()=>page.getByRole("button",{name:"Edit",exact:true}).click({timeout:15000});

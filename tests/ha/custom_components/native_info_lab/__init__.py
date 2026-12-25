@@ -69,6 +69,13 @@ class LabPlayer(MediaPlayerEntity):
         ])
 
 
+class LabOfflinePlayer(LabPlayer):
+    """The playback device is offline but the library is served independently."""
+    _attr_name = "Offline Library Lab"
+    _attr_unique_id = "offline_library_lab"
+    _attr_available = False
+
+
 class LabImage(ImageEntity):
     _attr_name = "Audit Image"
     _attr_unique_id = "audit_image"
@@ -150,7 +157,7 @@ class LabWakeWord(WakeWordDetectionEntity):
 async def async_setup(hass, config):
     """Use actual HA entity implementations, services and subscriptions."""
     if hass.config.path().rstrip("/").endswith("/functional"):
-        await hass.data[MEDIA_COMPONENT].async_add_entities([LabPlayer()])
+        await hass.data[MEDIA_COMPONENT].async_add_entities([LabPlayer(), LabOfflinePlayer()])
     await async_scan_tag(hass, "audit_tag", None)
     # Use local state fixtures for the hardware hub and external task account.
     hass.states.async_set("homematic.audit_hub", "0", {"friendly_name": "Audit hub"})

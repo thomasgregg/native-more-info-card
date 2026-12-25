@@ -1545,7 +1545,7 @@ var NativeCardEditor = class extends HTMLElement {
   }
   syncLocation(config, hass) {
     const visible = config.view === "media_browser";
-    const enabled = visible && supportsView("media_browser", hass, config.entity) && hass.states[config.entity]?.state !== "unavailable" && hass.connected !== false && hass.connection?.connected !== false;
+    const enabled = visible && supportsView("media_browser", hass, config.entity) && hass.connected !== false && hass.connection?.connected !== false;
     const location = mediaLocation(config.start_location);
     const key = JSON.stringify([visible, enabled, config.entity, location, languageOf(hass), hass.user?.id]);
     if (key === this.locationKey && this.connection === hass.connection) return;

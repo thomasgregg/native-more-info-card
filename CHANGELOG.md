@@ -8,6 +8,8 @@ The **Starting location** field now uses Home Assistant’s own picker control. 
 
 Open the field, browse to a folder and click **Pick**. The media picker closes and the card editor stays open. Click **Save** to keep your choice.
 
+If a speaker goes offline but its integration still serves the library, you can now choose a location while the speaker is unavailable.
+
 Existing locations from beta.1 work without YAML changes.
 
 ## 0.8.0-beta.1
