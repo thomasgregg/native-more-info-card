@@ -130,17 +130,17 @@ test("native commands, state-dependent controls and visibility across simulated 
   await picker.locator(".header-content ha-button").click();
   await expect(picker).toBeHidden();
   await expect(editor).toContainText("Current playlists");
-  await expect(browser.locator(".content")).toContainText("Morning train");
+  await expect(browser.locator(".content .title").filter({hasText:"Morning train"})).toBeVisible();
   const back=card.getByText("Back",{exact:true});
   await back.click();
-  await expect(browser.locator(".content")).toContainText("My folders");
+  await expect(browser.locator(".content .title").filter({hasText:"My folders"})).toBeVisible();
   await expect(back).toHaveCount(0);
   await expect(editor).toContainText("Current playlists");
   await card.evaluate((el:any,entity)=>el.setConfig({entity,view:"media_browser",
     start_location:{media_content_type:"directory",media_content_id:"deleted"}}),lab);
   await expect(browser.locator("ha-alert")).toBeVisible();
   await back.click();
-  await expect(browser.locator(".content")).toContainText("My folders");
+  await expect(browser.locator(".content .title").filter({hasText:"My folders"})).toBeVisible();
   await editor.getByText("Reset",{exact:true}).click();
   await expect(editor).toContainText("Media library");
   await editor.evaluate(el=>el.remove());
