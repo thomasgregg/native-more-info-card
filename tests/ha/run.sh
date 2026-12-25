@@ -4,6 +4,9 @@ set -euo pipefail
 lab="${1:?lab directory required}"
 spec="${2:?Playwright spec required}"
 python="${HA_PYTHON:-.ha-venv/bin/python}"
+if [[ "$spec" == tests/ha.spec.ts && "${CAPTURE_EDITOR:-}" == 1 ]]; then
+  bash tests/ha/run.sh .ha-test/music tests/domain-music.spec.ts
+fi
 bash tests/ha/prepare.sh "$lab"
 if [[ "$spec" == tests/domain-*.spec.ts ]]; then
   cat tests/ha/domain-audit.yaml >> "$lab/configuration.yaml"

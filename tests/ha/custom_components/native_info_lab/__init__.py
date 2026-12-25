@@ -108,7 +108,7 @@ class LabWakeWord(WakeWordDetectionEntity):
 
 async def async_setup(hass, config):
     """Use actual HA entity implementations, services and subscriptions."""
-    if hass.config.path().endswith("functional"):
+    if hass.config.path().endswith("music"):
         from homeassistant.components.media_player.const import DATA_COMPONENT as MEDIA
         from .kitchen import Kitchen
         await hass.data[MEDIA].async_add_entities([Kitchen()])
