@@ -1,122 +1,77 @@
 [
   [
-    0.4,
-    3.8,
-    "Hi Simon, ich zeig dir mal kurz was. Das hier ist mein Schiebetor."
-  ],
-  [
+    0,
     4,
-    9.3,
-    "Wenn ich da draufklicke, geht ja dieses Fenster auf. Und jetzt kann ich hier das Tor aufschieben."
+    "Die Karte heißt Näh-tif Mohr Info Kard."
   ],
   [
-    9.7,
-    13,
-    "Und hier unten mach ich’s wieder zu."
+    0,
+    4,
+    "Die Karte heißt Neetiff Moor Info-Kard."
   ],
   [
-    13.3,
-    18.3,
-    "Ich hab mich immer gefragt, warum kann ich mir das eigentlich nicht direkt aufs Dashboard legen?"
+    0,
+    4,
+    "Die Karte heißt Näi-tiw Mohr Info Card."
   ],
   [
-    18.5,
-    21.5,
-    "So, jetzt mach ich das Fenster mal zu."
+    0,
+    4,
+    "Die Karte heißt [[nˈeːtɪf]] Moor Info-Kard."
   ],
   [
-    21.9,
-    25.9,
-    "Schau mal hier links. Ich kann das Tor einfach aufschieben."
+    0,
+    4,
+    "Ach so, die Karte heißt Näi-tif Mohr Info-Kard."
   ],
   [
-    26.4,
-    29.4,
-    "Ich hab da übrigens gar nichts nachgebaut."
+    0,
+    4,
+    "Die findest du im Maarket-Pläis."
   ],
   [
-    29.9,
-    35.6,
-    "Das ist genau die gleiche Steuerung, die Home Assistant mir gerade in dem Fenster gezeigt hat."
+    0,
+    4,
+    "Die findest du im Marktpleiß."
   ],
   [
-    36,
-    41.1,
-    "Und hier in der Mitte hab ich einfach mal die Lampe überm Esstisch genommen. Selbe Karte."
+    0,
+    4,
+    "Die findest du im Market-Place."
   ],
   [
-    41.35,
-    43.85,
-    "Die dimm ich mal ein bisschen."
+    0,
+    4,
+    "Die findest du im [[mˈaːkɛt plˈeːs]]."
   ],
   [
-    44,
-    46.8,
-    "Und rechts dreh ich die Heizung hoch."
+    0,
+    4,
+    "Das ist genau die gleiche Steuerung, die mir Hohm Assistent gerade in dem Fenster gezeigt hat."
   ],
   [
-    47.1,
-    50,
-    "Warte, ich zeig dir mal kurz, wie das geht."
+    0,
+    4,
+    "Das ist die gleiche Steuerung, die du auch von Hohm Ässistent kennst."
   ],
   [
-    50.4,
-    53.35,
-    "Ich geh noch mal auf die Karte mit dem Tor."
+    0,
+    4,
+    "Das ist genau die gleiche Steuerung, die du eben schon im Fenster von Home Assistant gesehen hast."
   ],
   [
-    53.7,
-    59.6,
-    "Pass auf, wenn ich hier jetzt statt dem Schiebetor den Rollladen auswähle, dann guck mal rechts."
+    0,
+    4,
+    "Ich geh hier mal auf die Karte mit dem Tor."
   ],
   [
-    59.9,
-    61.35,
-    "Da ist er schon."
+    0,
+    4,
+    "Und wenn ich jetzt statt dem Tor den Rollladen auswähle, dann schau mal hier rechts."
   ],
   [
-    61.7,
-    65.35,
-    "Die Knöpfe hier unten brauch ich gar nicht. Die nehm ich raus."
-  ],
-  [
-    65.7,
-    67.5,
-    "Und die Favoriten auch."
-  ],
-  [
-    67.9,
-    71.05,
-    "Geht alles im Editor, ganz ohne YAML."
-  ],
-  [
-    71.45,
-    74.9,
-    "Und das hier war übrigens die Idee von jemandem auf Reddit."
-  ],
-  [
-    75.1,
-    78.65,
-    "Der wollte den Medienbrowser direkt auf dem Dashboard."
-  ],
-  [
-    78.9,
-    81.7,
-    "Ich nehm mal den dritten Titel hier, Fensterplatz."
-  ],
-  [
-    81.9,
-    84.45,
-    "Und links siehst du gleich, was läuft."
-  ],
-  [
-    84.6,
-    87.85,
-    "Ach so, die Karte heißt Native More Info Card."
-  ],
-  [
-    88.1,
-    90.65,
-    "Die findest du im Marketplace."
+    0,
+    4,
+    "Das kann ich alles im Editor machen, ganz ohne Jammel."
   ]
 ]

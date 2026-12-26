@@ -8,7 +8,7 @@ except ImportError:
 model = PiperVoice.load("de_DE-thorsten-high.onnx")
 rate=model.config.sample_rate
 phrases=json.loads(Path("demo/de.json").read_text())
-pronunciation={"Hi Simon":"Hai Simon","Home Assistant":"[[hˈoːm ɐsˈɪstənt]]","Dashboard":"Däschbord","YAML":"Jämmel","Native More Info Card":"[[nˈeɪtɪv mˈoːɐ ˈɪnfoː kˈaːɐt]]","Marketplace":"[[mˈaːɐkɪtplˌeɪs]]","Reddit":"[[ɹˈɛdɪt]]","Schiebetor":"Schiebe-Tor","Medienbrowser":"Medienbrauser"}
+pronunciation={}
 output=[]
 def render(text, speed):
     cfg=SynthesisConfig(length_scale=speed,noise_scale=.68,noise_w_scale=.83)
@@ -26,7 +26,7 @@ for i,(start,end,text) in enumerate(phrases):
     speed=1.07
     a=render(text,speed)
     target=end-start
-    if len(a)/rate>target*1.04 or len(a)/rate<target*.75:
+    if False:
         speed=np.clip(speed*target*rate/len(a),.87,1.16)
         a=render(text,speed)
     print("CUE",i,rate,len(a),round(len(a)/rate,3),target)
