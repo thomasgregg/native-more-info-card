@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.8.0-beta.3
 
-The editor now uses Home Assistant’s form spacing around **Starting location** and **Zoom**. **Browse media** uses the native back arrow, including when **Show name** is off.
+<!-- release-title: Native back arrow and consistent editor spacing -->
+
+In **Browse media**, use Home Assistant’s back arrow to go up one level. It works with **Show name** turned off and disappears at the library root.
+
+The editor now uses Home Assistant’s form spacing around **Starting location** and **Zoom**. Your saved starting location stays the same.
 
 ## 0.8.0-beta.2
 
