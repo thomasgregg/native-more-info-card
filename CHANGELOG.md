@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0-beta.7
+
+<!-- release-title: Shorter navigation hint in the editor -->
+
+The **Show navigation** hint is shorter in English, German and French. The editor layout and navigation behavior stay the same.
+
 ## 0.8.0-beta.6
 
 <!-- release-title: Embedded views follow your theme’s card corners -->

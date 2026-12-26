@@ -22,7 +22,7 @@ export default {
   entity: "Entität",
   name: "Name",
   show_navigation: "Navigation anzeigen",
-  navigation_hint: "Ausschalten, um die Kopfzeile am Startort auszublenden. In Unterordnern erscheint sie wieder.",
+  navigation_hint: "Wenn deaktiviert, erscheint die Kopfzeile nur in Unterordnern.",
   show_name: "Name anzeigen",
   show_state: "Zustand anzeigen",
   show_control: "Hauptsteuerung anzeigen",

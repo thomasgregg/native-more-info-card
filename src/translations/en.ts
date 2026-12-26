@@ -22,7 +22,7 @@ export default {
   entity: "Entity",
   name: "Name",
   show_navigation: "Show navigation",
-  navigation_hint: "Turn off to hide the header at your starting location. It returns in subfolders.",
+  navigation_hint: "When off, the header appears only in subfolders.",
   show_name: "Show name",
   show_state: "Show state",
   show_control: "Show main control",
