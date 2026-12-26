@@ -41,22 +41,25 @@ test("capture the simulated media browser and its editor",async({page,request})=
     gallery.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px;padding:16px;background:var(--primary-background-color);box-sizing:border-box";
     surface.append(gallery);
     el.parentElement.append(surface);
-    surface.showModal();
+    surface.showModal();surface.style.margin='40px auto auto';
   });
   const gallery=page.locator("#readme-gallery");
   await page.evaluate(()=>document.fonts.ready.then(()=>true));
-  for (const [label,w,id,names] of [
-    ["library",416,"mix8",true],["playlist",416,"mix",true],["direct",390,"mix",false],
-    ["wide",472,"mix8",true],["compact",380,"mix8",false],
+  for (const [label,w,id,names,rows,folder] of [
+    ["morning",478,"mix8",true,11,false],["main",464,"mix8",true,11,false],
+    ["mix",488,"mix8",true,11,false],["lists",470,"mix8",false,10,true],
+    ["browsing",477,"mix8",true,12,true],["four",454,"mix8",true,10,false],
+    ["small",396,"mix",true,10,false],["simple",404,"mix",true,10,true],
   ] as const){
-    const cards=[{...config,show_name:names},{...config,show_name:names,show_navigation:false,start_location:location(id)}];
+    const settings={...config,show_name:names,grid_options:{columns:12,rows}};
+    const cards=[{...settings,...(folder?{start_location:{media_content_type:"directory",media_content_id:"playlists",title:"Playlists"}}:{})},{...settings,show_navigation:false,start_location:location(id)}];
     await card.evaluate((el:any,args)=>{
       const gallery=el.parentElement.querySelector("#readme-gallery");
       gallery.replaceChildren();
       gallery.style.width=(args.w*2+48)+"px";
       for(const cfg of args.cards){
         const copy:any=document.createElement("native-more-info-card");
-        copy.setConfig(cfg);copy.hass=el.hass;gallery.append(copy);
+        copy.layout='grid';copy.setConfig(cfg);copy.hass=el.hass;gallery.append(copy);
       }
     },{cards,w});
     await page.waitForTimeout(1700);
@@ -69,8 +72,8 @@ test("capture the simulated media browser and its editor",async({page,request})=
     const {url_path,cards}=args;
     await el.hass.callWS({type:"lovelace/dashboards/create",title:"Location lab",url_path,mode:"storage",show_in_sidebar:false,require_admin:true});
     await el.hass.callWS({type:"lovelace/config/save",url_path,config:{views:cards.map((cfg:any,i:number)=>({title:"Editor "+i,type:"masonry",cards:[cfg]}))}});
-  },{url_path,cards:["mix8","mix","mix8","mix"].map((id,i)=>({...config,show_name:i>1,show_navigation:false,start_location:location(id)}))});
-  for(let i=0;i<4;i++){
+  },{url_path,cards:["mini","mix","mini","mix8"].map((id,i)=>({...config,show_name:i>1,show_navigation:false,start_location:location(id)}))});
+  for(let i of [0,2]){
     await page.goto(origin+"/location-lab/"+i+"?edit=1");
     await page.getByRole("button",{name:"Edit",exact:true}).click({timeout:15000});
     const editor=page.locator("hui-dialog-edit-card");
@@ -78,7 +81,13 @@ test("capture the simulated media browser and its editor",async({page,request})=
     await surface.waitFor({timeout:15000});
     await page.mouse.move(0,0);
     await page.evaluate(()=>document.fonts.ready.then(()=>true));
-    await page.waitForTimeout(1800);
+    await page.waitForTimeout(1500);
+    await editor.locator("ha-selector-boolean").filter({hasText:"Show navigation"}).locator("ha-switch").click();
+    await page.mouse.move(0,0);
+    await page.waitForTimeout(550);
+    await editor.locator("ha-selector-boolean").filter({hasText:"Show navigation"}).locator("ha-switch").click();
+    await page.mouse.move(0,0);
+    await page.waitForTimeout(850);
     await surface.screenshot({path:"ci-evidence/editor"+i+".png",animations:"disabled",timeout:10000});
   }
   expect(calls).toHaveLength(0);

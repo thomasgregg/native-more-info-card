@@ -61,6 +61,9 @@ class KitchenSpeaker(MediaPlayerEntity):
             ], child_type="playlist")
         name, picture = next(((name, cover(i)) for name,i in playlists if f"mix{i}" == media_content_id), ("Acoustic Mornings", None))
         songs = ["First Light", "Pine & Cedar", "Morning Ferry", "The Long Way Home", "Window Seat"]
+        if media_content_id=="mini":
+            songs=songs[:3]
+            picture=cover(8)
         return item(name, media_content_id, "playlist", picture, [
             item(title, f"track{i}", "track", cover(i)) for i,title in enumerate(songs)
         ], "track")

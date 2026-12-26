@@ -26,10 +26,3 @@ jobs:
         with:
           name: simulated-media-cards
           path: ci-evidence/*.png
-      - if: always()
-        run: |
-          for f in ci-evidence/*.png; do
-            echo "PNG $f $(sha256sum "$f" | cut -d" " -f1)"
-            base64 -w 4096 "$f" | sed "s/^/IMAGE /"
-            echo "ENDPNG"
-          done
