@@ -11,6 +11,11 @@ This is a release gate, not evidence that every check has already passed.
 - [ ] Verify checks are green on the exact commit to be tagged. Check the scheduled compatibility results for current Core and frontend; investigate unexpected differences.
 - [ ] Verify the release title has no duplicated tag; changelog, version, bundle and checksum correspond to the same commit.
 
+## Documentation screenshots
+
+- [ ] Compare new screenshots with the matching README examples at full resolution and at README width. Capture the native UI at 2× with simulated data. Match the grey background, scale and spacing. Check all four corners for clipping or dashboard content.
+- [ ] For editor dialogs, match [the reference screenshot](images/card-editor-dialog.png). Leave 24 CSS pixels on every side against a uniform light grey background (`#f2f2f2`). Preserve the native rounded corners and shadow.
+
 ## Manual acceptance (stable release scope)
 
 - [ ] Fresh Marketplace custom-repository installation, add a card through the GUI, refresh, remove and reinstall.
