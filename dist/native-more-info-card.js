@@ -1279,7 +1279,8 @@ var coverProfile = {
   inspect(view, config, entity) {
     const root = view.shadowRoot;
     if (!root) return { roots: [], hide: /* @__PURE__ */ new Set() };
-    const content = child(child(root, ".container") ?? root, ".content");
+    const container = child(root, ".container") ?? root;
+    const content = child(container, ".content");
     const router = content && child(content, "more-info-content");
     const contentRoot = router?.shadowRoot;
     const cover = contentRoot && child(contentRoot, "more-info-cover");
@@ -1300,7 +1301,8 @@ var coverProfile = {
     if (!v.buttons) hide.add(parts.buttons);
     if (!v.favorites && parts.favorites) hide.add(parts.favorites);
     const only = (root2, element) => Array.from(root2.children).every((el) => el === element || el.localName === "style" || hide.has(el));
-    const singleGraphic = v.control && !v.state && !v.buttons && !v.favorites && !coverHasBothModes(entity) && content && contentRoot && cover && router && only(content, router) && only(contentRoot, cover) && only(coverRoot, parts.controls) && only(parts.controls, parts.main) && only(parts.main, parts.control) ? parts.main : void 0;
+    const favoritesExpected = v.favorites && discoverCoverOptions(entity, view.entry).includes("show_favorites");
+    const singleGraphic = v.control && !v.state && !v.buttons && !favoritesExpected && !coverHasBothModes(entity) && content && contentRoot && cover && router && only(container, content) && only(content, router) && only(contentRoot, cover) && only(coverRoot, parts.controls) && only(parts.controls, parts.main) && only(parts.main, parts.control) ? parts.main : void 0;
     return { roots, hide, singleGraphic, constrain: /* @__PURE__ */ new Set([parts.main]), trimStacks: /* @__PURE__ */ new Set([parts.controls]) };
   }
 };
@@ -2351,6 +2353,8 @@ var NativeMoreInfoCard = class extends HTMLElement {
         if (this.graphic && this.graphic !== graphic && this.graphic.isConnected && this.graphic.style.maxWidth.startsWith("min(")) {
           this.graphic.style.setProperty("max-width", "100%", "important");
         }
+        if (graphic) native.style.setProperty("--ha-space-6", "var(--ha-space-4)");
+        else native.style.removeProperty("--ha-space-6");
         this.graphic = graphic;
         if (this.visibility && this.isConnected) this.measureSize();
       });

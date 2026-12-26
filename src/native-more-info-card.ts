@@ -499,6 +499,10 @@ class NativeMoreInfoCard extends HTMLElement {
             this.graphic.style.maxWidth.startsWith("min(")) {
           this.graphic.style.setProperty("max-width","100%","important");
         }
+        // Only a standalone graphic can use dashboard padding. More Info
+        // also uses this token for gaps between controls in mixed layouts.
+        if (graphic) native.style.setProperty("--ha-space-6", "var(--ha-space-4)");
+        else native.style.removeProperty("--ha-space-6");
         this.graphic = graphic;
         if (this.visibility && this.isConnected) this.measureSize();
       });

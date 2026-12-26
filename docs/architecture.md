@@ -118,11 +118,21 @@ Home Assistant places the member grid immediately after the entity control in th
 
 The shared `ha-card` uses `overflow: clip` so edge-to-edge backgrounds follow Home Assistant’s themed corners, including square corners. The shell sets no radius or padding and creates no scroll container. Embedded views keep their native scrolling and popup behaviour.
 
-The default view keeps content in normal document flow. It adds no fixed content height or internal scrollbar. The cover wrapper can shrink to the available width. Assist and media players request a full-width section in More Info because their native controls can overflow narrow cards. Other views use the view registry. The existing visibility scan can identify a single responsive square. Only a recognized layout without other controls, title or Details qualifies for four columns. An additional mode, visible group or unfamiliar structure retains the normal minimum.
+The default view keeps content in normal document flow. It adds no fixed content height or internal scrollbar. The cover wrapper can shrink to the available width. Assist and media players request a full-width section in More Info because their native controls can overflow narrow cards. Other views use the view registry.
 
 In Sections the existing resize observer measures the shell and, for flexible layouts only, subtracts the resizable surface to find the space used by everything around it. The fixed row budget can limit a responsive square to two rows of control area or a media viewport to four, plus surrounding content. The native Layout preview receives measured rows, minimum rows and minimum columns separately. Home Assistant merges explicit YAML `grid_options` over these defaults, including minimums. No configuration is rewritten.
 
 **Media browser is the exception.** Home Assistant renders only the library items near the visible area. The [adapter](../src/native-view-adapter.ts) gives that component a viewport of `min(65dvh, 30rem)` so it can calculate which items to render. This is the automatic height. A fixed Sections row budget also accounts for the title and folder navigation. Home Assistant owns the scrolling. Other views do not inherit that height.
+
+### Standalone cover graphics
+
+When a card shows only the graphic for a gate, garage door or blind, it automatically uses Home Assistant’s dashboard card padding. This gives the graphic more room on narrow cards and aligns it with nearby dashboard controls. No editor setting or YAML change is needed.
+
+The [cover profile](../src/cover-visibility.ts) checks for a single graphic with the state and action buttons hidden. A title, Details (even collapsed), favorite positions, a position/tilt selector, a member grid or an unfamiliar layout keeps the usual More Info spacing. If other content appears later, the card restores that spacing.
+
+In Sections at 100% zoom, the same check lowers the minimum width from six to four columns. A cover that only opens and closes qualifies without `show_favorites` because the editor offers no favorite positions for it. If favorites are enabled and supported, the card reserves space while the registry entry loads.
+
+Home Assistant also uses `--ha-space-6` for gaps between controls. The [card](../src/native-more-info-card.ts) therefore sets it to `var(--ha-space-4)` only on the standalone graphic’s More Info element before measuring it. The theme determines the padding. Other cards and the full More Info dialog keep their own spacing.
 
 ### Spacing between sections
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.1
+
+<!-- release-title: More room for your covers -->
+
+Whether it’s your garage door, driveway gate, living room blinds or bedroom curtains, sometimes the graphic is all you need.
+
+When the cover graphic is the only thing on the card, it now uses Home Assistant’s standard dashboard spacing. That gives the graphic more room, especially on narrow cards. Bring back the name, state, buttons, favorite positions or Details and the usual More Info spacing returns automatically.
+
+**Four columns for covers that only open and close**
+
+In Sections, you can now shrink these cards to four columns when they show just the graphic. Previously, the card kept a six-column minimum because it reserved space for favorite positions the device didn’t support.
+
+**No new settings. No YAML changes.** Existing cards pick up the new spacing automatically and keep the width you chose.
+
 ## 0.8.0
 
 <!-- release-title: Your favourite playlist, right on your dashboard -->

@@ -203,7 +203,30 @@ test('real HA: cold start, native controls, correct state and interaction',async
       }
     }
   }
-  await spacingCard.evaluate((el:any)=>{el.style.removeProperty("width");el.setConfig({entity:"cover.lab_gate",show_name:true});});
+  // Compare to HA's own card-content inset, including a live theme change.
+  const inset=(card:typeof spacingCard)=>card.locator("ha-more-info-info .content").first()
+    .evaluate(el=>getComputedStyle(el).paddingInlineStart);
+  const ownPadding=()=>spacingCard.locator("ha-card > .card-content").first()
+    .evaluate(el=>getComputedStyle(el).paddingInlineStart);
+  const dialogPadding=await inset(spacingCard);
+  const neighborPadding=await inset(first);
+  await spacingCard.evaluate((el:any)=>{
+    el.style.width="184px";
+    el.setConfig({entity:"cover.lab_gate",show_state:false,show_buttons:false,show_favorites:false});
+  });
+  const control=spacingCard.locator("ha-state-control-cover .control");
+  await expect.poll(()=>inset(spacingCard)).toBe(await ownPadding());
+  await expect(control).toHaveCSS("width","150px");
+  await spacingCard.evaluate(el=>el.style.setProperty("--ha-space-4","18px"));
+  await expect.poll(()=>inset(spacingCard)).toBe("18px");
+  await expect(control).toHaveCSS("width","146px");
+  expect(await inset(first)).toBe(neighborPadding);
+  await spacingCard.evaluate((el:any)=>{
+    el.style.removeProperty("--ha-space-4");
+    el.style.removeProperty("width");
+    el.setConfig({entity:"cover.lab_gate",show_name:true});
+  });
+  await expect.poll(()=>inset(spacingCard)).toBe(dialogPadding);
   // Toggle visibility on actual native components, without recreating them.
   const gateCard=cards.nth(1);
   const oldGate=await gateCard.locator("ha-state-control-cover").elementHandle();
@@ -783,6 +806,16 @@ test("Sections applies native YAML minimums and fits a standalone responsive gra
     const graphic=cards.first().locator("ha-state-control-cover .control");
     await expect.poll(()=>graphic.evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(44);
   }
+  // With the same settings, only the gate offers favorite positions.
+  // An open/close garage has no Favorites switch to turn off in the editor.
+  const standalone = {show_state:false,show_buttons:false};
+  await cards.first().evaluate((el:any,options)=>el.setConfig({entity:"cover.lab_garage",...options}),standalone);
+  await expect(cards.first().locator("ha-state-control-cover")).toBeVisible();
+  await expect(cards.first().locator("ha-more-info-cover-favorite-positions")).toHaveCount(0);
+  await expect.poll(()=>cards.first().evaluate((el:any)=>el.getGridOptions().min_columns)).toBe(4);
+  await cards.first().evaluate((el:any,options)=>el.setConfig({entity:"cover.lab_gate",...options}),standalone);
+  await expect(cards.first().locator("ha-more-info-cover-favorite-positions")).toBeVisible();
+  await expect.poll(()=>cards.first().evaluate((el:any)=>el.getGridOptions().min_columns)).toBe(6);
   await cards.first().evaluate((el:any)=>el.setConfig({entity:"cover.lab_gate",show_state:true,show_buttons:false,show_favorites:false}));
   await expect.poll(()=>cards.first().evaluate((el:any)=>el.getGridOptions().min_columns)).toBe(6);
 

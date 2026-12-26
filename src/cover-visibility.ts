@@ -70,7 +70,8 @@ export const coverProfile: VisibilityProfile = {
   inspect(view,config,entity){
     const root = view.shadowRoot;
     if (!root) return {roots:[],hide:new Set()};
-    const content = child(child(root,".container") ?? root,".content");
+    const container = child(root,".container") ?? root;
+    const content = child(container,".content");
     const router = content && child(content,"more-info-content");
     const contentRoot = router?.shadowRoot;
     const cover = contentRoot && child(contentRoot,"more-info-cover");
@@ -100,9 +101,12 @@ export const coverProfile: VisibilityProfile = {
     // a member section or an unfamiliar sibling keeps the usual minimum.
     const only = (root: ParentNode, element: HTMLElement) =>
       Array.from(root.children).every(el => el === element || el.localName === "style" || hide.has(el as HTMLElement));
-    const singleGraphic = v.control && !v.state && !v.buttons && !v.favorites &&
+    // Use the editor's capability check. A missing row alone can also mean
+    // HA is still loading favorites. The sibling checks still guard live rows.
+    const favoritesExpected = v.favorites && discoverCoverOptions(entity, view.entry).includes("show_favorites");
+    const singleGraphic = v.control && !v.state && !v.buttons && !favoritesExpected &&
       !coverHasBothModes(entity) && content && contentRoot && cover &&
-      router && only(content,router) &&
+      router && only(container,content) && only(content,router) &&
       only(contentRoot,cover) && only(coverRoot,parts.controls) &&
       only(parts.controls,parts.main) && only(parts.main,parts.control)
       ? parts.main : undefined;
