@@ -514,8 +514,12 @@ test("native commands, state-dependent controls and visibility across simulated 
     ]}});
   },offline);
   await page.setViewportSize({width:1280,height:850});
-  await page.goto(origin+"/location-lab/0?edit=1");
-  const openEditor=()=>page.getByRole("button",{name:"Edit",exact:true}).click({timeout:15000});
+  const openEditor=async()=>{
+    // HA consumes ?edit=1 on entry. Always request edit mode on the new
+    // document instead of relying on the browser to restore editor history.
+    await page.goto(origin+"/location-lab/0?edit=1");
+    await page.getByRole("button",{name:"Edit",exact:true}).click({timeout:15000});
+  };
   // The dialog host has no box of its own. Assert the visible controls inside it.
   const save=page.locator("hui-dialog-edit-card").getByRole("button",{name:"Save",exact:true});
   await openEditor();
@@ -533,7 +537,6 @@ test("native commands, state-dependent controls and visibility across simulated 
   await save.click();
   await expect(save).toBeHidden();
   await page.setViewportSize({width:390,height:844});
-  await page.reload();
   await openEditor();
   await expect(location).toHaveJSProperty("value","Tracks");
   await expect(editor.locator(".card-options")).toHaveJSProperty("data",{show_name:false,show_navigation:false});
@@ -542,7 +545,6 @@ test("native commands, state-dependent controls and visibility across simulated 
   await expect(picker).toBeHidden();
   await save.click();
   await expect(save).toBeHidden();
-  await page.reload();
   await openEditor();
   await expect(location).toHaveJSProperty("value","Media library");
   expect(calls.slice(beforeEdit)).toEqual([]);
