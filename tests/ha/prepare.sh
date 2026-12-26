@@ -11,3 +11,5 @@ fi
 cp tests/ha/configuration.yaml tests/ha/dashboard.yaml "$dir/"
 cp dist/native-more-info-card.js "$dir/www/"
 printf '%s\n' '{"version":4,"minor_version":1,"key":"onboarding","data":{"done":["core_config","integration","analytics"]}}' > "$dir/.storage/onboarding"
+
+cp tests/ha/artwork/*.jpg "$dir/www/"

@@ -34,6 +34,38 @@ from homeassistant.util import dt
 # One valid tiny PNG, no external traffic or hardware.
 PNG = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=")
 
+class KitchenSpeaker(MediaPlayerEntity):
+    """Simulated music library for documentation captures."""
+    _attr_name = "Kitchen speaker"
+    _attr_unique_id = "kitchen_speaker"
+    _attr_should_poll = False
+    _attr_supported_features = MediaPlayerEntityFeature.BROWSE_MEDIA | MediaPlayerEntityFeature.PLAY_MEDIA
+    _attr_state = MediaPlayerState.IDLE
+    _attr_icon = "mdi:speaker"
+
+    async def async_browse_media(self, media_content_type=None, media_content_id=None):
+        def cover(i):
+            return f"/local/{i}.jpg"
+
+        def item(name, key, kind, picture=None, children=None, child_type=None):
+            return BrowseMedia(
+                title=name, media_class=kind, media_content_type=kind, media_content_id=key,
+                can_play=kind in ("playlist", "track"), can_expand=kind != "track",
+                children=children, children_media_class=child_type, thumbnail=picture,
+            )
+
+        playlists = [("Acoustic Mornings",8),("Coastal Drive",6),("Sunday Brunch",11),("After Midnight",13)]
+        if media_content_id in (None, "", "root", "playlists"):
+            return item("Playlists", "playlists", "directory", children=[
+                item(name, f"mix{i}", "playlist", cover(i)) for name,i in playlists
+            ], child_type="playlist")
+        name, picture = next(((name, cover(i)) for name,i in playlists if f"mix{i}" == media_content_id), ("Acoustic Mornings", None))
+        songs = ["First Light", "Pine & Cedar", "Morning Ferry", "The Long Way Home", "Window Seat"]
+        return item(name, media_content_id, "playlist", picture, [
+            item(title, f"track{i}", "track", cover(i)) for i,title in enumerate(songs)
+        ], "track")
+
+
 class LabPlayer(MediaPlayerEntity):
     """Silent, deterministic library for the real frontend picker."""
     _attr_name = "Bookmark Lab"
@@ -157,7 +189,7 @@ class LabWakeWord(WakeWordDetectionEntity):
 async def async_setup(hass, config):
     """Use actual HA entity implementations, services and subscriptions."""
     if hass.config.path().rstrip("/").endswith("/functional"):
-        await hass.data[MEDIA_COMPONENT].async_add_entities([LabPlayer(), LabOfflinePlayer()])
+        await hass.data[MEDIA_COMPONENT].async_add_entities([KitchenSpeaker(), LabPlayer(), LabOfflinePlayer()])
     await async_scan_tag(hass, "audit_tag", None)
     # Use local state fixtures for the hardware hub and external task account.
     hass.states.async_set("homematic.audit_hub", "0", {"friendly_name": "Audit hub"})
