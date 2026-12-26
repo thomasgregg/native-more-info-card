@@ -29,7 +29,7 @@ jobs:
           bash tests/ha/install-stable.sh
           wait $browser
           npm run build
-          command -v ffmpeg || npm install --no-save @ffmpeg-installer/linux-x64
+          command -v ffmpeg && command -v convert || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg imagemagick)
       - name: Inspect and record
         run: |
           export PATH="$PWD/node_modules/@ffmpeg-installer/linux-x64:$PATH"
@@ -43,6 +43,11 @@ jobs:
           trap 'kill $! || true' EXIT
           for i in {1..100}; do if curl -sf http://127.0.0.1:8127/api/onboarding >/dev/null; then break; fi; sleep 1; done
           xvfb-run -a -s '-screen 0 1920x1080x24 -ac' node demo/record.cjs || { tail -50 ha.log; exit 1; }
+      - name: Review native controls
+        if: always()
+        run: |
+          for f in capture/*.txt; do echo "$f"; cat "$f"; echo; done
+          for f in capture/*.png; do echo "$f"; convert "$f" -resize 800x -quality 76 jpg:- | base64 -w 7000 | sed 's/^/preview:/'; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

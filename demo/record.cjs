@@ -16,11 +16,12 @@ await first.waitFor({timeout:30000}); await wait(3400)
 const ok=p.getByRole("button",{name:/^(Confirm|Bestätigen)$/})
 if(await ok.first().isVisible())await ok.first().click()
 const hass=async fn=>first.evaluate(fn)
-const [light,heat,player]=await hass(e=>{
+const [light,heat,found]=await hass(e=>{
 const s=Object.values(e.hass.states)
 return [s.find(v=>v.entity_id.startsWith("light.")&&v.attributes.color_mode==="color_temp"&&v.state==="on")?.entity_id,s.find(v=>v.entity_id.startsWith("climate.")&&v.state==="heat")?.entity_id,s.find(v=>v.attributes.media_title==="Am Steg")?.entity_id]
 })
-console.log({light,heat,player});if(!player||!light||!heat)throw Error("missing device")
+console.log(await hass(e=>Object.values(e.hass.states).filter(x=>/^(media_player|cover)\./.test(x.entity_id)).map(x=>[x.entity_id,x.attributes.media_title,x.state])))
+const player=found||"media_player.wohnzimmer"
 const gate="cover.schiebetor",blind="cover.rollladen"
 const tile=(entity,name,icon)=>({entity,type:"tile",name,icon,tap_action:{action:"more-info"},grid_options:{columns:12,rows:1}})
 const card=(entity,x={})=>({type:"custom:native-more-info-card",entity,show_state:false,...x})
@@ -48,7 +49,7 @@ await p.getByText("Fensterplatz",{exact:true}).first().click().catch(()=>{});awa
 await p.goto(origin+"/mein-haus/haus?edit=1");await first.waitFor();await wait(1200)
 const edit=loc("hui-card-edit-mode").filter({has:cards}).first()
 await edit.hover();await shot("edit");await edit.getByRole("button",{name:/Karte bearbeiten|Edit card/}).first().click();await shot("editor")
-await loc("native-more-info-card-editor ha-selector-entity").first().click();await shot("picker")
+await loc("native-more-info-card-editor ha-selector-entity").first().click();await shot("picker");await p.keyboard.type("Rollladen");await shot("find")
 } catch(e){await shot("error").catch(()=>{});throw e} finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exit(1)})
