@@ -28,11 +28,11 @@ const card=(entity,x={})=>({type:"custom:native-more-info-card",entity,show_stat
 const sec=(...cards)=>({type:"grid",cards})
 const head=(heading,icon)=>({type:"heading",heading,icon})
 const config={views:[{title:"Zuhause",type:"sections",max_columns:3,path:"haus",sections:[
-sec(head("Einfahrt","mdi:home-outline"),tile(gate,"Schiebetor","mdi:gate"),card(gate,{show_favorites:false})),
+sec(head("Einfahrt","mdi:home-outline"),tile(gate,"Schiebetor","mdi:gate"),card(gate)),
 sec(head("Beleuchtung","mdi:lightbulb-outline"),tile(light,"Esstisch","mdi:ceiling-light"),card(light)),
 sec(head("Raumklima","mdi:thermometer"),tile(heat,"Wohnzimmer","mdi:thermostat"),card(heat,{show_buttons:false}))]},
 {title:"Musik",type:"sections",max_columns:2,path:"musik",sections:[
-sec(head("Wohnzimmer","mdi:speaker"),card(player,{show_state:true})),
+sec(head("Wohnzimmer","mdi:speaker"),card(player,{show_state:true,zoom:85})),
 sec(head("Sommer am See","mdi:playlist-music"),card(player,{view:"media_browser",show_navigation:false,start_location:{media_content_type:"playlist",media_content_id:"see",title:"Sommer am See"}}))]}]}
 await first.evaluate(async(e,config)=>{const h=e.hass
 await h.callWS({type:"lovelace/dashboards/create",title:"Mein Zuhause",url_path:"mein-haus",mode:"storage",show_in_sidebar:false,require_admin:true})
@@ -73,23 +73,24 @@ move(x,y);await wait(600)
 const ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','x11grab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i',process.env.DISPLAY+"+0,"+dy,'-an','-vcodec','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p','-threads','3','-g','300','-movflags','+faststart','capture/show.mp4'],{stdio:['pipe','inherit','inherit']})
 const closed=new Promise(resolve=>ff.on('close',resolve))
 const zero=performance.now()
-const at=async s=>{const left=s*350-(performance.now()-zero);if(left>0)await wait(left);else console.log("late",s,-left)}
+const at=async s=>{const left=s*300-(performance.now()-zero);if(left>0)await wait(left);else console.log("late",s,-left)}
 try{
 const role=(name,r="button",scope=p)=>scope.getByRole(r,{name,exact:typeof name==="string"}).first()
-const dialog=p.getByRole("dialog").first()
+const dialog=loc("ha-more-info-dialog")
+async function pull(ax,ay,bx,by,d){await glide(ax,ay,760);await wait(140);down();await wait(110);await glide(bx,by,d,0);await wait(200);up();await wait(400)}
 const popupSlider=role("Position","slider",dialog)
 await at(1.7);await hit(loc("hui-tile-card").first(),.4,.5,1050)
-await at(5);await drag(popupSlider,[.97,.5],[.32,.5],2450)
+await at(5);await pull(849,412,655,412,2450)
 await at(9.7);await hit(role("Position auf 0% einstellen","button",dialog))
-await at(12.4);await glide(680,436,1170)
+await shot("reset");await at(12.4);await glide(680,436,1170)
 await at(15.1);await glide(808,474,860)
 await at(18.5);await hit(role("Schließen","button",dialog),.5,.5,1050)
-await at(21.3);await drag(role("Position","slider",first),[.97,.5],[.12,.5],3250)
-await at(27.5);await glide(287,597,1000)
+await at(21.3);await pull(387,382,154,382,3250)
+await shot("dragged");await at(27.5);await glide(287,597,1000)
 await at(30);await hit(role("Abdeckung schließen","button",first))
 await at(33);await glide(232,408,1040)
-await at(36.2);await go(role("Helligkeit","slider"),.52,.38,1350)
-await at(40.7);await drag(role("Helligkeit","slider"),[.5,.31],[.5,.74],1660)
+await at(36.2);await glide(720,309,1350)
+await at(40.7);await pull(720,303,720,455,1660)
 await at(44);await hit(role("Temperatur erhöhen"));await wait(340);await tap()
 await at(47);await hit(role("Dashboard-Menü öffnen"))
 await shot("menu")
@@ -101,7 +102,7 @@ await p.keyboard.type("Rollladen",{delay:155})
 await at(57.4);await hit(role(/Rollladen Abdeckung/,"option"))
 await at(59.3);await glide(970,423,1100)
 await at(61.2);await glide(575,520,690)
-await p.mouse.wheel(0,355);await wait(700)
+await p.mouse.move(575,520);await p.mouse.wheel(0,355);await wait(700)
 await shot("toggles")
 await at(64);await hit(role("Aktionsschaltflächen anzeigen","switch"))
 await at(65.8);await hit(role("Bevorzugte Positionen anzeigen","switch"))

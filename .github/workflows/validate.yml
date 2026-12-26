@@ -26,7 +26,7 @@ jobs:
           npm ci && npx playwright install chromium &
           browser=$!
           python -m venv .ha-venv
-          pip install -q uv
+          pip install -q uv cairosvg
           sed -i 's/"$python" -m pip install/uv pip install --python "$python"/;s/sys.executable, "-m", "pip", "install"/"uv", "pip", "install", "--python", sys.executable/' tests/ha/install-stable.sh
           bash tests/ha/install-stable.sh
           wait $browser
@@ -41,6 +41,7 @@ jobs:
           cat tests/ha/domain-audit.yaml >> "$lab/configuration.yaml"
           cp -r tests/ha/custom_components "$lab/"
           python demo/setup.py
+          sed -i '0,/current_temperature=77,/s//current_temperature=66,/' .ha-venv/lib/python*/site-packages/homeassistant/components/demo/climate.py
           .ha-venv/bin/python tests/ha/launch.py -c "$lab" > ha.log 2>&1 &
           trap 'kill $! || true' EXIT
           for i in {1..100}; do if curl -sf http://127.0.0.1:8127/api/onboarding >/dev/null; then break; fi; sleep 1; done
