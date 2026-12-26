@@ -258,6 +258,9 @@ class NativeMoreInfoCard extends HTMLElement {
     // Light DOM preserves HA's actual event/context path and scoped registry.
     this.style.display = "block";
     this.shell = this.ownerDocument.createElement("ha-card");
+    // Clip edge-to-edge content to HA's themed corners without creating
+    // a scroll container. Native views retain their own scrolling.
+    this.shell.style.overflow = "clip";
     // ha-card explicitly supports a slotted .card-header with its native
     // typography, color and inline padding. Only remove duplicated bottom
     // padding after inspecting the actual native content wrapper.

@@ -106,6 +106,17 @@ test("isolated native switch and helper commands, visibility and editor preview"
   await configureFan(true);
   await expect(menu).toBeVisible();
   await expect.poll(margin).toBe("");
+  // The native menu must remain usable outside the shell. Trial-click its
+  // last option without changing the fan, then dismiss it with the keyboard.
+  const trigger=menu.locator('button[slot="trigger"]');
+  await trigger.focus();
+  await expect(trigger).toBeFocused();
+  await trigger.press("Enter");
+  const lastOption=menu.locator("ha-dropdown-item").last();
+  await expect(lastOption).toBeVisible();
+  await lastOption.click({trial:true});
+  await page.keyboard.press("Escape");
+  await expect(lastOption).toBeHidden();
   expect(calls.length).toBe(beforeFan);
   // The actual native camera wrapper has no top padding. The card must
   // preserve the unmodified HA header, unlike a padded controls view.

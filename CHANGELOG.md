@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+Embedded views now follow the card corners set by your Home Assistant theme. This fixes the square edges above a playlist when **Show navigation** is off. No configuration changes are needed.
+
 ## 0.8.0-beta.5
 
 <!-- release-title: Hide the navigation header at your starting location -->

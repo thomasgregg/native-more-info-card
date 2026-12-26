@@ -2100,6 +2100,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     if (this.shell) return;
     this.style.display = "block";
     this.shell = this.ownerDocument.createElement("ha-card");
+    this.shell.style.overflow = "clip";
     this.heading = this.ownerDocument.createElement("h1");
     this.heading.className = "card-header";
     this.heading.style.overflowWrap = "anywhere";

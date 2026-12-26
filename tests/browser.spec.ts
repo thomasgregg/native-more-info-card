@@ -222,6 +222,43 @@ test("per-card zoom updates Sections and Masonry without remounting native contr
   expect(await control.evaluate((el,original)=>el===original,native)).toBe(true);
 });
 
+test("edge-to-edge content follows all four themed corners without changing the controls",async({page})=>{
+  // A square, opaque native surface touches every edge, like a media header
+  // or a camera. Check the rendered pixels, including a live theme change.
+  await page.addStyleTag({content:`
+    body { background: white }
+    ha-card { position:relative; width:240px; border-radius:var(--ha-card-border-radius) }
+    ha-more-info-info { height:120px; position:relative }
+    ha-more-info-info:before { content:""; position:absolute; inset:0; background:black }
+    ha-more-info-info button { position:relative; margin:30px }
+  `});
+  await page.evaluate(()=>{const w=window as any;w.defineNative();w.cardFor();});
+  const shell=page.locator("ha-card");
+  const button=shell.getByRole("button");
+  await expect(button).toBeVisible();
+  for (const radius of [24,0,36]) {
+    await shell.evaluate((el,r)=>el.style.setProperty("--ha-card-border-radius",r+"px"),radius);
+    const png=await shell.screenshot({animations:"disabled",scale:"css"});
+    const samples=await page.evaluate(async data=>{
+      const img=new Image();
+      img.src="data:image/png;base64,"+data;
+      await img.decode();
+      const canvas=document.createElement("canvas");
+      const w=canvas.width=img.width, h=canvas.height=img.height;
+      const ctx=canvas.getContext("2d")!;
+      ctx.drawImage(img,0,0);
+      const red=(x:number,y:number)=>ctx.getImageData(x,y,1,1).data[0];
+      return [red(2,2),red(w-3,2),red(2,h-3),red(w-3,h-3),red(w/2,2),red(w/2,h-3)];
+    },png.toString("base64"));
+    const corner=radius===0?0:255;
+    expect(samples).toEqual([corner,corner,corner,corner,0,0]);
+  }
+  await button.focus();
+  await expect(button).toBeFocused();
+  await button.press("Enter");
+  expect(await page.evaluate(()=>(window as any).fixture.commands)).toEqual(["cover.a"]);
+});
+
 test("intrinsic size updates notify only a fixed Sections grid, never Masonry or auto",async({page})=>{
   await page.evaluate(()=>{
     const w=window as any;w.defineNative();w.card=w.cardFor();
@@ -239,7 +276,9 @@ test("intrinsic size updates notify only a fixed Sections grid, never Masonry or
   await native.evaluate((el:HTMLElement)=>el.style.height="350px");
   await expect.poll(()=>page.evaluate(()=> (window as any).card.getGridOptions().min_rows)).toBe(6);
   expect(await page.evaluate(()=> (window as any).notifications)).toBe(1);
-  await expect(page.locator("ha-card")).toHaveCSS("overflow-y","visible");
+  const shell=page.locator("ha-card");
+  await expect(shell).toHaveCSS("overflow-y","clip");
+  expect(await shell.evaluate(el=>el.clientHeight>=el.scrollHeight)).toBe(true);
   await page.evaluate(()=> (window as any).card.setConfig({entity:"cover.a",grid_options:{rows:"auto"}}));
   await native.evaluate((el:HTMLElement)=>el.style.height="450px");
   await expect.poll(()=>page.evaluate(()=> (window as any).card.getGridOptions().min_rows)).toBe(8);

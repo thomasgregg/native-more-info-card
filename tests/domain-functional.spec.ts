@@ -161,6 +161,15 @@ test("native commands, state-dependent controls and visibility across simulated 
   const originalBrowser=await browser.elementHandle();
   await showNavigation.click();
   await expect(card.locator("ha-dialog-header")).toHaveCount(0);
+  // Reproduce a media surface flush with the themed shell when both titles are off.
+  const shell=card.locator(":scope > ha-card");
+  await expect(shell).toHaveCSS("overflow","clip");
+  expect(await shell.evaluate(el=>{
+    const view=el.querySelector("ha-media-player-browse")!;
+    const style=getComputedStyle(el);
+    return parseFloat(style.borderTopLeftRadius)>0 &&
+      Math.abs(view.getBoundingClientRect().top-el.getBoundingClientRect().top-parseFloat(style.borderTopWidth))<1;
+  })).toBe(true);
   await expect(browser.locator(".content .title").filter({hasText:"Morning train"})).toBeVisible();
   await showNavigation.click();
   await expect(mediaTitle).toHaveText("Current playlists");
