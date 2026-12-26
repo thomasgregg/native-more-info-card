@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.8.0-beta.6
+
+<!-- release-title: Embedded views follow your theme’s card corners -->
 
 Embedded views now follow the card corners set by your Home Assistant theme. This fixes the square edges above a playlist when **Show navigation** is off. No configuration changes are needed.
 
