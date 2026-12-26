@@ -5,6 +5,7 @@ export default {
   start_location: "Starting location",
   media_library: "Media library",
   location_error: "Could not save this location. Choose a browsable folder with a persistent ID.",
+  media_title: "Media",
   media_browser: "Media browser",
   clean_areas: "Clean areas",
   history: "History & activity",

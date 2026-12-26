@@ -259,6 +259,7 @@ var en_default = {
   start_location: "Starting location",
   media_library: "Media library",
   location_error: "Could not save this location. Choose a browsable folder with a persistent ID.",
+  media_title: "Media",
   media_browser: "Media browser",
   clean_areas: "Clean areas",
   history: "History & activity",
@@ -303,6 +304,7 @@ var de_default = {
   start_location: "Startort",
   media_library: "Mediathek",
   location_error: "Dieser Ort konnte nicht gespeichert werden. W\xE4hle einen Ordner mit einer dauerhaften ID.",
+  media_title: "Medien",
   media_browser: "Medienbrowser",
   clean_areas: "Bereiche reinigen",
   history: "Verlauf und Aktivit\xE4t",
@@ -347,6 +349,7 @@ var fr_default = {
   start_location: "Emplacement de d\xE9part",
   media_library: "M\xE9diath\xE8que",
   location_error: "Impossible d\u2019enregistrer cet emplacement. Choisissez un dossier avec un identifiant permanent.",
+  media_title: "M\xE9dias",
   media_browser: "Navigateur de m\xE9dias",
   clean_areas: "Nettoyer des pi\xE8ces",
   history: "Historique et activit\xE9",
@@ -393,6 +396,7 @@ var nativeKeys = {
   open: "ui.panel.lovelace.cards.show_more_info",
   retry: "ui.common.retry",
   media_browser: "ui.card.media_player.browse_media",
+  media_title: "ui.components.media-browser.media-player-browser",
   clean_areas: "ui.dialogs.more_info_control.vacuum.clean_areas",
   related: "ui.dialogs.more_info_control.related",
   add_to: "ui.dialogs.more_info_control.add_to.item",
@@ -449,19 +453,26 @@ function createAlternate(body, name, id, hass, pick, current, resumePath, restar
     header.setAttribute("show-border", "");
     const back = doc.createElement("ha-icon-button-arrow-prev");
     back.slot = "navigationIcon";
-    header.append(back);
-    const updateBack = () => {
-      if (browser.navigateIds.length < 2) header.remove();
-      else if (header.parentNode !== body) body.prepend(header);
+    const title = doc.createElement("span");
+    title.slot = "title";
+    header.append(back, title);
+    const updateHeader = (context, name2) => {
+      if (browser.navigateIds.length < 2) {
+        header.remove();
+        return;
+      }
+      title.textContent = typeof name2 === "string" && name2.trim() ? name2 : localize(context, "media_title");
+      if (header.parentNode !== body) body.prepend(header);
     };
-    updateBack();
+    updateHeader(hass);
     back.addEventListener("click", () => {
-      if (!current() || browser.navigateIds.length < 2) return;
+      const api = current();
+      if (!api || browser.navigateIds.length < 2) return;
       const path = browser.navigateIds.slice(0, -1);
       if (pending2 || location && path.length === 1) return restart(path);
       pending2 = true;
       browser.navigateIds = path;
-      updateBack();
+      updateHeader(api);
     });
     browser.addEventListener("media-browsed", (event) => {
       event.stopPropagation();
@@ -470,7 +481,7 @@ function createAlternate(body, name, id, hass, pick, current, resumePath, restar
       if (item && ids !== browser.navigateIds) return;
       pending2 = !item;
       browser.navigateIds = ids;
-      updateBack();
+      updateHeader(current() ?? hass, item?.title);
     });
     browser.addEventListener("media-picked", async (event) => {
       event.stopPropagation();

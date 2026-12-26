@@ -5,6 +5,7 @@ export default {
   start_location: "Emplacement de départ",
   media_library: "Médiathèque",
   location_error: "Impossible d’enregistrer cet emplacement. Choisissez un dossier avec un identifiant permanent.",
+  media_title: "Médias",
   media_browser: "Navigateur de médias",
   clean_areas: "Nettoyer des pièces",
   history: "Historique et activité",

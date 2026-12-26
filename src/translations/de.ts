@@ -5,6 +5,7 @@ export default {
   start_location: "Startort",
   media_library: "Mediathek",
   location_error: "Dieser Ort konnte nicht gespeichert werden. Wähle einen Ordner mit einer dauerhaften ID.",
+  media_title: "Medien",
   media_browser: "Medienbrowser",
   clean_areas: "Bereiche reinigen",
   history: "Verlauf und Aktivität",

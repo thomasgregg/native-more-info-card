@@ -18,6 +18,7 @@ const nativeKeys: Partial<Record<Message, string>> = {
   open: "ui.panel.lovelace.cards.show_more_info",
   retry: "ui.common.retry",
   media_browser: "ui.card.media_player.browse_media",
+  media_title: "ui.components.media-browser.media-player-browser",
   clean_areas: "ui.dialogs.more_info_control.vacuum.clean_areas",
   related: "ui.dialogs.more_info_control.related",
   add_to: "ui.dialogs.more_info_control.add_to.item",

@@ -876,6 +876,26 @@ test("media folders, back, playback, preview and teardown stay local to the sele
     w.demo.hass={...w.demo.hass};
   });
   const arrow=page.locator('ha-dialog-header > ha-icon-button-arrow-prev[slot="navigationIcon"]');
+  const title=page.locator('ha-dialog-header > span[slot="title"]');
+  await expect(title).toHaveText("Media");
+  await browser.evaluate((el:any)=>{
+    const send=(ids:any[],title?:string)=>el.dispatchEvent(new CustomEvent("media-browsed",
+      {detail:{ids,current:title?{title}:undefined}}));
+    send(el.navigateIds,"Albums");
+    const child=[...el.navigateIds,{media_content_id:"mix"}];
+    send(child);
+    send(child,"Mix <live> & more");
+    (window as any).late=()=>send(child,"Stale mix");
+  });
+  await expect(title).toHaveText("Mix <live> & more");
+  await expect(title.locator("*")).toHaveCount(0);
+  await arrow.click();
+  await expect(title).toHaveText("Media");
+  await browser.evaluate((el:any)=>{
+    el.dispatchEvent(new CustomEvent("media-browsed",{detail:{ids:el.navigateIds,current:{title:"Albums"}}}));
+    (window as any).late();
+  });
+  await expect(title).toHaveText("Albums");
   await expect(page.locator("h1.card-header")).toHaveCount(0);
   for(const language of ["de","fr","en"]){
     await page.evaluate(language=>{

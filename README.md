@@ -262,7 +262,7 @@ details: collapsed
 
 Open a favourite playlist or folder directly on your dashboard. Select **Browse media** in the editor and click **Starting location**. Open a folder, album or playlist and click **Pick**. The media picker closes. Check the selection in the card editor and click **Save**. Choosing a location does not start playback. Tapping a track on the dashboard can play it immediately.
 
-The card starts at the library by default. The back arrow goes up one level inside the card, even when **Show name** is off. From a saved starting location it goes straight to the library, even if the folder was deleted. To restore the library as the starting location, clear the field with **×** and save. Changing players in the editor also clears the selection.
+The card starts at the library by default. The current folder or playlist appears beside the back arrow, even when **Show name** is off. The arrow takes you up one level. From a saved starting location it goes straight to the library, even if the folder was deleted. To restore the library as the starting location, clear the field with **×** and save. Changing players in the editor also clears the selection.
 
 Only locations the player exposes for browsing are available. If your integration offers **Current playlists** as a folder, you can select it. The card does not follow the playback queue or poll for changes.
 

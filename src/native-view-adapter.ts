@@ -46,28 +46,36 @@ export function createAlternate(
     // HA virtualizes the library and needs a definite viewport. Only its
     // own scroller scrolls. The card adds no scrolling container.
     browser.style.height = MEDIA_VIEWPORT;
-    // Use the media dialog's navigation slot. The browser already shows the
-    // folder title and the card's optional entity heading stays independent.
+    // Match HA's media dialog. The resolved item owns the navigation title,
+    // independently of the optional entity heading and browser content.
     const header = doc.createElement("ha-dialog-header");
     header.setAttribute("show-border", "");
     const back = doc.createElement("ha-icon-button-arrow-prev");
     back.slot = "navigationIcon";
-    header.append(back);
-    const updateBack = () => {
-      if (browser.navigateIds.length < 2) header.remove();
-      else if (header.parentNode !== body) body.prepend(header);
+    const title = doc.createElement("span");
+    title.slot = "title";
+    header.append(back, title);
+    const updateHeader = (context: Hass, name?: unknown) => {
+      if (browser.navigateIds.length < 2) {
+        header.remove();
+        return;
+      }
+      title.textContent = typeof name === "string" && name.trim()
+        ? name : localize(context, "media_title");
+      if (header.parentNode !== body) body.prepend(header);
     };
     // A failed initial browse never emits media-browsed. Back must already exist.
-    updateBack();
+    updateHeader(hass);
     back.addEventListener("click", () => {
-      if (!current() || browser.navigateIds.length < 2) return;
+      const api = current();
+      if (!api || browser.navigateIds.length < 2) return;
       const path = browser.navigateIds.slice(0,-1);
       // HA caches the previous item. During a load or after an error it may
       // not exist yet. Detach the old browser so late results cannot win.
       if (pending || (location && path.length === 1)) return restart(path);
       pending = true;
       browser.navigateIds = path;
-      updateBack();
+      updateHeader(api);
     });
     browser.addEventListener("media-browsed", event => {
       event.stopPropagation();
@@ -78,7 +86,7 @@ export function createAlternate(
       if (item && ids !== browser.navigateIds) return;
       pending = !item;
       browser.navigateIds = ids;
-      updateBack();
+      updateHeader(current() ?? hass, item?.title);
     });
     browser.addEventListener("media-picked", async event => {
       event.stopPropagation();

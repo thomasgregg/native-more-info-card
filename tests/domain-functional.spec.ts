@@ -151,6 +151,9 @@ test("native commands, state-dependent controls and visibility across simulated 
   await expect(browser.locator(".content .title").filter({hasText:"Morning train"})).toBeVisible();
   const navigation=card.locator('ha-dialog-header > ha-icon-button-arrow-prev[slot="navigationIcon"]');
   const back=navigation.getByRole("button",{name:"Back",exact:true});
+  const mediaTitle=card.locator('ha-dialog-header > span[slot="title"]');
+  await expect(mediaTitle).toHaveText("Current playlists");
+  await expect(mediaTitle).toBeVisible();
   await expect(card.locator("h1.card-header")).toHaveCount(0);
   await expect(back).toBeVisible();
   await measureView(card,"media_browser with back arrow");
@@ -158,10 +161,21 @@ test("native commands, state-dependent controls and visibility across simulated 
   await expect(browser.locator(".content .title").filter({hasText:"My folders"})).toBeVisible();
   await expect(card.locator("ha-dialog-header")).toHaveCount(0);
   await expect(location).toHaveJSProperty("value","Current playlists");
+  await card.evaluate((el:any,entity)=>el.setConfig({entity,view:"media_browser",show_name:true}),lab);
+  await browser.locator(".content .title").filter({hasText:"My folders"}).first().click();
+  await expect(mediaTitle).toHaveText("My folders");
+  await expect(card.locator("h1.card-header")).toBeVisible();
+  await browser.locator(".content .title").filter({hasText:"Current playlists"}).first().click();
+  await expect(mediaTitle).toHaveText("Current playlists");
+  await back.click();
+  await expect(mediaTitle).toHaveText("My folders");
+  await back.click();
+  await expect(mediaTitle).toHaveCount(0);
   await card.evaluate((el:any,entity)=>el.setConfig({entity,view:"media_browser",
     show_name:true,start_location:{media_content_type:"directory",media_content_id:"deleted"}}),lab);
   await expect(card.locator("h1.card-header")).toBeVisible();
   await expect(browser.locator("ha-alert")).toBeVisible();
+  await expect(mediaTitle).toHaveText("Media");
   await back.click();
   await expect(browser.locator(".content .title").filter({hasText:"My folders"})).toBeVisible();
   await location.locator("ha-icon-button").click();

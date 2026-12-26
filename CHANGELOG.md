@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0-beta.4
+
+<!-- release-title: See the current folder or playlist beside the back arrow -->
+
+**Browse media** now shows the current title next to the back arrow, just like Home Assistant’s media dialog. The title follows you as you browse, even when **Show name** is off. The header disappears when you return to the library.
+
 ## 0.8.0-beta.3
 
 <!-- release-title: Native back arrow and consistent editor spacing -->
