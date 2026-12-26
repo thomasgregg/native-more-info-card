@@ -34,6 +34,7 @@ class NativeMoreInfoCard extends HTMLElement {
   private body?: HTMLElement;
   private native?: NativeInfo;
   private alternate?: NativeView;
+  private updateViewOptions?: (config: CardConfig) => void;
   private resumeMediaPath?: unknown[];
   private viewer?: string;
   private stopWatchingOptions?: () => void;
@@ -91,6 +92,7 @@ class NativeMoreInfoCard extends HTMLElement {
     const previousScale = this.contentScale;
     this.inputConfig = input as object;
     this.config = config;
+    this.updateViewOptions?.(config);
     this.render();
     if (previousScale !== this.contentScale) this.measureSize();
   }
@@ -243,6 +245,7 @@ class NativeMoreInfoCard extends HTMLElement {
     this.body?.replaceChildren();
     this.native = undefined;
     this.alternate = undefined;
+    this.updateViewOptions = undefined;
     this.resumeMediaPath = undefined;
     this.viewer = undefined;
     if (this.body) this.body.inert = false;
@@ -441,7 +444,7 @@ class NativeMoreInfoCard extends HTMLElement {
         if (!current()) return;
         if (view === "voice_assistants" && !entry) throw new Error("Missing registry entry");
         const body = this.body!;
-        const element = createAlternate(body,view,id,this.currentHass!,pick,
+        const { element, updateOptions } = createAlternate(body,view,id,this.currentHass!,pick,
           () => current() && !this.isPreview && this.alternate === element ? this.currentHass : undefined,
           this.resumeMediaPath, path => {
             if (!current() || this.alternate !== element || this.isPreview) return;
@@ -452,6 +455,8 @@ class NativeMoreInfoCard extends HTMLElement {
         this.resumeMediaPath = undefined;
         if ("entry" in spec) element.entry = entry;
         this.alternate = element;
+        this.updateViewOptions = updateOptions;
+        updateOptions?.(this.config!);
         body.inert = this.isPreview;
         element.inert = this.isPreview;
         body.append(element);
@@ -509,6 +514,7 @@ class NativeMoreInfoCard extends HTMLElement {
       this.body?.replaceChildren();
       this.native = undefined;
       this.alternate = undefined;
+      this.updateViewOptions = undefined;
       this.resumeMediaPath = undefined;
       this.render();
     });

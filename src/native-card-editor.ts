@@ -16,10 +16,12 @@ type NativeForm = HTMLElement & {
   schema?: Field[];
   data?: Record<string,unknown>;
   computeLabel?: (schema:Field)=>string;
+  computeHelper?: (schema:Field)=>string;
 };
 type ZoomField = HTMLElement & {value?:string};
 
 const optionLabels: Record<VisibilityOption,Message> = {
+  show_navigation:"show_navigation",
   show_name:"show_name",show_state:"show_state",show_control:"show_control",
   show_buttons:"show_buttons",show_favorites:"show_favorites",
   show_secondary_controls:"show_secondary_controls",show_members:"show_members",
@@ -81,7 +83,8 @@ class NativeCardEditor extends HTMLElement {
         void registryEntry(hass,config.entity).then(value=>{if(epoch===this.epoch && this.isConnected){this.registry=value;this.sync();}});
     }
     const entity=hass.states[config.entity];
-    this.available=info ? readVisibility(this,config.entity)??discoverOptions(entity,this.registry) : ["show_name"];
+    this.available=info ? readVisibility(this,config.entity)??discoverOptions(entity,this.registry)
+      : config.view==="media_browser" ? ["show_name","show_navigation"] : ["show_name"];
     const showName=optionEnabled(config,"show_name");
     const names=(config.entity ? this.available : []).flatMap(key=>key==="show_name" && showName ? [key,"name"] : [key]);
     const labels = Object.fromEntries(names.map(name=>[name,localize(hass,name==="name"?"name":config.entity.startsWith("cover.") && name==="show_control"?"show_cover_control":config.entity.startsWith("cover.") && name==="show_favorites"?"show_cover_favorites":optionLabels[name as VisibilityOption])]));
@@ -93,6 +96,8 @@ class NativeCardEditor extends HTMLElement {
     if(this.schemaKey!==schemaKey){
       this.schemaKey=schemaKey;
       this.form.computeLabel=field=>labels[field.name];
+      const hint=localize(hass,"navigation_hint");
+      this.form.computeHelper=field=>field.name==="show_navigation"?hint:"";
       const schema: Field[]=names.map(name=>name==="name"?{name,default:placeholder,selector:{text:{}}}:{name,selector:{boolean:{}}});
       if (config.entity && info) schema.push({name:"details",required:true,selector:{select:{mode:"dropdown",options}}});
       this.form.hidden=!schema.length;

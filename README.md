@@ -78,6 +78,7 @@ Choose an entity and a [view](#choose-a-view). The default **More Info** view le
 | `entity` | Required | Selects the Home Assistant entity. |
 | `view` | `info` | Selects the [primary view](#choose-a-view) that fills the card. |
 | `start_location` | Media library | Optional [starting folder or playlist](#browse-media) for `media_browser`. |
+| `show_navigation` | `true` | Show the back arrow and title at the saved starting location in **Browse media**. Subfolders always have a back arrow. |
 | `zoom` | `100` | [Scales the card’s contents](#per-card-zoom) by a positive whole percentage. |
 | `show_name` | `false` | Shows a title above the controls. |
 | `name` | Entity name | Overrides the title on this card when Show name is on. |
@@ -264,6 +265,8 @@ Open a favourite playlist or folder directly on your dashboard. Select **Browse 
 
 The card starts at the library by default. The current folder or playlist appears beside the back arrow, even when **Show name** is off. The arrow takes you up one level. From a saved starting location it goes straight to the library, even if the folder was deleted. To restore the library as the starting location, clear the field with **×** and save. Changing players in the editor also clears the selection.
 
+To give a playlist more room, turn off **Show navigation**. The header disappears at your saved starting location. Open a subfolder and the header returns so you can go back. The library root never has a header. To browse outside the saved folder or recover from a deleted playlist, turn the switch back on or clear **Starting location**.
+
 Only locations the player exposes for browsing are available. If your integration offers **Current playlists** as a folder, you can select it. The card does not follow the playback queue or poll for changes.
 
 <p align="center">
@@ -292,6 +295,7 @@ Use the type and ID from your player. The example below illustrates a local medi
 type: custom:native-more-info-card
 entity: media_player.kitchen
 view: media_browser
+show_navigation: false
 start_location:
   media_content_type: directory
   media_content_id: media-source://media_source/local/Podcasts

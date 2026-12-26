@@ -279,6 +279,17 @@ test("preserve explicit HA grid limits and read only numeric row requests",()=>{
   }
 });
 
+test("show_navigation accepts only booleans and leaves the default implicit",()=>{
+  const base={entity:"media_player.a",view:"media_browser"};
+  assert.equal(validateConfig(base).show_navigation,undefined);
+  for (const show_navigation of [true,false]) {
+    assert.equal(validateConfig({...base,show_navigation}).show_navigation,show_navigation);
+  }
+  for (const show_navigation of [null,0,1,"false","true",{}]) {
+    assert.throws(()=>validateConfig({...base,show_navigation}),/show_navigation must be a boolean/);
+  }
+});
+
 test("start_location stores only persistent browse identifiers and a safe display title",()=>{
   const base={entity:"media_player.a",view:"media_browser"};
   const current={media_content_type:"current",media_content_id:""};

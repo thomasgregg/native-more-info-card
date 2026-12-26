@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0-beta.5
+
+<!-- release-title: Hide the navigation header at your starting location -->
+
+Give a favourite playlist more room on your dashboard. In **Browse media**, turn off **Show navigation** to hide the back arrow, title and divider at your saved starting location.
+
+Open a subfolder and the header returns. Go back to your starting location and it disappears again.
+
+Existing cards keep their current layout. In YAML, use `show_navigation: false`.
+
 ## 0.8.0-beta.4
 
 <!-- release-title: See the current folder or playlist beside the back arrow -->

@@ -1,7 +1,7 @@
-import { initialPath, mediaId, type MediaLocation } from "./media-location.ts";
+import { initialPath, mediaId, mediaLocation, sameLocation, type MediaLocation } from "./media-location.ts";
 import { localize } from "./localize.ts";
 import { views, type View } from "./native-views.ts";
-import type { Hass } from "./types.ts";
+import type { CardConfig, Hass } from "./types.ts";
 import type { loadView } from "./native-view-loader.ts";
 
 export const MEDIA_VIEWPORT = "min(65dvh, 30rem)";
@@ -19,7 +19,7 @@ export function createAlternate(
   body: HTMLElement, name: Exclude<View,"info">, id: string, hass: Hass,
   pick: Awaited<ReturnType<typeof loadView>>, current: () => Hass | undefined,
   resumePath: unknown[] | undefined, restart: (path: unknown[]) => void, location?: MediaLocation,
-): NativeView {
+): { element: NativeView; updateOptions?: (config: CardConfig) => void } {
   const doc = body.ownerDocument;
   const spec = views[name];
   const el = doc.createElement(spec.tag) as NativeView;
@@ -55,20 +55,28 @@ export function createAlternate(
     const title = doc.createElement("span");
     title.slot = "title";
     header.append(back, title);
+    // Keep HA's full path intact for search, filtering and Back. Only the
+    // saved starting location is optional. Every child needs a way back.
+    let showNavigation = true;
+    const canGoBack = () => {
+      const ids = browser.navigateIds;
+      return ids.length > 1 && (showNavigation || !location || ids.length !== 2 ||
+        !sameLocation(location, mediaLocation(ids[1])));
+    };
+    const syncHeader = () => {
+      if (!canGoBack()) header.remove();
+      else if (header.parentNode !== body) body.prepend(header);
+    };
     const updateHeader = (context: Hass, name?: unknown) => {
-      if (browser.navigateIds.length < 2) {
-        header.remove();
-        return;
-      }
       title.textContent = typeof name === "string" && name.trim()
         ? name : localize(context, "media_title");
-      if (header.parentNode !== body) body.prepend(header);
+      syncHeader();
     };
-    // A failed initial browse never emits media-browsed. Back must already exist.
-    updateHeader(hass);
+    // Set the fallback before loading. A failed browse never emits media-browsed.
+    title.textContent = localize(hass, "media_title");
     back.addEventListener("click", () => {
       const api = current();
-      if (!api || browser.navigateIds.length < 2) return;
+      if (!api || !canGoBack()) return;
       const path = browser.navigateIds.slice(0,-1);
       // HA caches the previous item. During a load or after an error it may
       // not exist yet. Detach the old browser so late results cannot win.
@@ -105,6 +113,13 @@ export function createAlternate(
       }
     });
     browser.addEventListener("close-dialog", e=>e.stopPropagation());
+    return {
+      element: browser,
+      updateOptions(config) {
+        showNavigation = config.show_navigation !== false;
+        syncHeader();
+      },
+    };
   }
-  return el;
+  return { element: el };
 }

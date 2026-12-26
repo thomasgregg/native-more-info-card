@@ -38,6 +38,7 @@ export interface CardConfig {
   zoom?: number;
   start_location?: import("./media-location.ts").MediaLocation;
   show_name?: boolean;
+  show_navigation?: boolean;
   name?: string;
   show_state?: boolean;
   show_control?: boolean;

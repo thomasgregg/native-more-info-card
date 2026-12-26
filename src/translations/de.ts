@@ -21,6 +21,8 @@ export default {
   toggle_yaml: "YAML-Modus umschalten",
   entity: "Entität",
   name: "Name",
+  show_navigation: "Navigation anzeigen",
+  navigation_hint: "Ausschalten, um die Kopfzeile am Startort auszublenden. In Unterordnern erscheint sie wieder.",
   show_name: "Name anzeigen",
   show_state: "Zustand anzeigen",
   show_control: "Hauptsteuerung anzeigen",

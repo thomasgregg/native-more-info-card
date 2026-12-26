@@ -157,6 +157,14 @@ test("native commands, state-dependent controls and visibility across simulated 
   await expect(card.locator("h1.card-header")).toHaveCount(0);
   await expect(back).toBeVisible();
   await measureView(card,"media_browser with back arrow");
+  const showNavigation=editor.locator("ha-selector-boolean").filter({hasText:"Show navigation"}).locator("ha-switch");
+  const originalBrowser=await browser.elementHandle();
+  await showNavigation.click();
+  await expect(card.locator("ha-dialog-header")).toHaveCount(0);
+  await expect(browser.locator(".content .title").filter({hasText:"Morning train"})).toBeVisible();
+  await showNavigation.click();
+  await expect(mediaTitle).toHaveText("Current playlists");
+  expect(await browser.evaluate((el,node)=>el===node,originalBrowser)).toBe(true);
   await back.click();
   await expect(browser.locator(".content .title").filter({hasText:"My folders"})).toBeVisible();
   await expect(card.locator("ha-dialog-header")).toHaveCount(0);
@@ -171,6 +179,24 @@ test("native commands, state-dependent controls and visibility across simulated 
   await expect(mediaTitle).toHaveText("My folders");
   await back.click();
   await expect(mediaTitle).toHaveCount(0);
+  // Hide only the saved starting header. Keep HA's native browser and controls.
+  await card.evaluate((el:any,entity)=>el.setConfig({entity,view:"media_browser",
+    show_navigation:false,show_name:true,start_location:{media_content_type:"directory",media_content_id:"shelf"}}),lab);
+  const child=browser.locator(".content .title").filter({hasText:"Current playlists"}).first();
+  await expect(child).toBeVisible();
+  await expect(card.locator("ha-dialog-header")).toHaveCount(0);
+  await expect(card.locator("h1.card-header")).toBeVisible();
+  await child.click();
+  await expect(mediaTitle).toHaveText("Current playlists");
+  await back.click();
+  await expect(child).toBeVisible();
+  await expect(card.locator("ha-dialog-header")).toHaveCount(0);
+  // With the library as the starting location the first child still has Back.
+  await card.evaluate((el:any,entity)=>el.setConfig({entity,view:"media_browser",show_navigation:false}),lab);
+  await browser.locator(".content .title").filter({hasText:"My folders"}).first().click();
+  await expect(mediaTitle).toHaveText("My folders");
+  await back.click();
+  await expect(card.locator("ha-dialog-header")).toHaveCount(0);
   await card.evaluate((el:any,entity)=>el.setConfig({entity,view:"media_browser",
     show_name:true,start_location:{media_content_type:"directory",media_content_id:"deleted"}}),lab);
   await expect(card.locator("h1.card-header")).toBeVisible();
@@ -493,6 +519,7 @@ test("native commands, state-dependent controls and visibility across simulated 
   await expect(save).toBeVisible();
   await expect(location.getByText("Tracks",{exact:true})).toBeVisible();
   await expect(location).toHaveJSProperty("value","Tracks");
+  await showNavigation.click();
   await expect(save).toBeEnabled();
   await save.click();
   await expect(save).toBeHidden();
@@ -500,6 +527,7 @@ test("native commands, state-dependent controls and visibility across simulated 
   await page.reload();
   await openEditor();
   await expect(location).toHaveJSProperty("value","Tracks");
+  await expect(editor.locator(".card-options")).toHaveJSProperty("data",{show_name:false,show_navigation:false});
   await location.locator("ha-icon-button").click();
   await expect(location).toHaveJSProperty("value","Media library");
   await expect(picker).toBeHidden();

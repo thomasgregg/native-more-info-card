@@ -21,6 +21,8 @@ export default {
   toggle_yaml: "Basculer le mode YAML",
   entity: "Entité",
   name: "Nom",
+  show_navigation: "Afficher la navigation",
+  navigation_hint: "Désactivez cette option pour masquer l’en-tête à l’emplacement de départ. Il réapparaît dans les sous-dossiers.",
   show_name: "Afficher le nom",
   show_state: "Afficher l’état",
   show_control: "Afficher la commande principale",

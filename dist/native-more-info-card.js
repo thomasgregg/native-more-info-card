@@ -275,6 +275,8 @@ var en_default = {
   toggle_yaml: "Toggle YAML mode",
   entity: "Entity",
   name: "Name",
+  show_navigation: "Show navigation",
+  navigation_hint: "Turn off to hide the header at your starting location. It returns in subfolders.",
   show_name: "Show name",
   show_state: "Show state",
   show_control: "Show main control",
@@ -320,6 +322,8 @@ var de_default = {
   toggle_yaml: "YAML-Modus umschalten",
   entity: "Entit\xE4t",
   name: "Name",
+  show_navigation: "Navigation anzeigen",
+  navigation_hint: "Ausschalten, um die Kopfzeile am Startort auszublenden. In Unterordnern erscheint sie wieder.",
   show_name: "Name anzeigen",
   show_state: "Zustand anzeigen",
   show_control: "Hauptsteuerung anzeigen",
@@ -365,6 +369,8 @@ var fr_default = {
   toggle_yaml: "Basculer le mode YAML",
   entity: "Entit\xE9",
   name: "Nom",
+  show_navigation: "Afficher la navigation",
+  navigation_hint: "D\xE9sactivez cette option pour masquer l\u2019en-t\xEAte \xE0 l\u2019emplacement de d\xE9part. Il r\xE9appara\xEEt dans les sous-dossiers.",
   show_name: "Afficher le nom",
   show_state: "Afficher l\u2019\xE9tat",
   show_control: "Afficher la commande principale",
@@ -456,18 +462,23 @@ function createAlternate(body, name, id, hass, pick, current, resumePath, restar
     const title = doc.createElement("span");
     title.slot = "title";
     header.append(back, title);
-    const updateHeader = (context, name2) => {
-      if (browser.navigateIds.length < 2) {
-        header.remove();
-        return;
-      }
-      title.textContent = typeof name2 === "string" && name2.trim() ? name2 : localize(context, "media_title");
-      if (header.parentNode !== body) body.prepend(header);
+    let showNavigation = true;
+    const canGoBack = () => {
+      const ids = browser.navigateIds;
+      return ids.length > 1 && (showNavigation || !location || ids.length !== 2 || !sameLocation(location, mediaLocation(ids[1])));
     };
-    updateHeader(hass);
+    const syncHeader = () => {
+      if (!canGoBack()) header.remove();
+      else if (header.parentNode !== body) body.prepend(header);
+    };
+    const updateHeader = (context, name2) => {
+      title.textContent = typeof name2 === "string" && name2.trim() ? name2 : localize(context, "media_title");
+      syncHeader();
+    };
+    title.textContent = localize(hass, "media_title");
     back.addEventListener("click", () => {
       const api = current();
-      if (!api || browser.navigateIds.length < 2) return;
+      if (!api || !canGoBack()) return;
       const path = browser.navigateIds.slice(0, -1);
       if (pending2 || location && path.length === 1) return restart(path);
       pending2 = true;
@@ -501,8 +512,15 @@ function createAlternate(body, name, id, hass, pick, current, resumePath, restar
       }
     });
     browser.addEventListener("close-dialog", (e) => e.stopPropagation());
+    return {
+      element: browser,
+      updateOptions(config) {
+        showNavigation = config.show_navigation !== false;
+        syncHeader();
+      }
+    };
   }
-  return el;
+  return { element: el };
 }
 
 // src/card-name.ts
@@ -557,6 +575,7 @@ var CameraPreview = class {
 // src/visibility.ts
 var VISIBILITY_OPTIONS = [
   "show_name",
+  "show_navigation",
   "show_state",
   "show_control",
   "show_buttons",
@@ -1433,6 +1452,7 @@ function registryEntry(hass, entityId) {
 
 // src/native-card-editor.ts
 var optionLabels = {
+  show_navigation: "show_navigation",
   show_name: "show_name",
   show_state: "show_state",
   show_control: "show_control",
@@ -1516,7 +1536,7 @@ var NativeCardEditor = class extends HTMLElement {
         });
     }
     const entity = hass.states[config.entity];
-    this.available = info ? readVisibility(this, config.entity) ?? discoverOptions(entity, this.registry) : ["show_name"];
+    this.available = info ? readVisibility(this, config.entity) ?? discoverOptions(entity, this.registry) : config.view === "media_browser" ? ["show_name", "show_navigation"] : ["show_name"];
     const showName = optionEnabled(config, "show_name");
     const names = (config.entity ? this.available : []).flatMap((key) => key === "show_name" && showName ? [key, "name"] : [key]);
     const labels = Object.fromEntries(names.map((name) => [name, localize(hass, name === "name" ? "name" : config.entity.startsWith("cover.") && name === "show_control" ? "show_cover_control" : config.entity.startsWith("cover.") && name === "show_favorites" ? "show_cover_favorites" : optionLabels[name])]));
@@ -1528,6 +1548,8 @@ var NativeCardEditor = class extends HTMLElement {
     if (this.schemaKey !== schemaKey) {
       this.schemaKey = schemaKey;
       this.form.computeLabel = (field) => labels[field.name];
+      const hint = localize(hass, "navigation_hint");
+      this.form.computeHelper = (field) => field.name === "show_navigation" ? hint : "";
       const schema = names.map((name) => name === "name" ? { name, default: placeholder, selector: { text: {} } } : { name, selector: { boolean: {} } });
       if (config.entity && info) schema.push({ name: "details", required: true, selector: { select: { mode: "dropdown", options } } });
       this.form.hidden = !schema.length;
@@ -1871,6 +1893,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
   body;
   native;
   alternate;
+  updateViewOptions;
   resumeMediaPath;
   viewer;
   stopWatchingOptions;
@@ -1925,6 +1948,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     const previousScale = this.contentScale;
     this.inputConfig = input;
     this.config = config;
+    this.updateViewOptions?.(config);
     this.render();
     if (previousScale !== this.contentScale) this.measureSize();
   }
@@ -2065,6 +2089,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.body?.replaceChildren();
     this.native = void 0;
     this.alternate = void 0;
+    this.updateViewOptions = void 0;
     this.resumeMediaPath = void 0;
     this.viewer = void 0;
     if (this.body) this.body.inert = false;
@@ -2264,7 +2289,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
         if (!current()) return;
         if (view === "voice_assistants" && !entry) throw new Error("Missing registry entry");
         const body = this.body;
-        const element = createAlternate(
+        const { element, updateOptions } = createAlternate(
           body,
           view,
           id,
@@ -2283,6 +2308,8 @@ var NativeMoreInfoCard = class extends HTMLElement {
         this.resumeMediaPath = void 0;
         if ("entry" in spec) element.entry = entry;
         this.alternate = element;
+        this.updateViewOptions = updateOptions;
+        updateOptions?.(this.config);
         body.inert = this.isPreview;
         element.inert = this.isPreview;
         body.append(element);
@@ -2340,6 +2367,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
       this.body?.replaceChildren();
       this.native = void 0;
       this.alternate = void 0;
+      this.updateViewOptions = void 0;
       this.resumeMediaPath = void 0;
       this.render();
     });

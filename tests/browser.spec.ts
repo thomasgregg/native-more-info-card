@@ -1079,6 +1079,41 @@ test("starting location is per card, never plays on selection and ignores stale 
   expect(await page.evaluate(()=>(window as any).cfg.start_location)).toEqual(start);
   await expect(choose).toHaveAttribute("value","My mix");
   await expect(choose).not.toHaveAttribute("hide-clear-icon","");
+  const options=editor.locator(".card-options");
+  const navigationSetting=()=>options.evaluate((form:any)=>form.data.show_navigation);
+  const setNavigation=(show_navigation:boolean)=>options.evaluate((form:any,enabled)=>{
+    form.dispatchEvent(new CustomEvent("value-changed",{detail:{value:{...form.data,show_navigation:enabled}}}));
+  },show_navigation);
+  const header=page.locator("ha-dialog-header");
+  await expect(header).toHaveCount(1);
+  expect(await navigationSetting()).toBe(true);
+  await browsers.first().evaluate((el:any)=>{
+    (window as any).savedBrowser=el;
+    el.dispatchEvent(new CustomEvent("media-browsed",{detail:{ids:el.navigateIds,current:{title:"Live title"}}}));
+  });
+  await setNavigation(false);
+  await expect(header).toHaveCount(0);
+  expect(await navigationSetting()).toBe(false);
+  expect(await lengths()).toEqual([2,1]);
+  await setNavigation(true);
+  await expect(header.locator('[slot="title"]')).toHaveText("Live title");
+  expect(await page.evaluate(()=>(window as any).cfg.show_navigation)).toBeUndefined();
+  expect(await browsers.first().evaluate(el=>el===(window as any).savedBrowser)).toBe(true);
+  await setNavigation(false);
+  await page.evaluate(()=>(window as any).select({view:"info"}));
+  expect(await options.evaluate((form:any)=>form.schema.map((s:any)=>s.name))).not.toContain("show_navigation");
+  await page.evaluate(()=>(window as any).select({view:"media_browser"}));
+  await expect.poll(lengths).toEqual([2,1]);
+  expect(await navigationSetting()).toBe(false);
+  await expect(header).toHaveCount(0);
+  // A child is loading. Even then Back must return to the hidden starting header.
+  await browsers.first().evaluate((el:any)=>el.dispatchEvent(new CustomEvent("media-browsed",{
+    detail:{ids:[...el.navigateIds,{media_content_id:"child"}]}})));
+  await header.locator("ha-icon-button-arrow-prev").click();
+  await expect.poll(lengths).toEqual([2,1]);
+  await expect(header).toHaveCount(0);
+  await setNavigation(true);
+  await expect(header).toHaveCount(1);
   await choose.evaluate((field:any)=>{
     const w=window as any;
     w.ed.hass={...w.card.hass,connected:false};
