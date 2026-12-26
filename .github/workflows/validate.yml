@@ -46,15 +46,13 @@ jobs:
           trap 'kill $! || true' EXIT
           for i in {1..100}; do if curl -sf http://127.0.0.1:8127/api/onboarding >/dev/null; then break; fi; sleep 1; done
           xvfb-run -a -s '-screen 0 1920x1300x24 -ac' node demo/record.cjs || { tail -50 ha.log; exit 1; }
-      - name: Review native controls
-        if: always()
-        run: |
-          export PATH="$PWD/node_modules/@ffmpeg-installer/linux-x64:$PATH"
-          for f in capture/*.txt; do echo "$f"; cat "$f"; echo; done
-          for f in capture/*.png; do echo "$f"; ffmpeg -v error -i "$f" -vf scale=800:-2 -f mjpeg pipe:1 | base64 -w 7000 | sed 's/^/preview:/'; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: dashboard
           path: capture/
           retention-days: 1
+      - name: Export the silent screen capture for offline editing
+        run: |
+          sha256sum capture/show.mp4
+          base64 -w 7000 capture/show.mp4 | sed 's/^/screen:/'

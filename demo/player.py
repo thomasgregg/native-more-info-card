@@ -16,7 +16,7 @@
     @property
     def media_image_url(self):
         return f"/local/p{self.titles.index(self._attr_media_title)}.png"
-    titles = ["Am Steg", "Morgenrot", "Fensterplatz", "Unter den Linden", "Letzte Fähre", "Blaues Licht"]
+    titles = ["Am Steg", "Morgenrot", "Fensterplatz", "Unter den Linden", "Letzte Fähre", "Blaues Licht", "Abendwind", "Fernweh", "Nachts am Ufer"]
     async def async_play_media(self, media_type, media_id, **kwargs):
         self._attr_media_title = self.titles[int(media_id)]
         self._attr_media_position = 0
