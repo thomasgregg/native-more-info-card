@@ -1,58 +1,32 @@
-name: German dashboard recording
+name: German demo narration with Piper
 on:
   push:
     branches: [test/dashboard-recording-de]
 permissions:
   contents: read
 jobs:
-  recording:
+  narration:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
       - uses: actions/setup-python@v6
         with:
-          python-version: '3.14'
-          cache: pip
-          cache-dependency-path: tests/ha/lab-dependencies.txt
-      - name: Prepare disposable simulator
+          python-version: '3.12'
+      - run: pip install piper-tts soundfile
+      - name: Load German voice
         run: |
-          npm ci && npx playwright install chromium &
-          browser=$!
-          python -m venv .ha-venv
-          pip install -q uv cairosvg
-          sed -i 's/"$python" -m pip install/uv pip install --python "$python"/;s/sys.executable, "-m", "pip", "install"/"uv", "pip", "install", "--python", sys.executable/' tests/ha/install-stable.sh
-          bash tests/ha/install-stable.sh
-          wait $browser
-          npm run build
-          npm install --no-save @ffmpeg-installer/linux-x64 && chmod +x node_modules/@ffmpeg-installer/linux-x64/ffmpeg
-      - name: Inspect and record
-        run: |
-          export PATH="$PWD/node_modules/@ffmpeg-installer/linux-x64:$PATH"
-          mkdir -p capture
-          lab=.ha-test/functional
-          bash tests/ha/prepare.sh "$lab"
-          cat tests/ha/domain-audit.yaml >> "$lab/configuration.yaml"
-          cp -r tests/ha/custom_components "$lab/"
-          python demo/setup.py
-          sed -i '0,/current_temperature=77,/s//current_temperature=66,/' .ha-venv/lib/python*/site-packages/homeassistant/components/demo/climate.py
-          .ha-venv/bin/python tests/ha/launch.py -c "$lab" > ha.log 2>&1 &
-          trap 'kill $! || true' EXIT
-          for i in {1..100}; do if curl -sf http://127.0.0.1:8127/api/onboarding >/dev/null; then break; fi; sleep 1; done
-          xvfb-run -a -s '-screen 0 1920x1300x24 -ac' node demo/record.cjs || { tail -50 ha.log; exit 1; }
+          python -m piper_tts.download_voices de_DE-thorsten-high || python -m piper.download_voices de_DE-thorsten-high
+      - name: Render German narration
+        run: python demo/speech.py
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: dashboard
-          path: capture/
+          name: narration-de
+          path: narration.flac
           retention-days: 1
-      - name: Export the silent screen capture for offline editing
+      - name: Export audio for local sync
         run: |
-          sha256sum capture/show.mp4
-          base64 -w 7000 capture/show.mp4 | sed 's/^/screen:/'
+          sha256sum narration.flac
+          base64 -w 7000 narration.flac | sed 's/^/screen:/'

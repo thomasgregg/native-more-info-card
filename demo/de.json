@@ -1,0 +1,122 @@
+[
+  [
+    0.4,
+    3.8,
+    "Hi Simon! Guck mal, hier oben ist mein Schiebetor."
+  ],
+  [
+    4,
+    9.3,
+    "Wenn ich da draufklicke, geht ja dieses Fenster auf. Und jetzt kann ich hier das Tor aufschieben."
+  ],
+  [
+    9.7,
+    13,
+    "Oder mit einem Klick wieder zumachen."
+  ],
+  [
+    13.3,
+    18.3,
+    "Ich fand die Animation so cool, dass ich die eigentlich die ganze Zeit sehen wollte."
+  ],
+  [
+    18.5,
+    21.5,
+    "So, jetzt mach ich das Fenster mal zu."
+  ],
+  [
+    21.9,
+    25.9,
+    "Und hier links geht das jetzt genauso. Siehst du?"
+  ],
+  [
+    26.4,
+    29.4,
+    "Ich hab da übrigens gar nichts nachgebaut."
+  ],
+  [
+    29.9,
+    35.6,
+    "Das ist genau die Steuerung, die Home Assistant auch in dem Fenster benutzt."
+  ],
+  [
+    36,
+    41.1,
+    "Und die Lampe hier in der Mitte? Gleiche Karte, ich hab nur die Entität geändert."
+  ],
+  [
+    41.35,
+    43.85,
+    "Die dimm ich mal ein bisschen."
+  ],
+  [
+    44,
+    46.8,
+    "Und rechts dreh ich die Heizung hoch."
+  ],
+  [
+    47.1,
+    50,
+    "Warte, ich zeig dir mal kurz, wie das geht."
+  ],
+  [
+    50.4,
+    53.35,
+    "Ich geh noch mal auf die Karte mit dem Tor."
+  ],
+  [
+    53.7,
+    59.6,
+    "Und wenn ich jetzt hier statt dem Tor den Rollladen auswähle, schau mal rechts."
+  ],
+  [
+    59.9,
+    61.35,
+    "Da ist er schon."
+  ],
+  [
+    61.7,
+    65.35,
+    "Die Knöpfe hier unten brauch ich gar nicht. Die nehm ich raus."
+  ],
+  [
+    65.7,
+    67.5,
+    "Und die Favoriten auch."
+  ],
+  [
+    67.9,
+    71.05,
+    "Geht alles im Editor, ganz ohne YAML."
+  ],
+  [
+    71.45,
+    74.9,
+    "Auf die Idee hier hat mich jemand auf Reddit gebracht."
+  ],
+  [
+    75.1,
+    78.65,
+    "Der wollte den Medienbrowser direkt auf dem Dashboard."
+  ],
+  [
+    78.9,
+    81.7,
+    "Ich tipp mal auf Fensterplatz."
+  ],
+  [
+    81.9,
+    84.45,
+    "Und links siehst du gleich, was läuft."
+  ],
+  [
+    84.6,
+    87.85,
+    "Die Karte heißt Native More Info Card."
+  ],
+  [
+    88.1,
+    90.65,
+    "Findest du im Marketplace."
+  ]
+]
