@@ -9,6 +9,10 @@
     _attr_media_duration = 226
     _attr_media_position = 41
     _attr_media_content_type = "music"
+    _attr_media_image_remotely_accessible = True
+    @property
+    def media_image_url(self):
+        return f"/local/p{self.titles.index(self._attr_media_title)}.svg"
     titles = ["Am Steg", "Morgenrot", "Fensterplatz", "Unter den Linden", "Letzte Fähre", "Blaues Licht"]
     async def async_play_media(self, media_type, media_id, **kwargs):
         self._attr_media_title = self.titles[int(media_id)]

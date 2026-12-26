@@ -1,7 +1,7 @@
 const {chromium, request}=require("playwright"), fs=require("fs"),{spawn}=require("child_process")
 const origin="http://127.0.0.1:8127",clientId=origin+"/"
 async function main(){
-const browser=await chromium.launch({headless:false,args:["--kiosk","--no-first-run","--disable-infobars","--window-position=0,0","--window-size=1440,810","--force-device-scale-factor=1.33333333","--disable-session-crashed-bubble","--disable-features=Translate"]})
+const browser=await chromium.launch({headless:false,args:["--kiosk","--no-first-run","--disable-infobars","--window-position=0,0","--window-size=1440,897","--force-device-scale-factor=1.33333333","--disable-session-crashed-bubble","--disable-features=Translate"]})
 const p=await browser.newPage({viewport:null,locale:"de-DE",timezoneId:"Europe/Berlin"})
 p.setDefaultTimeout(5000)
 const q=await request.newContext()
@@ -28,9 +28,9 @@ const card=(entity,x={})=>({type:"custom:native-more-info-card",entity,show_stat
 const sec=(...cards)=>({type:"grid",cards})
 const head=(heading,icon)=>({type:"heading",heading,icon})
 const config={views:[{title:"Zuhause",type:"sections",max_columns:3,path:"haus",sections:[
-sec(head("Einfahrt","mdi:home-outline"),tile(gate,"Schiebetor","mdi:gate"),card(gate)),
+sec(head("Einfahrt","mdi:home-outline"),tile(gate,"Schiebetor","mdi:gate"),card(gate,{show_favorites:false})),
 sec(head("Beleuchtung","mdi:lightbulb-outline"),tile(light,"Esstisch","mdi:ceiling-light"),card(light)),
-sec(head("Raumklima","mdi:thermometer"),tile(heat,"Wohnzimmer","mdi:thermostat"),card(heat),tile(blind,"Rollladen","mdi:window-shutter"))]},
+sec(head("Raumklima","mdi:thermometer"),tile(heat,"Wohnzimmer","mdi:thermostat"),card(heat,{show_buttons:false}))]},
 {title:"Musik",type:"sections",max_columns:2,path:"musik",sections:[
 sec(head("Wohnzimmer","mdi:speaker"),card(player,{show_state:true})),
 sec(head("Sommer am See","mdi:playlist-music"),card(player,{view:"media_browser",show_navigation:false,start_location:{media_content_type:"playlist",media_content_id:"see",title:"Sommer am See"}}))]}]}
@@ -42,14 +42,79 @@ await p.goto(origin+"/mein-haus/haus");await first.waitFor({timeout:20000})
 await hass(e=>e.dispatchEvent(new CustomEvent("hass-language-select",{detail:"de",bubbles:true,composed:true})))
 await wait(3000)
 console.log(await p.evaluate(()=>[innerWidth,innerHeight,devicePixelRatio,screen.width,screen.height]))
-await shot("home");console.log(await loc("body").ariaSnapshot())
-await loc("hui-tile-card").first().click();await shot("popup");await p.keyboard.press("Escape");await wait(800)
-await p.goto(origin+"/mein-haus/musik");await first.waitFor();await wait(1700);await shot("music")
-await p.getByText("Fensterplatz",{exact:true}).first().click().catch(()=>{});await shot("song")
-await p.goto(origin+"/mein-haus/haus?edit=1");await first.waitFor();await wait(1200)
+await shot("home");await roleTab("Musik");await shot("music");await roleTab("Zuhause")
+async function roleTab(name){await p.getByRole("tab",{name}).click();await wait(1100)}
+const dims=await p.evaluate(()=>[innerWidth,innerHeight])
+const sx=1920/dims[0],sy=sx
+const dy=await p.evaluate(()=>Math.round((outerHeight-innerHeight)*devicePixelRatio));console.log({dy,dims})
+const pointer=spawn("python",["-u","demo/pointer.py"],{stdio:["pipe","inherit","inherit"]})
+let x=235,y=310
+function move(a,b,button=0){x=a;y=b;pointer.stdin.write([Math.round(x*sx),dy+Math.round(y*sy),button].join(" ")+"\n")}
+const glide=async(a,b,d=750,bend=22)=>{
+const ox=x,oy=y,start=performance.now()
+for(;;){let u=Math.min((performance.now()-start)/d,1),t=u*u*(3-2*u)
+move(ox+(a-ox)*t,oy+(b-oy)*t+bend*Math.sin(t*Math.PI))
+if(u===1)break;await wait(12)}
+}
+const go=async(el,fx=.5,fy=.5,d=700)=>{
+await el.waitFor({timeout:2300})
+const r=await el.boundingBox();console.log("target",String(el),r)
+await glide(r.x+r.width*fx,r.y+r.height*fy,d)
+}
+const down=()=>move(x,y,1),up=()=>move(x,y,-1)
+async function tap(){await wait(135);down();await wait(105);up();await wait(370)}
+async function hit(el,fx,fy,d){await go(el,fx,fy,d);await tap()}
+const drag=async(el,from,to,duration)=>{
+const r=await el.boundingBox();console.log("drag",String(el),r)
+await go(el,...from);await wait(120);down();await wait(100)
+await glide(r.x+r.width*to[0],r.y+r.height*to[1],duration,0);await wait(250);up();await wait(450)
+}
+move(x,y);await wait(600)
+const ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','x11grab','-draw_mouse','1','-framerate','30','-video_size','1920x1080','-i',process.env.DISPLAY+"+0,"+dy,'-an','-vcodec','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p','-threads','3','-g','300','-movflags','+faststart','capture/show.mp4'],{stdio:['pipe','inherit','inherit']})
+const closed=new Promise(resolve=>ff.on('close',resolve))
+const zero=performance.now()
+const at=async s=>{const left=s*350-(performance.now()-zero);if(left>0)await wait(left);else console.log("late",s,-left)}
+try{
+const role=(name,r="button",scope=p)=>scope.getByRole(r,{name,exact:typeof name==="string"}).first()
+const dialog=p.getByRole("dialog").first()
+const popupSlider=role("Position","slider",dialog)
+await at(1.7);await hit(loc("hui-tile-card").first(),.4,.5,1050)
+await at(5);await drag(popupSlider,[.97,.5],[.32,.5],2450)
+await at(9.7);await hit(role("Position auf 0% einstellen","button",dialog))
+await at(12.4);await glide(680,436,1170)
+await at(15.1);await glide(808,474,860)
+await at(18.5);await hit(role("Schließen","button",dialog),.5,.5,1050)
+await at(21.3);await drag(role("Position","slider",first),[.97,.5],[.12,.5],3250)
+await at(27.5);await glide(287,597,1000)
+await at(30);await hit(role("Abdeckung schließen","button",first))
+await at(33);await glide(232,408,1040)
+await at(36.2);await go(role("Helligkeit","slider"),.52,.38,1350)
+await at(40.7);await drag(role("Helligkeit","slider"),[.5,.31],[.5,.74],1660)
+await at(44);await hit(role("Temperatur erhöhen"));await wait(340);await tap()
+await at(47);await hit(role("Dashboard-Menü öffnen"))
+await shot("menu")
+await hit(p.getByText("Dashboard bearbeiten",{exact:true}).first(),.5,.5,400)
 const edit=loc("hui-card-edit-mode").filter({has:cards}).first()
-await edit.hover();await shot("edit");await edit.getByRole("button",{name:/Karte bearbeiten|Edit card/}).first().click();await shot("editor")
-await loc("native-more-info-card-editor ha-selector-entity").first().click();await shot("picker");await p.keyboard.type("Rollladen");await shot("find")
+await go(edit,.4,.5,930);await wait(400);await hit(role("Karte bearbeiten","button",edit),.5,.5,350)
+await at(53.8);await hit(role(/Entität Schiebetor/))
+await p.keyboard.type("Rollladen",{delay:155})
+await at(57.4);await hit(role(/Rollladen Abdeckung/,"option"))
+await at(59.3);await glide(970,423,1100)
+await at(61.2);await glide(575,520,690)
+await p.mouse.wheel(0,355);await wait(700)
+await shot("toggles")
+await at(64);await hit(role("Aktionsschaltflächen anzeigen","switch"))
+await at(65.8);await hit(role("Bevorzugte Positionen anzeigen","switch"))
+await at(67.5);await hit(role("Abbrechen"))
+await at(69);await hit(role("Fertig"))
+await at(70.7);await hit(role("Musik","tab"),.5,.5,950)
+await at(75.5);await go(p.getByText("Morgenrot",{exact:true}).first(),.5,.5,1100)
+await at(79);await hit(p.getByText("Fensterplatz",{exact:true}).first())
+await at(81.3);await glide(500,397,800)
+await at(84);await hit(p.getByText("Letzte Fähre",{exact:true}).first())
+await at(86.7);await glide(784,685,1050)
+await at(91)
+} finally {pointer.stdin.end();ff.stdin.write("q\n");await closed}
 } catch(e){await shot("error").catch(()=>{});throw e} finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exit(1)})
