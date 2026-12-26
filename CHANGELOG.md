@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0-beta.8
+
+<!-- release-title: Less space between the card title and navigation -->
+
+When a navigation bar appears directly below the card title, the card now uses the bar’s own spacing. Going back restores the usual title spacing. No configuration changes are needed.
+
 ## 0.8.0-beta.7
 
 <!-- release-title: Shorter navigation hint in the editor -->

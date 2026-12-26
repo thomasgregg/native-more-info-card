@@ -672,8 +672,9 @@ function minimumColumns(config, singleGraphic = false) {
 }
 
 // src/card-layout.ts
-function hasLeadingPadding(view) {
-  if (!view || view.previousElementSibling) return false;
+function suppliesTitleSpacing(view) {
+  if (!view) return false;
+  if (view.localName === "ha-dialog-header") return view.getBoundingClientRect().height > 0;
   const padded = (element) => {
     const style = getComputedStyle(element);
     return style.display !== "none" && style.display !== "contents" && parseFloat(style.paddingBlockStart) > 0;
@@ -2008,7 +2009,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
   measureSize() {
     if (!this.native && !this.alternate && !this.camera || !this.isConnected || !this.shell || !this.status?.hidden) return;
     if (this.heading?.isConnected) {
-      const padding = hasLeadingPadding(this.native ?? this.alternate) ? "0px" : "";
+      const padding = suppliesTitleSpacing(this.body.firstElementChild) ? "0px" : "";
       if (this.heading.style.paddingBlockEnd !== padding) this.heading.style.paddingBlockEnd = padding;
     }
     const height = this.shell.getBoundingClientRect().height;

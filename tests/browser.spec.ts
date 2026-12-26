@@ -827,6 +827,43 @@ test("titles follow native padding through theme changes and ignore padding in l
   await expect(card.getByText("First row")).toBeVisible();
 });
 
+test("only a leading native header supplies the title gap, independent of domain", async({page})=>{
+  await page.addStyleTag({content:`
+    .card-header { margin: 0; padding-block-end: 1.5em }
+    ha-dialog-header { display: block; line-height: 3 }
+  `});
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.defineNative();
+    w.defineMediaNavigation();
+    w.cardFor().setConfig({entity:"cover.a",show_name:true,zoom:80});
+  });
+  const view=page.locator("ha-more-info-info");
+  const title=page.locator("h1.card-header");
+  await expect(view).toBeVisible();
+  const original=await title.evaluate(el=>getComputedStyle(el).paddingBlockEnd);
+  expect(parseFloat(original)).toBeGreaterThan(0);
+  await view.evaluate(el=>{
+    const header=document.createElement("ha-dialog-header");
+    header.textContent="Navigation";
+    el.append(header);
+  });
+  const nested=view.locator("ha-dialog-header");
+  await expect(nested).toBeVisible();
+  await expect(title).toHaveCSS("padding-block-end",original);
+  const nativeHeight=await nested.evaluate(el=>el.getBoundingClientRect().height);
+  await view.evaluate(el=>el.before(el.querySelector("ha-dialog-header")!.cloneNode(true)));
+  const header=page.locator("ha-dialog-header:has(+ ha-more-info-info)");
+  await expect(title).toHaveCSS("padding-block-end","0px");
+  expect(await header.evaluate(el=>el.getBoundingClientRect().height)).toBe(nativeHeight);
+  await header.evaluate(el=>el.style.display="none");
+  await expect(title).toHaveCSS("padding-block-end",original);
+  await header.evaluate(el=>el.style.removeProperty("display"));
+  await expect(title).toHaveCSS("padding-block-end","0px");
+  await header.evaluate(el=>el.remove());
+  await expect(title).toHaveCSS("padding-block-end",original);
+});
+
 test("View replaces the card body, preserves More Info options and tracks account changes", async({page})=>{
   await page.evaluate(()=>{
     const w=window as any;

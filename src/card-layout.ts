@@ -1,9 +1,10 @@
 import type { CardConfig } from "./types.ts";
 
-// Check only the leading surface of the mounted view. Padding inside a
-// later row, a nested control or a scrolled list doesn't separate the title.
-export function hasLeadingPadding(view: HTMLElement | undefined): boolean {
-  if (!view || view.previousElementSibling) return false;
+// Only the first surface in the body can supply the gap below the card title.
+// HA centers the title inside a dialog header, even without host padding.
+export function suppliesTitleSpacing(view: Element | null): boolean {
+  if (!view) return false;
+  if (view.localName === "ha-dialog-header") return view.getBoundingClientRect().height > 0;
   const padded = (element: Element) => {
     const style = getComputedStyle(element);
     return style.display !== "none" && style.display !== "contents" &&

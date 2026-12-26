@@ -179,27 +179,35 @@ test("native commands, state-dependent controls and visibility across simulated 
   await expect(card.locator("ha-dialog-header")).toHaveCount(0);
   await expect(location).toHaveJSProperty("value","Current playlists");
   await card.evaluate((el:any,entity)=>el.setConfig({entity,view:"media_browser",show_name:true}),lab);
-  await browser.locator(".content .title").filter({hasText:"My folders"}).first().click();
+  const cardTitle=card.locator("h1.card-header");
+  const folders=browser.locator(".content .title").filter({hasText:"My folders"}).first();
+  await expect(folders).toBeVisible();
+  const titlePadding=await cardTitle.evaluate(el=>getComputedStyle(el).paddingBlockEnd);
+  expect(parseFloat(titlePadding)).toBeGreaterThan(0);
+  await folders.click();
   await expect(mediaTitle).toHaveText("My folders");
-  await expect(card.locator("h1.card-header")).toBeVisible();
+  await expect(cardTitle).toHaveCSS("padding-block-end","0px");
   await browser.locator(".content .title").filter({hasText:"Current playlists"}).first().click();
   await expect(mediaTitle).toHaveText("Current playlists");
   await back.click();
   await expect(mediaTitle).toHaveText("My folders");
   await back.click();
   await expect(mediaTitle).toHaveCount(0);
+  await expect(cardTitle).toHaveCSS("padding-block-end",titlePadding);
   // Hide only the saved starting header. Keep HA's native browser and controls.
   await card.evaluate((el:any,entity)=>el.setConfig({entity,view:"media_browser",
     show_navigation:false,show_name:true,start_location:{media_content_type:"directory",media_content_id:"shelf"}}),lab);
   const child=browser.locator(".content .title").filter({hasText:"Current playlists"}).first();
   await expect(child).toBeVisible();
   await expect(card.locator("ha-dialog-header")).toHaveCount(0);
-  await expect(card.locator("h1.card-header")).toBeVisible();
+  await expect(cardTitle).toHaveCSS("padding-block-end",titlePadding);
   await child.click();
   await expect(mediaTitle).toHaveText("Current playlists");
+  await expect(cardTitle).toHaveCSS("padding-block-end","0px");
   await back.click();
   await expect(child).toBeVisible();
   await expect(card.locator("ha-dialog-header")).toHaveCount(0);
+  await expect(cardTitle).toHaveCSS("padding-block-end",titlePadding);
   // With the library as the starting location the first child still has Back.
   await card.evaluate((el:any,entity)=>el.setConfig({entity,view:"media_browser",show_navigation:false}),lab);
   await browser.locator(".content .title").filter({hasText:"My folders"}).first().click();

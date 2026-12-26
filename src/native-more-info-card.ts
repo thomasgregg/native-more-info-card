@@ -6,7 +6,7 @@ import { createAlternate, MEDIA_VIEWPORT, type NativeView } from "./native-view-
 import { CameraPreview } from "./camera-preview.ts";
 import { defaultEntity, entitySuggestion } from "./entity-suggestion.ts";
 import { minimumColumns } from "./native-exceptions.ts";
-import { cardSize, gridOptions, gridMetrics, contentRows, fitSurface, requestedRows, hasLeadingPadding, scaledMinimumColumns } from "./card-layout.ts";
+import { cardSize, gridOptions, gridMetrics, contentRows, fitSurface, requestedRows, suppliesTitleSpacing, scaledMinimumColumns } from "./card-layout.ts";
 import { readPreviewSize, publishPreviewSize, releasePreviewSize, previewGridOptions, previewCardSize } from "./layout-preview-bridge.ts";
 import { cardHost, publishVisibility, clearVisibility } from "./visibility-preview-bridge.ts";
 import { NativeDetails } from "./native-details.ts";
@@ -159,7 +159,7 @@ class NativeMoreInfoCard extends HTMLElement {
     if ((!this.native && !this.alternate && !this.camera) || !this.isConnected || !this.shell || !this.status?.hidden) return;
     if (this.heading?.isConnected) {
       // Leave HA's own padding intact. Only suppress a duplicate title gap.
-      const padding = hasLeadingPadding(this.native ?? this.alternate) ? "0px" : "";
+      const padding = suppliesTitleSpacing(this.body!.firstElementChild) ? "0px" : "";
       if (this.heading.style.paddingBlockEnd !== padding) this.heading.style.paddingBlockEnd = padding;
     }
     const height = this.shell.getBoundingClientRect().height;
