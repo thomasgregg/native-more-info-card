@@ -264,7 +264,7 @@ details: collapsed
 Pick a track from **Acoustic Mornings** on the right, then pause it or adjust the volume on the left. Both cards control the same kitchen speaker.
 
 <p align="center">
-  <img src="docs/images/media-browser.webp" alt="The kitchen speaker playing Morning Ferry on the left, with the Acoustic Mornings playlist and its tracks on the right." width="840">
+  <img src="docs/images/media-player-and-playlist.webp" alt="The kitchen speaker playing Morning Ferry on the left, with the Acoustic Mornings playlist and its tracks on the right." width="840">
 </p>
 
 **Set up both cards**
