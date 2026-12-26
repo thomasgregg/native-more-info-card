@@ -4,6 +4,7 @@ on:
     branches: [test/dashboard-recording-de]
 permissions:
   contents: read
+  actions: read
 jobs:
   narration:
     runs-on: ubuntu-24.04
@@ -11,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0]
+        part: [0,1,2,3]
     env:
       OMP_NUM_THREADS: "4"
       MKL_NUM_THREADS: "4"
@@ -24,6 +25,12 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: german-voice-0
+          path: reference
+          run-id: 52018187906
+          github-token: ${{ github.token }}
       - name: Set up Qwen3 on CPU
         run: |
           lscpu | head -26
@@ -31,7 +38,7 @@ jobs:
           uv pip install --system -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
           uv pip install --system -q qwen-tts==0.1.1 soundfile "numpy<2.3" "huggingface_hub<1"
           if ! command -v sox; then sudo apt-get update -qq && sudo apt-get install -y -qq sox; fi
-      - name: German speech on synthetic factory voice
+      - name: German speech on original synthetic voice
         run: |
           mkdir -p capture
           python -u - <<'PY'
@@ -40,17 +47,21 @@ jobs:
           from huggingface_hub import snapshot_download
           part = int(os.environ["PART"])
           torch.set_num_threads(4)
-          random.seed(42)
-          torch.manual_seed(42)
-          np.random.seed(42)
+          random.seed(115)
+          torch.manual_seed(115)
+          np.random.seed(115)
           fast = 'avx512_bf16' in open('/proc/cpuinfo').read()
-          root = snapshot_download('Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign', max_workers=3,ignore_patterns=['*.bin','*.pt','*.onnx'])
+          root = snapshot_download('Qwen/Qwen3-TTS-12Hz-1.7B-Base', max_workers=3,ignore_patterns=['*.bin','*.pt','*.onnx'])
           print('downloaded',root,'bf16',fast)
           model = Qwen3TTSModel.from_pretrained(root,device_map="cpu",dtype=torch.bfloat16 if fast else torch.float32,attn_implementation="eager")
-          print('loaded',model.get_supported_speakers())
-          lines = ["Hi Simon, ich zeig dir mal kurz was. Das hier ist mein Schiebetor. Wenn ich da draufklicke, geht ja dieses Fenster auf.","Das ist genau die gleiche Steuerung, die mir Home Assistant gerade in dem Fenster gezeigt hat. Und hier in der Mitte hab ich einfach mal die Lampe überm Esstisch genommen.","Ich hab mich immer gefragt, warum kann ich mir das eigentlich nicht direkt aufs Dashboard legen? Schau mal hier links, ich kann das Tor einfach aufschieben.","Wenn ich da draufklicke, geht ja dieses Fenster auf. Und jetzt kann ich hier das Tor aufschieben. Und hier unten mach ich's wieder zu."]
-          order = [30,31,32,33]
-          speaking = "Ein deutscher Mann, Mitte dreißig. Neutrales Hochdeutsch, Muttersprachler aus Hannover. Warme, klare, mitteltiefe Stimme. Er zeigt einem Freund etwas auf seinem Bildschirm und erzählt ganz entspannt und beiläufig, mit natürlicher Satzmelodie und fließend in normalem Tempo. Saubere Nahaufnahme am Mikrofon."
+          print("loaded")
+          import hashlib
+          src='reference/narration.flac'
+          assert hashlib.sha256(open(src,'rb').read()).hexdigest()=='992849d117f84c2d3ac9ecbbc5f75d49e88ee15799a12c38a94b2a2fef9cab4b'
+          ref,hz=sf.read(src,start=499200,frames=222720,dtype="float32")
+          ref_text="Ich hab mich immer gefragt, warum kann ich mir das eigentlich nicht direkt aufs Dashboard legen? Schau mal hier links, ich kann das Tor einfach aufschieben."
+          lines=["Hi Simon, ich zeig dir mal kurz was. Das hier ist mein Schiebetor.","Wenn ich da draufklicke, geht ja dieses Fenster auf. Und jetzt kann ich hier das Tor aufschieben.","Und hier unten mach ich's wieder zu.","Ich hab mich immer gefragt, warum kann ich mir das eigentlich nicht direkt aufs Dashboard legen?","So, jetzt mach ich das Fenster mal zu.","Schau mal hier links. Ich kann das Tor einfach aufschieben.","Ich hab da übrigens gar nichts nachgebaut.","Das ist genau die gleiche Steuerung, die mir Home Assistant gerade in dem Fenster gezeigt hat.","Und hier in der Mitte hab ich einfach mal die Lampe überm Esstisch genommen.","Selbe Karte. Die dimm ich mal ein bisschen.","Und rechts dreh ich die Heizung hoch.","Warte, ich zeig dir mal kurz, wie das geht.","Ich geh noch mal auf die Karte mit dem Tor.","Und wenn ich jetzt statt dem Tor den Rollladen auswähle, dann schau mal rechts.","Da ist er schon.","Die Knöpfe hier unten brauch ich gar nicht. Die nehm ich raus.","Und die Favoriten auch.","Geht alles im Editor, ganz ohne YAML.","Auf die Idee hier hat mich jemand auf Reddit gebracht.","Der wollte den Medienbrowser direkt auf dem Dashboard.","Ich nehm mal den dritten Titel hier, Fensterplatz.","Und links siehst du gleich, was läuft.","Die Karte heißt Native More Info Card. Die findest du im Marketplace.","Hi Simon, ich zeig dir mal kurz was. Das hier ist mein Schiebetor.","Das ist genau die gleiche Steuerung, die mir Home Assistant gerade in dem Fenster gezeigt hat.","Die Karte heißt Native More Info Card. Die findest du im Marketplace.","Geht alles im Editor, ganz ohne Yaml.","Und hier in der Mitte hab ich einfach mal die Lampe überm Esstisch genommen."]
+          order=[[0,1,7,22,3,13],[2,4,5,6,8,9,10,11,26],[12,14,15,16,17,18,19,20,21],[23,24,25,27]][part]
           start = time.monotonic()
           def tick(m, args, output):
               tick.n += 1
@@ -58,7 +69,7 @@ jobs:
           tick.n=0
           model.model.talker.register_forward_hook(tick)
           with torch.inference_mode():
-              audio, sr = model.generate_voice_design(text=lines,language="German",instruct=speaking,temperature=0.73,top_p=0.93,top_k=45,max_new_tokens=168,repetition_penalty=1.05)
+              audio, sr = model.generate_voice_clone(text=[lines[i] for i in order],language="German",ref_audio=(ref,hz),ref_text=ref_text,non_streaming_mode=True,temperature=0.69,top_p=0.9,top_k=35,max_new_tokens=130,repetition_penalty=1.05)
           assert len(audio)==len(order)
           chunks=[]
           for i,w in zip(order,audio):
