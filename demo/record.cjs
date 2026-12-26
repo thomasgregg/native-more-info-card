@@ -27,7 +27,50 @@ const tile=(entity,name,icon)=>({entity,type:"tile",name,icon,tap_action:{action
 const card=(entity,x={})=>({type:"custom:native-more-info-card",entity,show_state:false,...x})
 const sec=(...cards)=>({type:"grid",cards})
 const head=(heading,icon)=>({type:"heading",heading,icon})
-const config={views:[{title:"Zuhause",type:"sections",max_columns:3,path:"haus",sections:[
+// The opener contains only standard HA tiles. All state fixtures stay on the loopback simulator.
+const fake = [
+  ["binary_sensor.haustuer","off","door"], ["binary_sensor.bewegung","off","motion"],
+  ["light.hof","off"], ["light.sofa","on",null,null,{brightness:115,color_mode:"brightness",supported_color_modes:["brightness"]}],
+  ["light.leselampe","off"], ["light.kueche","on",null,null,{brightness:218,color_mode:"brightness",supported_color_modes:["brightness"]}],
+  ["sensor.feuchte","47","humidity","%"], ["sensor.arbeitszimmer","21.4","temperature","°C"],
+  ["sensor.schlafzimmer","18.5","temperature","°C"], ["sensor.terrasse","9.4","temperature","°C"],
+  ["sensor.wind","8","wind_speed","km/h"], ["sensor.regen","0","precipitation","mm"],
+  ["binary_sensor.gartentor","off","door"], ["binary_sensor.fenster","off","window"],
+  ["sensor.leistung","428","power","W"],["sensor.solar","1.8","power","kW"],
+  ["sensor.akku","84","battery","%"],["sensor.ladestand","71","battery","%"]
+]
+for(const [id,state,device_class,unit_of_measurement,extra] of fake){
+const resp=await q.post(origin+"/api/states/"+id,{headers:{Authorization:"Bearer "+data.access_token},data:{state,attributes:{device_class:device_class||undefined,unit_of_measurement,...extra}}})
+if(!resp.ok())throw Error("State unavailable: "+id)
+}
+const half=(...args)=>({...tile(...args),grid_options:{columns:6,rows:1}})
+const feature=(entity,name,icon,type)=>({...tile(entity,name,icon),grid_options:{columns:12,rows:2},features:[{type}]})
+const intro={title:"Zuhause",type:"sections",max_columns:3,path:"ueberblick",sections:[
+sec(head("Einfahrt","mdi:home-outline"),
+tile(gate,"Schiebetor","mdi:gate"),
+feature("cover.lab_garage","Garage","mdi:garage","cover-open-close"),
+half("light.hof","Hoflicht","mdi:outdoor-lamp"),half("binary_sensor.bewegung","Bewegung","mdi:motion-sensor")),
+sec(head("Beleuchtung","mdi:lightbulb-outline"),
+tile(light,"Esstisch","mdi:ceiling-light"),
+feature("light.sofa","Sofa","mdi:floor-lamp","light-brightness"),
+half("light.kueche","Küche","mdi:track-light"),half("light.leselampe","Leselampe","mdi:desk-lamp")),
+sec(head("Raumklima","mdi:thermometer"),
+tile("sensor.feuchte","Luftfeuchte","mdi:water-percent"),
+feature(heat,"Wohnzimmer","mdi:radiator","target-temperature"),
+half("sensor.arbeitszimmer","Büro","mdi:thermometer"),half("sensor.schlafzimmer","Schlafzimmer","mdi:thermometer")),
+sec(head("Garten","mdi:tree-outline"),
+tile("sensor.terrasse","Terrasse","mdi:thermometer"),
+tile("binary_sensor.gartentor","Gartentor","mdi:gate"),
+half("sensor.wind","Wind","mdi:weather-windy"),half("sensor.regen","Regen","mdi:weather-rainy")),
+sec(head("Fenster und Türen","mdi:window-closed-variant"),
+tile(blind,"Rollladen","mdi:window-shutter"),
+tile("binary_sensor.haustuer","Haustür","mdi:door-closed"),
+half("binary_sensor.fenster","Küchenfenster","mdi:window-closed"),half("cover.bedroom_curtains","Vorhang","mdi:curtains")),
+sec(head("Energie","mdi:lightning-bolt-outline"),
+tile("sensor.solar","Solaranlage","mdi:solar-power"),
+tile("sensor.leistung","Hausverbrauch","mdi:home-lightning-bolt-outline"),
+half("sensor.akku","Speicher","mdi:battery-high"),half("sensor.ladestand","E-Auto","mdi:car-electric"))]}
+const config={views:[intro,{title:"Steuerung",type:"sections",max_columns:3,path:"haus",sections:[
 sec(head("Einfahrt","mdi:home-outline"),tile(gate,"Schiebetor","mdi:gate"),card(gate)),
 sec(head("Beleuchtung","mdi:lightbulb-outline"),tile(light,"Esstisch","mdi:ceiling-light"),card(light)),
 sec(head("Raumklima","mdi:thermometer"),tile(heat,"Wohnzimmer","mdi:thermostat"),card(heat,{show_buttons:false}))]},
@@ -43,12 +86,14 @@ await hass(e=>e.dispatchEvent(new CustomEvent("hass-language-select",{detail:"de
 await wait(3000)
 console.log(await p.evaluate(()=>[innerWidth,innerHeight,devicePixelRatio,screen.width,screen.height]))
 await roleTab("Musik");await roleTab("Zuhause")
+if(await cards.count())throw new Error("Custom card visible before the reveal")
+console.log("Overview",await loc("body").ariaSnapshot())
 async function roleTab(name){await p.getByRole("tab",{name}).click();await wait(1100)}
 const dims=await p.evaluate(()=>[innerWidth,innerHeight])
 const sx=1920/dims[0],sy=sx
 const dy=await p.evaluate(()=>Math.round((outerHeight-innerHeight)*devicePixelRatio));console.log({dy,dims})
 const pointer=spawn("python",["-u","demo/pointer.py"],{stdio:["pipe","inherit","inherit"]})
-let x=235,y=310
+let x=358,y=206
 function move(a,b,button=0){x=a;y=b;pointer.stdin.write([Math.round(x*sx),dy+Math.round(y*sy),button].join(" ")+"\n")}
 const glide=async(a,b,d=750,bend=22)=>{
 const ox=x,oy=y,start=performance.now()
@@ -84,8 +129,9 @@ await at(5);await pull(849,412,655,412,2450)
 await at(9.7);await hit(role("Position auf 0% einstellen","button",dialog))
 await at(12.4);await glide(765,434,1170)
 await at(14.5);await glide(838,457,1060)
-await at(18.5);await hit(role("Schließen","button",dialog),.5,.5,1050)
-await at(21.3);await pull(387,382,154,382,3250)
+await at(18.43);await hit(role("Schließen","button",dialog),.5,.5,940)
+await at(20.12);await hit(role("Steuerung","tab"),.5,.5,635)
+await at(21.75);await pull(387,382,154,382,3250)
 await at(27.5);await glide(287,597,1000)
 await at(30);await hit(role("Abdeckung schließen","button",first))
 await at(33);await glide(232,408,1040)
