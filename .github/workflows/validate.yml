@@ -1,57 +1,17 @@
-name: Validate card
+name: German dashboard recording
 on:
   push:
-  pull_request:
-  workflow_dispatch:
-    inputs:
-      publish_beta:
-        description: Publish the tested beta or release candidate from main
-        type: boolean
-        default: false
-      publish_stable:
-        description: Publish a stable version after completing the manual release checklist
-        type: boolean
-        default: false
+    branches: [test/dashboard-recording-de]
 permissions:
   contents: read
 jobs:
-  wrapper:
+  recording:
     runs-on: ubuntu-24.04
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
         with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
-      - run: git diff --exit-code -- dist/
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
-  browser-engines:
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [firefox, webkit]
-    env:
-      HA_TEST_BROWSER: ${{ matrix.browser }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci && npm run build
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npm run test:browser
-  native-ha:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -59,114 +19,33 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.14'
-      - run: npm ci && npm run build
-      - run: npx playwright install --with-deps chromium
-      - name: Install latest stable Home Assistant and matching frontend
+          cache: pip
+          cache-dependency-path: tests/ha/lab-dependencies.txt
+      - name: Prepare disposable simulator
         run: |
+          npm ci && npx playwright install chromium &
+          browser=$!
           python -m venv .ha-venv
           bash tests/ha/install-stable.sh
-      - name: Start disposable lab and run native tests
+          wait $browser
+          npm run build
+          command -v ffmpeg || npm install --no-save @ffmpeg-installer/linux-x64
+      - name: Inspect and record
         run: |
-          CAPTURE_EDITOR=1 bash tests/ha/run.sh .ha-test/cover tests/ha.spec.ts
-          bash tests/ha/run.sh .ha-test/domains tests/domain-audit.spec.ts
-          mkdir -p ci-evidence
-          cp test-results/domain-audit.json ci-evidence/
-          bash tests/ha/run.sh .ha-test/interactions tests/domain-interactions.spec.ts
-          CAPTURE_README=1 bash tests/ha/run.sh .ha-test/functional tests/domain-functional.spec.ts
-      - name: Native test screenshots and domain audit
+          export PATH="$PWD/node_modules/@ffmpeg-installer/linux-x64:$PATH"
+          mkdir -p capture
+          lab=.ha-test/functional
+          bash tests/ha/prepare.sh "$lab"
+          cat tests/ha/domain-audit.yaml >> "$lab/configuration.yaml"
+          cp -r tests/ha/custom_components "$lab/"
+          python demo/setup.py
+          .ha-venv/bin/python tests/ha/launch.py -c "$lab" > ha.log 2>&1 &
+          trap 'kill $! || true' EXIT
+          for i in {1..100}; do if curl -sf http://127.0.0.1:8127/api/onboarding >/dev/null; then break; fi; sleep 1; done
+          xvfb-run -a -s '-screen 0 1920x1080x24 -ac' node demo/record.cjs || { tail -50 ha.log; exit 1; }
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: native-ha-evidence
-          path: |
-            ci-evidence/
-            test-results/readme/
-          if-no-files-found: warn
-      - name: Lab logs
-        if: always()
-        run: |
-          for f in .ha-test/*/ha.log; do echo "$f"; tail -100 "$f"; done
-  native-engines:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [firefox, webkit]
-    env:
-      HA_TEST_BROWSER: ${{ matrix.browser }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.14'
-      - run: npm ci && npm run build
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: |
-          python -m venv .ha-venv
-          bash tests/ha/install-stable.sh
-      - run: bash tests/ha/run.sh .ha-test/functional tests/domain-functional.spec.ts
-      - name: Lab logs
-        if: always()
-        run: tail -100 .ha-test/functional/ha.log || true
-  hacs:
-    runs-on: ubuntu-latest
-    steps:
-      - name: HACS dashboard validation
-        uses: hacs/action@main
-        with:
-          category: plugin
-  release:
-    # Releases require an explicit maintainer request and every test job to
-    # pass on the exact commit being published. Ordinary pushes never release.
-    if: github.ref == 'refs/heads/main' && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[release]')) || (github.event_name == 'workflow_dispatch' && (inputs.publish_beta || inputs.publish_stable)))
-    needs: [wrapper, browser-engines, native-ha, native-engines, hacs]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    concurrency:
-      group: publish-native-more-info-card
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci && npm run build
-      - run: git diff --exit-code -- dist/
-      - name: Generate validated release metadata
-        id: release_metadata
-        run: node scripts/release-notes.mjs
-      - name: Publish requested version
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TITLE: ${{ steps.release_metadata.outputs.title }}
-          PUBLISH_STABLE: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_stable }}
-          PUBLISH_BETA: ${{ github.event_name == 'push' || inputs.publish_beta }}
-        run: |
-          set -euo pipefail
-          version=$(node -p "require('./package.json').version")
-          flags=()
-          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-(beta|rc)\.[0-9]+$ ]]; then
-            [[ "$PUBLISH_BETA" == "true" && "$PUBLISH_STABLE" != "true" ]]
-            flags+=(--prerelease)
-          elif [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            [[ "$PUBLISH_STABLE" == "true" && "$PUBLISH_BETA" != "true" ]]
-            flags+=(--latest)
-          else
-            echo "Invalid release version: $version" >&2
-            exit 1
-          fi
-          tag="v$version"
-          grep -Fxq "## $version" CHANGELOG.md
-          if gh release view "$tag" >/dev/null 2>&1 || git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
-            echo "Refusing to overwrite an existing version: $tag" >&2
-            exit 1
-          fi
-          sha256sum dist/native-more-info-card.js > SHA256SUMS
-          gh release create "$tag" dist/native-more-info-card.js SHA256SUMS --target "$GITHUB_SHA" "${flags[@]}" --title "$RELEASE_TITLE" --notes-file release-notes.md
+          name: dashboard
+          path: capture/
+          retention-days: 1
