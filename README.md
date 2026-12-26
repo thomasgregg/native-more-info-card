@@ -24,13 +24,13 @@ Instead of opening an entity’s More Info dialog every time, access its native 
 ## Features
 
 - **Use native controls across all entity domains.** The card embeds Home Assistant’s own frontend components. Sliders, selectors, gestures and confirmation prompts work the same way they do in More Info. Entities without dedicated controls use the standard state and history information Home Assistant provides.
-- **[Choose what opens on the dashboard](#choose-a-view).** Keep More Info as the default or put a screen you normally reach through a dialog directly on the dashboard. The editor shows which views are available for the entity, your account and the app you’re using.
+- **[Choose what opens on the dashboard](#choose-a-view).** Keep the usual More Info controls, open a [favourite playlist](#browse-media) or go straight to your [vacuum’s room picker](#clean-areas). The editor shows the views available for your entity, account and app.
 - **Show the same entity in multiple ways.** Keep frequently used controls on an overview, show history and activity on a monitoring dashboard, or put both cards side by side. Each card remembers its own settings.
 - **[Choose which controls stay visible](#configuration).** Show or hide the state and timestamp, main control, action buttons, favorites, additional controls, history and activity wherever available. You can switch views and return to More Info without losing those choices.
 - **[Control a group as a whole](#control-a-group-from-one-place).** Keep the shared controls and choose whether to display individual member tiles underneath. You can still open the group’s full More Info dialog to adjust a single member.
 - **[Inspect live entity data](#reveal-details-when-needed).** Show Details on its own or add an expandable row below the controls. Copy the entity ID, check when the state changed and inspect attributes. The expandable row also offers read-only YAML.
 - **[Configure visually](#visual-editor-example) or use YAML.** Pick an entity, give the card an optional title and preview changes without sending device commands. Enable **Show name** to follow the entity’s name, or enter a custom title for this card.
-- **[Fit the card to your layout](#layout-and-sizing).** Adjust the width and height or use [per-card Zoom](#per-card-zoom) to fit more controls on your dashboard.
+- **[Set Zoom for each card](#per-card-zoom).** Fit more controls side by side or make a card easier to read on a wall-mounted tablet.
 
 The card runs entirely in the frontend. It requires no additional integration, helper entities or external services and adds no polling or telemetry.
 
@@ -77,7 +77,7 @@ Choose an entity and a [view](#choose-a-view). The default **More Info** view le
 | --- | --- | --- |
 | `entity` | Required | Selects the Home Assistant entity. |
 | `view` | `info` | Selects the [primary view](#choose-a-view) that fills the card. |
-| `start_location` | Media library | Optional [starting folder or playlist](#browse-media) for `media_browser`. |
+| `start_location` | Media library | Choose a [folder, album or playlist](#browse-media) to open in `media_browser`. |
 | `show_navigation` | `true` | Show the back arrow and title at the saved starting location in **Browse media**. Subfolders always have a back arrow. |
 | `zoom` | `100` | [Scales the card’s contents](#per-card-zoom) by a positive whole percentage. |
 | `show_name` | `false` | Shows a title above the controls. |
@@ -110,7 +110,7 @@ The preview blocks device commands and disables chat input in Assist. For camera
 
 ### Choose a view
 
-The **View** menu shows which of the eight views are available for your entity, account and Home Assistant setup. For example, choose **Browse media** to open a speaker’s library directly on the dashboard.
+The **View** menu shows which of the eight views are available for your entity, account and Home Assistant setup. For example, a player that supports browsing can open its full library or a saved playlist.
 
 <img src="docs/images/view-gallery.png" alt="Previews of all eight views, in table order. More Info, History &amp; activity, Details, Related, Add to, Voice assistants, Browse media and Clean areas." width="100%">
 
@@ -124,7 +124,7 @@ Each card shows one view at a time. Switch back to **More Info** to restore your
 | Related | `related` | Linked devices, automations and scripts. Requires an administrator. |
 | Add to | `add_to` | Destinations available to administrators or actions provided by a supported Companion app. |
 | Voice assistants | `voice_assistants` | Exposure and aliases for a registered entity. Requires an administrator. Changes apply to the entity everywhere. |
-| [Browse media](#browse-media) | `media_browser` | The library of a player that supports browsing. Selecting a track can start playback immediately. |
+| [Browse media](#browse-media) | `media_browser` | Your media library or a folder, album or playlist you choose. |
 | [Clean areas](#clean-areas) | `clean_areas` | The room picker for a vacuum that supports area cleaning. |
 
 The [guide to 67 entity domains](docs/entity-views.md) shows which actions you can use on the dashboard and which still open a dialog.
@@ -261,17 +261,27 @@ details: collapsed
 
 #### Browse media
 
-Open a favourite playlist or folder directly on your dashboard. Select **Browse media** in the editor and click **Starting location**. Open a folder, album or playlist and click **Pick**. The media picker closes. Check the selection in the card editor and click **Save**. Choosing a location does not start playback. Tapping a track on the dashboard can play it immediately.
-
-The card starts at the library by default. The current folder or playlist appears beside the back arrow, even when **Show name** is off. The arrow takes you up one level. From a saved starting location it goes straight to the library, even if the folder was deleted. To restore the library as the starting location, clear the field with **×** and save. Changing players in the editor also clears the selection.
-
-To give a playlist more room, turn off **Show navigation**. The header disappears at your saved starting location. Open a subfolder and the header returns so you can go back. The library root never has a header. To browse outside the saved folder or recover from a deleted playlist, turn the switch back on or clear **Starting location**.
-
-Only locations the player exposes for browsing are available. If your integration offers **Current playlists** as a folder, you can select it. The card does not follow the playback queue or poll for changes.
+Both cards control the same kitchen speaker. Browse the playlists on the left while **Acoustic Mornings** stays ready to play on the right. Each card opens at its own starting location.
 
 <p align="center">
-  <img src="docs/images/media-browser.png" alt="Kitchen speaker showing the media folders on the left and the tracks in Acoustic mornings on the right." width="840">
+  <img src="docs/images/media-browser.webp" alt="Two cards for the kitchen speaker. The left shows four playlists beneath a back arrow. The right opens Acoustic Mornings with the navigation header hidden." width="840">
 </p>
+
+**Choose where the card opens**
+
+1. Select your player in the card editor and set **View** to **Browse media**.
+2. Open **Starting location**, browse to a folder, album or playlist and select **Pick**.
+3. To hide the back arrow and title at this location, turn off **Show navigation**. Check the preview and select **Save**.
+
+<img src="docs/images/media-browser-editor.png" alt="Home Assistant card editor with Acoustic Mornings selected as the starting location, Show navigation off and a live preview of the playlist." width="100%">
+
+Opening the dashboard does not start playback. Tapping a track can play it immediately.
+
+The back arrow takes you up one level. From your saved location it goes straight to the library. If you hide navigation, the arrow still appears in subfolders. **Show name** controls the card title separately.
+
+Clear **Starting location** with **×** and save to start at the library again. Changing players also clears the selection.
+
+Available locations depend on your player. The card does not follow the live playback queue.
 
 <details>
 <summary>Show YAML</summary>
@@ -287,9 +297,9 @@ name: Kitchen speaker
 </details>
 
 <details>
-<summary>Show YAML with a starting location</summary>
+<summary>Show YAML with a local folder as the starting location</summary>
 
-Use the type and ID from your player. The example below illustrates a local media folder. The optional title is a label for the editor. Omit URLs, credentials and temporary links from dashboard YAML.
+Use the type and ID from your player. The easiest way to find them is to pick a location in the visual editor and open **Show code editor**. The optional title labels the location in the editor. Keep credentials and temporary links out of dashboard YAML.
 
 ```yaml
 type: custom:native-more-info-card
@@ -396,7 +406,7 @@ The same dimmer at **100%**, **80%** and **60%** zoom, from left to right. All t
   <img src="docs/images/per-card-zoom.png" alt="Three light cards at 100%, 80% and 60% zoom. The brightness slider stays at 65% as the controls get smaller." width="840">
 </p>
 
-In the card editor, enter a percentage in **Zoom** below **View**. Press Enter or leave the field to apply it. Use `100` or clear the field to restore the original size.
+In the card editor, enter a percentage in **Zoom**. Press Enter or leave the field to apply it. Use `100` or clear the field to restore the original size.
 
 Zoom works across all views in Sections and Masonry. In **Sections**, zooming out can make narrower widths available. Select the new width under **Layout**.
 
@@ -466,6 +476,8 @@ The card inherits Home Assistant’s typography, text direction and theme, inclu
 | No card suggestion for an entity | Use Add card → By card, search for Native More Info and select the entity manually. |
 | The View menu is missing | Select an entity first. If the menu is still missing, check the [installation](#installation) and refresh the frontend. In Marketplace, enable pre-releases to see all available builds. |
 | Browse media or Clean areas is missing | Check the entity’s More Info dialog for **Browse media** or **Cleaning → By area**. A player can support playback without browsing. Switching to an incompatible entity resets View to More Info. |
+| A saved playlist or folder no longer opens | In the card editor, choose a new **Starting location** or clear it with **×** and save to return to the library. |
+| I can’t get back to the library from my saved location | Turn on **Show navigation** and save. Use the back arrow beside the folder or playlist title. |
 | A saved view is unavailable | Check the current account’s permissions and the entity’s capabilities. If a component fails to load, try Retry or open More Info. |
 | A visibility switch is missing | Select **More Info** and compare the entity’s [native controls](#native-controls) with the preview. If a control temporarily disappears, the editor remembers your setting. |
 | Show group members is missing | Check whether the group has a [grid of member tiles](#group-controls). Legacy `group.*` lists stay visible. |

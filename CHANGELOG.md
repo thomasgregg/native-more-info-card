@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.8.0
+
+<!-- release-title: Your favourite playlist, right on your dashboard -->
+
+You can now choose where each **Browse media** card opens. Keep a favourite playlist ready to play on one card and browse the full library on another. Both can control the same speaker.
+
+![Two cards for the same kitchen speaker, one showing playlists and one opening Acoustic Mornings](https://raw.githubusercontent.com/thomasgregg/native-more-info-card/v0.8.0/docs/images/media-browser.webp)
+
+**Choose where to start**
+
+In the card editor, select **Browse media** → **Starting location**. Open a playlist, album or folder in Home Assistant’s media picker. Select **Pick**, then **Save**. Loading the dashboard won’t start playback.
+
+**Give your playlist more room**
+
+Turn off **Show navigation** to hide the back arrow and title at your starting location. Open a subfolder and they return automatically.
+
+The navigation bar now sits closer to the card title, and embedded views follow your theme’s rounded corners.
+
+Your existing cards keep their settings. No YAML changes are needed.
+
+---
+
+⭐ If Native More Info Card is part of your dashboard, [give it a star on GitHub](https://github.com/thomasgregg/native-more-info-card).
+
 ## 0.8.0-beta.8
 
 <!-- release-title: Less space between the card title and navigation -->
