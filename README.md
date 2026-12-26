@@ -261,35 +261,36 @@ details: collapsed
 
 #### Browse media
 
-Both cards control the same kitchen speaker. Browse the playlists on the left while **Acoustic Mornings** stays ready to play on the right. Each card opens at its own starting location.
+Pick a track from **Acoustic Mornings** on the right, then pause it or adjust the volume on the left. Both cards control the same kitchen speaker.
 
 <p align="center">
-  <img src="docs/images/media-browser.webp" alt="Two cards for the kitchen speaker. The left shows four playlists beneath a back arrow. The right opens Acoustic Mornings with the navigation header hidden." width="840">
+  <img src="docs/images/media-browser.webp" alt="The kitchen speaker playing Morning Ferry on the left, with the Acoustic Mornings playlist and its tracks on the right." width="840">
 </p>
 
-**Choose where the card opens**
+**Set up both cards**
 
-1. Select your player in the card editor and set **View** to **Browse media**.
-2. Open **Starting location**, browse to a folder, album or playlist and select **Pick**.
-3. To hide the back arrow and title at this location, turn off **Show navigation**. Check the preview and select **Save**.
+1. Add a card for your speaker and keep the default **More Info** view.
+2. Add a second card for the same speaker and set **View** to **Browse media**.
+3. Open **Starting location**, browse to a playlist, album or folder and select **Pick**.
+4. To hide the back arrow and title at this location, turn off **Show navigation**. Check the preview and select **Save**.
 
 <img src="docs/images/media-browser-editor.png" alt="Home Assistant card editor with Acoustic Mornings selected as the starting location, Show navigation off and a live preview of the playlist." width="100%">
 
-Opening the dashboard does not start playback. Tapping a track can play it immediately.
+Each **Browse media** card can open a different playlist, album or folder, depending on what your player offers.
+
+Opening the dashboard does not start playback. Tapping a track can play it immediately. The playlist does not follow the live playback queue.
 
 The back arrow takes you up one level. From your saved location it goes straight to the library. If you hide navigation, the arrow still appears in subfolders. **Show name** controls the card title separately.
 
 Clear **Starting location** with **×** and save to start at the library again. Changing players also clears the selection.
 
-Available locations depend on your player. The card does not follow the live playback queue.
-
 <details>
-<summary>Show YAML</summary>
+<summary>Show YAML for the player</summary>
 
 ```yaml
 type: custom:native-more-info-card
 entity: media_player.kitchen
-view: media_browser
+view: info
 show_name: true
 name: Kitchen speaker
 ```
@@ -297,19 +298,21 @@ name: Kitchen speaker
 </details>
 
 <details>
-<summary>Show YAML with a local folder as the starting location</summary>
+<summary>Show YAML for the playlist</summary>
 
-Use the type and ID from your player. The easiest way to find them is to pick a location in the visual editor and open **Show code editor**. The optional title labels the location in the editor. Keep credentials and temporary links out of dashboard YAML.
+Pick a location in the visual editor, then open **Show code editor** and copy your `start_location` in place of the example below. Keep credentials and temporary links out of dashboard YAML.
 
 ```yaml
 type: custom:native-more-info-card
 entity: media_player.kitchen
 view: media_browser
+show_name: true
+name: Kitchen speaker
 show_navigation: false
 start_location:
-  media_content_type: directory
-  media_content_id: media-source://media_source/local/Podcasts
-  title: Podcasts
+  media_content_type: playlist
+  media_content_id: library://playlist/7
+  title: Acoustic Mornings
 ```
 
 </details>
