@@ -71,9 +71,9 @@ tile("sensor.solar","Solaranlage","mdi:solar-power"),
 tile("sensor.leistung","Hausverbrauch","mdi:home-lightning-bolt-outline"),
 half("sensor.akku","Speicher","mdi:battery-high"),half("sensor.ladestand","E-Auto","mdi:car-electric"))]}
 const config={views:[intro,{title:"Steuerung",type:"sections",max_columns:3,path:"haus",sections:[
-sec(head("Einfahrt","mdi:home-outline"),tile(gate,"Schiebetor","mdi:gate"),card(gate)),
-sec(head("Beleuchtung","mdi:lightbulb-outline"),tile(light,"Esstisch","mdi:ceiling-light"),card(light)),
-sec(head("Raumklima","mdi:thermometer"),tile(heat,"Wohnzimmer","mdi:thermostat"),card(heat,{show_buttons:false}))]},
+sec(head("Schiebetor","mdi:gate"),card(gate)),
+sec(head("Esstisch","mdi:ceiling-light"),card(light)),
+sec(head("Wohnzimmer","mdi:thermostat"),card(heat,{show_buttons:false}))]},
 {title:"Musik",type:"sections",max_columns:2,path:"musik",sections:[
 sec(head("Wohnzimmer","mdi:speaker"),card(player,{show_state:true,zoom:85})),
 sec(head("Sommer am See","mdi:playlist-music"),card(player,{view:"media_browser",show_navigation:false,start_location:{media_content_type:"playlist",media_content_id:"see",title:"Sommer am See"}}))]}]}
@@ -131,12 +131,14 @@ await at(12.4);await glide(765,434,1170)
 await at(14.5);await glide(838,457,1060)
 await at(18.43);await hit(role("Schließen","button",dialog),.5,.5,940)
 await at(20.12);await hit(role("Steuerung","tab"),.5,.5,635)
-await at(21.75);await pull(387,382,154,382,3250)
-await at(27.5);await glide(287,597,1000)
+await at(21.75)
+if(await loc("hui-tile-card").count() || await cards.count()!==3)throw Error("Check controls layout")
+await pull(387,318,154,318,3250)
+await at(27.5);await glide(287,533,1000)
 await at(30);await hit(role("Abdeckung schließen","button",first))
-await at(33);await glide(232,408,1040)
-await at(36.2);await glide(720,309,1350)
-await at(40.7);await pull(720,303,720,455,1660)
+await at(33);await glide(232,344,1040)
+await at(36.2);await glide(720,245,1350)
+await at(40.7);await pull(720,239,720,391,1660)
 await at(44);await hit(role("Temperatur erhöhen"));await wait(340);await tap()
 await at(47);await hit(role("Dashboard-Menü öffnen"))
 

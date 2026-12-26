@@ -11,11 +11,11 @@
     _attr_media_content_type = "music"
     async def async_get_media_image(self):
         from pathlib import Path
-        path = Path(self.hass.config.path("www", f"p{self.titles.index(self._attr_media_title)}.png"))
-        return await self.hass.async_add_executor_job(path.read_bytes), "image/png"
+        path = Path(self.hass.config.path("www", f"p{self.titles.index(self._attr_media_title)}.jpg"))
+        return await self.hass.async_add_executor_job(path.read_bytes), "image/jpeg"
     @property
     def media_image_url(self):
-        return f"/local/p{self.titles.index(self._attr_media_title)}.png"
+        return f"/local/p{self.titles.index(self._attr_media_title)}.jpg"
     titles = ["Am Steg", "Morgenrot", "Fensterplatz", "Unter den Linden", "Letzte Fähre", "Blaues Licht", "Abendwind", "Fernweh", "Nachts am Ufer"]
     async def async_play_media(self, media_type, media_id, **kwargs):
         self._attr_media_title = self.titles[int(media_id)]
@@ -36,4 +36,4 @@
         return BrowseMedia(media_class="playlist", media_content_type="playlist", media_content_id="see",
             title="Sommer am See", can_play=False, can_expand=True, children_media_class="track",
             children=[BrowseMedia(media_class="track", media_content_type="music", media_content_id=str(i),
-                        title=name, thumbnail=f"/local/p{i}.png", can_play=True, can_expand=False) for i,name in enumerate(self.titles)])
+                        title=name, thumbnail=f"/local/p{i}.jpg", can_play=True, can_expand=False) for i,name in enumerate(self.titles)])
