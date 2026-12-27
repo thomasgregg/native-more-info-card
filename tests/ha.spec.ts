@@ -434,15 +434,19 @@ test('real HA: cold start, native controls, correct state and interaction',async
     const children=Array.from(cover.shadowRoot!.querySelector(".controls")!.children).filter(el=>getComputedStyle(el).display!=="none");
     const fitsChildren=children.every(el=>el.getBoundingClientRect().bottom<=shell.bottom+1);
     const overflow=[card,shellEl,...Array.from(shellEl.children)].some(el=>["auto","scroll","hidden"].includes(getComputedStyle(el).overflowY) && getComputedStyle(el).display!=="none");
-    return {fits:shell.bottom<=grid.bottom+2&&shell.top>=grid.top-2&&shell.width<=grid.width+2&&fitsChildren&&!overflow, height:Math.round(shell.height)};
+    return {fits:shell.bottom<=grid.bottom+2&&shell.top>=grid.top-2&&shell.width<=grid.width+2&&fitsChildren&&!overflow, height:shell.height, gridHeight:grid.height, controlHeight:native.getBoundingClientRect().height};
   }));
   await expect.poll(async()=> (await checkContainment()).map(x=>x.fits)).toEqual([true,true]);
   await expect.poll(async()=>sectionCards.first().evaluate((el:any)=>el.getGridOptions().min_rows)).toBeGreaterThan(1);
-  await expect.poll(async()=>{const [fixed,auto]=await checkContainment();return Math.abs(fixed.height-auto.height);}).toBeLessThanOrEqual(1);
+  // The allocated cell may round up to a whole row. Its contents must
+  // retain their natural dimensions even when the background grows.
   for(const viewport of [{width:375,height:812},{width:1440,height:900}]){
     await page.setViewportSize(viewport);
-    await expect.poll(async()=> (await checkContainment()).map(x=>x.fits)).toEqual([true,true]);
-    await expect.poll(async()=>{const [fixed,auto]=await checkContainment();return Math.abs(fixed.height-auto.height);}).toBeLessThanOrEqual(1);
+    await expect.poll(async()=>{
+      const [fixed,auto]=await checkContainment();
+      return fixed.fits && auto.fits && Math.abs(fixed.height-fixed.gridHeight)<1 &&
+        Math.abs(fixed.controlHeight-auto.controlHeight)<1 && fixed.height>=auto.height-1;
+    }).toBe(true);
   }
   await page.goto(origin+"/editor-lab/0?edit=1");
   await expect(sectionCards.locator("ha-state-control-cover")).toHaveCount(2,{timeout:15000});
@@ -833,14 +837,51 @@ test("Sections applies native YAML minimums and fits a standalone responsive gra
   await page.goto(origin+"/sizing-lab/0?edit=1");
   const editable=page.locator("hui-card-edit-mode").filter({has:cards});
   await expect(editable).toHaveCount(4,{timeout:15000});
-  for (const [index,columns,rows] of [[0,4,0],[1,4,3],[3,1,1]]) {
+  for (const [index,columns,rows,minimum] of [[0,4,0,2],[1,4,3,2],[3,1,1,1]]) {
     await editable.nth(index).hover();
     await editable.nth(index).getByRole("button",{name:"Edit card",exact:true}).click();
     await page.getByRole("tab",{name:"Layout",exact:true}).click();
     const picker=page.locator("ha-grid-size-picker");
     await expect.poll(()=>picker.evaluate((el:any)=>[el.columnMin,el.rowMin,el.value.rows])).toEqual(
-      rows ? [columns,rows,rows] : [columns,expect.any(Number),"auto"]);
+      [columns,minimum,rows || "auto"]);
     await page.getByRole("button",{name:"Cancel",exact:true}).click();
     await expect(page.locator("hui-dialog-edit-card")).toBeHidden();
+  }
+});
+
+test("Sections centres only a standalone graphic and fills two and four rows",async({page})=>{
+  test.setTimeout(60000);
+  await openDashboard(page);
+  await page.locator("native-more-info-card").first().evaluate(async(el:any)=>{
+    const graphic={type:"custom:native-more-info-card",entity:"cover.lab_gate",
+      show_state:false,show_buttons:false,show_favorites:false};
+    const cards=[2,4,"auto",4,4,6].map((rows,index)=>({
+      ...graphic,grid_options:{columns:6,rows},
+      ...(index===3 ? {zoom:80} : index===4 ? {entity:"cover.lab_garage"} :
+        index===5 ? {show_name:true} : {})
+    }));
+    await el.hass.callWS({type:"lovelace/dashboards/create",title:"Row Lab",url_path:"row-lab",mode:"storage",show_in_sidebar:false,require_admin:true});
+    await el.hass.callWS({type:"lovelace/config/save",url_path:"row-lab",config:{views:[
+      {title:"Rows",type:"sections",sections:[{type:"grid",cards}]}
+    ]}});
+  });
+  await page.goto(origin+"/row-lab/0");
+  const cards=page.locator("native-more-info-card");
+  await expect(cards.locator("ha-state-control-cover .control")).toHaveCount(6,{timeout:15000});
+  for (const width of [440,320,1280,393]) {
+    await page.setViewportSize({width,height:900});
+    await expect.poll(async()=>cards.locator("ha-state-control-cover .control").evaluateAll(controls=>controls.map((control,i)=>{
+      let el:Element|null=control;
+      while(el && el.localName!=="native-more-info-card") {
+        el=el.parentElement ?? (el.getRootNode() as ShadowRoot).host;
+      }
+      const shell=el!.querySelector("ha-card")!.getBoundingClientRect();
+      const image=control.getBoundingClientRect();
+      const centred=Math.abs((image.top-shell.top)-(shell.bottom-image.bottom))<1;
+      const expected=[120,248,image.height+34,248,248,376][i];
+      return Math.abs(shell.height-expected)<1 && image.top>=shell.top && image.bottom<=shell.bottom &&
+        Math.abs(image.width-image.height)<1 && (i!==0 || Math.abs(image.height-86)<1) &&
+        (i===5 ? !centred && !!el!.querySelector(".card-header") : centred);
+    }))).toEqual([true,true,true,true,true,true]);
   }
 });

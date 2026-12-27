@@ -1282,3 +1282,27 @@ test("embedded spacing follows the theme and a dynamically compensated footer",a
   await page.locator("native-more-info-card .container").evaluate(el=>el.setAttribute("data-domain","edge"));
   await expect(panels.first()).toHaveCSS("padding-bottom","0px");
 });
+
+test("spare height never raises the measured minimum or leaks into auto and Masonry",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any; w.defineNative();
+    document.body.style.height="248px";
+    w.card=w.cardFor();
+    w.card.layout="grid";
+    w.card.setConfig({entity:"cover.a",grid_options:{rows:4}});
+  });
+  const shell=page.locator("ha-card");
+  const native=page.locator("ha-more-info-info");
+  for(const [height,rows] of [[180,3],[70,2],[350,6],[110,2]]) {
+    await native.evaluate((el:HTMLElement,h)=>el.style.height=h+"px",height);
+    await expect.poll(()=>page.evaluate(()=>(window as any).card.getGridOptions().min_rows)).toBe(rows);
+    await expect(shell).toHaveCSS("height",Math.max(248,height)+"px");
+  }
+  await page.evaluate(()=> (window as any).card.layout="masonry");
+  await expect(shell).toHaveCSS("height","110px");
+  await page.evaluate(()=> (window as any).card.layout="grid");
+  await expect(shell).toHaveCSS("height","248px");
+  await page.evaluate(()=> (window as any).card.setConfig({entity:"cover.a",grid_options:{rows:"auto"}}));
+  await expect(shell).toHaveCSS("height","110px");
+  expect(await page.evaluate(()=> (window as any).fixture.mounts)).toBe(1);
+});

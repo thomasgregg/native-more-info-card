@@ -432,7 +432,7 @@ zoom: 80
 
 ### Fixed height
 
-Turn off **Fit height to content** and choose a row count to shorten a standalone cover graphic or the [media browser](#browse-media). The media library scrolls within the space left below the title and back arrow. Other controls keep their native dimensions.
+Turn off **Fit height to content** and choose how many rows the card should fill. A standalone cover graphic stays square and centred, even in a taller card. It can fit in two rows including the card padding. The [media browser](#browse-media) scrolls within the space left below the title and back arrow. Other controls keep their native dimensions and alignment.
 
 ### Override minimums in YAML
 

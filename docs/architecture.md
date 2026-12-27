@@ -120,7 +120,9 @@ The shared `ha-card` uses `overflow: clip` so edge-to-edge backgrounds follow Ho
 
 The default view keeps content in normal document flow. It adds no fixed content height or internal scrollbar. The cover wrapper can shrink to the available width. Assist and media players request a full-width section in More Info because their native controls can overflow narrow cards. Other views use the view registry.
 
-In Sections the existing resize observer measures the shell and, for flexible layouts only, subtracts the resizable surface to find the space used by everything around it. The fixed row budget can limit a responsive square to two rows of control area or a media viewport to four, plus surrounding content. The native Layout preview receives measured rows, minimum rows and minimum columns separately. Home Assistant merges explicit YAML `grid_options` over these defaults, including minimums. No configuration is rewritten.
+With a fixed row count in Sections, the shell fills the grid cell. The card measures its direct children separately so spare space never increases the minimum height. A resize observer follows those children even when the shell stays the same size, including when Details opens or closes. Automatic height and Masonry use the natural shell height.
+
+An isolated graphic centres vertically. Its two-row minimum includes the border and padding. A theme with large insets can require more rows to leave one row for the graphic. Only a flexible surface receives a size limit. The native Layout preview receives measured rows, minimum rows and minimum columns separately. Home Assistant merges explicit YAML `grid_options` over these defaults, including minimums. No configuration is rewritten.
 
 **Media browser is the exception.** Home Assistant renders only the library items near the visible area. The [adapter](../src/native-view-adapter.ts) gives that component a viewport of `min(65dvh, 30rem)` so it can calculate which items to render. This is the automatic height. A fixed Sections row budget also accounts for the title and folder navigation. Home Assistant owns the scrolling. Other views do not inherit that height.
 

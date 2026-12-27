@@ -751,8 +751,30 @@ function gridMetrics(element) {
   };
 }
 function requestedRows(config) {
-  const rows = config.grid_options?.rows ?? config.layout_options?.grid_rows;
-  return typeof rows === "number" && Number.isFinite(rows) && rows > 0 ? rows : void 0;
+  const grid = config.grid_options;
+  const legacy = config.layout_options;
+  const rows = grid ? grid.rows : legacy?.grid_rows;
+  if (typeof rows !== "number" || !Number.isFinite(rows) || rows <= 0) return void 0;
+  const min = grid ? grid.min_rows : legacy?.grid_min_rows;
+  const max = grid ? grid.max_rows : legacy?.grid_max_rows;
+  return Math.max(
+    min && Number.isFinite(min) ? min : 1,
+    Math.min(rows, max && Number.isFinite(max) ? max : rows)
+  );
+}
+function intrinsicHeight(shell, scale) {
+  const first = shell.querySelector(":scope > :not([hidden])");
+  const last = shell.lastElementChild;
+  if (!first || !last) return shell.getBoundingClientRect().height;
+  const style = getComputedStyle(shell);
+  const edges = parseFloat(style.borderBlockStartWidth) + parseFloat(style.borderBlockEndWidth) + parseFloat(style.paddingBlockStart) + parseFloat(style.paddingBlockEnd);
+  return last.getBoundingClientRect().bottom - first.getBoundingClientRect().top + edges * scale;
+}
+function fitGraphic(height, surface, requested, { row, gap }) {
+  const overhead = Math.max(0, height - surface);
+  const minRows = Math.max(2, contentRows(overhead + row, row, gap));
+  const rows = Math.max(minRows, requested ?? minRows);
+  return { minRows, target: requested === void 0 ? void 0 : rows * (row + gap) - gap - overhead };
 }
 function fitSurface(height, surface, minimum, requested, { row, gap }, minimumScale = 1) {
   const overhead = Math.max(0, height - surface);
@@ -1947,7 +1969,20 @@ var NativeMoreInfoCard = class extends HTMLElement {
   minRows;
   graphic;
   minColumns;
-  layout;
+  sectionChildren;
+  currentLayout;
+  get layout() {
+    return this.currentLayout;
+  }
+  set layout(value) {
+    if (value === this.currentLayout) return;
+    this.currentLayout = value;
+    this.stopObservingSize();
+    if (this.isConnected && this.shell) this.observeSize();
+  }
+  get fixedRows() {
+    return this.layout === "grid" && this.config ? requestedRows(this.config) : void 0;
+  }
   static getConfigElement() {
     return document.createElement("native-more-info-card-editor");
   }
@@ -1982,8 +2017,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     }
     if (this.inputConfig !== input) {
       releasePreviewSize(this, this.inputConfig);
-      this.resizeObserver?.disconnect();
-      this.resizeObserver = void 0;
+      this.stopObservingSize();
     }
     const previousScale = this.contentScale;
     this.inputConfig = input;
@@ -2022,8 +2056,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
   }
   disconnectedCallback() {
     this.inPicker = false;
-    this.resizeObserver?.disconnect();
-    this.resizeObserver = void 0;
+    this.stopObservingSize();
     if (this.measurementFrame !== void 0) cancelAnimationFrame(this.measurementFrame);
     this.measurementFrame = void 0;
     this.reset();
@@ -2040,10 +2073,31 @@ var NativeMoreInfoCard = class extends HTMLElement {
     if (!shell || !this.native && !this.alternate && !this.camera) return cardSize();
     return cardSize(this.contentScale === 1 ? shell.offsetHeight : shell.getBoundingClientRect().height);
   }
+  stopObservingSize() {
+    this.sectionChildren?.disconnect();
+    this.sectionChildren = void 0;
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = void 0;
+  }
   observeSize() {
-    if (this.resizeObserver || !this.shell) return;
-    this.resizeObserver = new ResizeObserver(() => this.measureSize());
-    this.resizeObserver.observe(this.shell);
+    const shell = this.shell;
+    if (this.resizeObserver || !shell) return;
+    const fixed = this.fixedRows !== void 0;
+    this.style.height = fixed ? "100%" : "";
+    shell.style.minHeight = fixed ? "100%" : "";
+    shell.style.alignContent = fixed && this.graphic ? "center" : "";
+    const observer = this.resizeObserver = new ResizeObserver(() => this.measureSize());
+    observer.observe(shell);
+    if (!fixed) return;
+    for (const child2 of Array.from(shell.children)) observer.observe(child2, { box: "border-box" });
+    this.sectionChildren = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of Array.from(record.removedNodes)) if (node instanceof Element) observer.unobserve(node);
+        for (const node of Array.from(record.addedNodes)) if (node instanceof Element) observer.observe(node, { box: "border-box" });
+      }
+      this.measureSize();
+    });
+    this.sectionChildren.observe(shell, { childList: true });
   }
   measureSize() {
     if (!this.native && !this.alternate && !this.camera || !this.isConnected || !this.shell || !this.status?.hidden) return;
@@ -2051,24 +2105,17 @@ var NativeMoreInfoCard = class extends HTMLElement {
       const padding = suppliesTitleSpacing(this.body.firstElementChild) ? "0px" : "";
       if (this.heading.style.paddingBlockEnd !== padding) this.heading.style.paddingBlockEnd = padding;
     }
-    const height = this.shell.getBoundingClientRect().height;
+    const requested = this.fixedRows;
+    const height = requested === void 0 ? this.shell.getBoundingClientRect().height : intrinsicHeight(this.shell, this.contentScale);
     if (height <= 0) return;
     const metrics = gridMetrics(this);
     const rows = contentRows(height, metrics.row, metrics.gap);
-    const requested = this.layout === "grid" && this.config ? requestedRows(this.config) : void 0;
     const minColumns = this.layoutMinimumColumns;
     let minRows = rows;
     const surface = this.graphic ?? (this.config?.view === "media_browser" ? this.alternate : void 0);
     const surfaceHeight = surface?.getBoundingClientRect().height;
     if (surface && surfaceHeight) {
-      const fit = fitSurface(
-        height,
-        surfaceHeight,
-        this.graphic ? 2 : views.media_browser.viewportRows,
-        requested,
-        metrics,
-        this.graphic ? 1 : this.contentScale
-      );
+      const fit = this.graphic ? fitGraphic(height, surfaceHeight, requested, metrics) : fitSurface(height, surfaceHeight, views.media_browser.viewportRows, requested, metrics, this.contentScale);
       minRows = fit.minRows;
       let target = fit.target;
       if (target !== void 0 && this.contentScale !== 1) target = Math.floor(target / this.contentScale);
@@ -2126,6 +2173,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.visibility?.disconnect();
     this.visibility = void 0;
     this.graphic = void 0;
+    if (this.shell) this.shell.style.alignContent = "";
     this.body?.replaceChildren();
     this.native = void 0;
     this.alternate = void 0;
@@ -2256,8 +2304,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     const reconnected = this.wasOffline;
     this.wasOffline = false;
     if (reconnected) {
-      this.resizeObserver?.disconnect();
-      this.resizeObserver = void 0;
+      this.stopObservingSize();
       this.observeSize();
     }
     this.body.inert = view !== "info" && this.isPreview;
@@ -2382,8 +2429,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
       this.native = native;
       native.inert = this.isPreview;
       this.body.append(native);
-      this.resizeObserver?.disconnect();
-      this.resizeObserver = void 0;
+      this.stopObservingSize();
       this.observeSize();
       this.visibility = new NativeVisibility(native, this.isPreview ? (roles2) => {
         if (this.isPreview && this.config?.entity === id) publishVisibility(this, id, roles2);
@@ -2394,6 +2440,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
         if (graphic) native.style.setProperty("--ha-space-6", "var(--ha-space-4)");
         else native.style.removeProperty("--ha-space-6");
         this.graphic = graphic;
+        this.shell.style.alignContent = graphic && this.fixedRows !== void 0 ? "center" : "";
         if (this.visibility && this.isConnected) this.measureSize();
       });
       this.visibility.update(this.config, this.currentHass.states[id]);

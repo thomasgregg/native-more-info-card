@@ -1,6 +1,6 @@
 import { supportsView, viewNames } from "../src/native-views.ts";
 import { minimumColumns } from "../src/native-exceptions.ts";
-import { fitSurface, requestedRows, cardSize, contentRows, gridOptions, pickerCardSize, PICKER_MAX_ROWS, scaledMinimumColumns } from "../src/card-layout.ts";
+import { fitGraphic, fitSurface, requestedRows, cardSize, contentRows, gridOptions, pickerCardSize, PICKER_MAX_ROWS, scaledMinimumColumns } from "../src/card-layout.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cardName } from "../src/card-name.ts";
@@ -255,6 +255,17 @@ test("width follows the selected view and only recognized graphics qualify",()=>
   assert.equal(minimumColumns({entity:"cover.gate",view:"details"},true),6);
 });
 
+test("standalone graphic includes the themed edges in its two rows",()=>{
+  const metrics={row:56,gap:8};
+  assert.deepEqual(fitGraphic(208,174,2,metrics),{minRows:2,target:86});
+  assert.deepEqual(fitGraphic(120,86,2,metrics),{minRows:2,target:86});
+  assert.deepEqual(fitGraphic(208,174,1,metrics),{minRows:2,target:86});
+  assert.deepEqual(fitGraphic(208,174,4,metrics),{minRows:2,target:214});
+  assert.deepEqual(fitGraphic(208,174,undefined,metrics),{minRows:2,target:undefined});
+  assert.deepEqual(fitGraphic(208,174,2,{row:40,gap:5}),{minRows:2,target:51});
+  assert.deepEqual(fitGraphic(208,128,2,metrics),{minRows:3,target:104});
+});
+
 test("row budgets preserve surrounding content, respect themes and have a stable floor",()=>{
   const metrics={row:56,gap:8};
   assert.deepEqual(fitSurface(350,300,2,3,metrics),{minRows:3,target:134});
@@ -273,6 +284,9 @@ test("preserve explicit HA grid limits and read only numeric row requests",()=>{
   const config=validateConfig({entity,grid_options});
   assert.deepEqual(config.grid_options,grid_options);
   assert.equal(requestedRows(config),4);
+  assert.equal(requestedRows({entity,grid_options:{rows:2,min_rows:4}}),4);
+  assert.equal(requestedRows({entity,grid_options:{rows:5,max_rows:3}}),3);
+  assert.equal(requestedRows({entity,grid_options:{columns:6},layout_options:{grid_rows:3}}),undefined);
   assert.equal(requestedRows({entity,layout_options:{grid_rows:3}}),3);
   for(const rows of [0,-1,"auto","4",Infinity,NaN]) {
     assert.equal(requestedRows({entity,grid_options:{rows}}),undefined);

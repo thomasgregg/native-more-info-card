@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.2-beta.2
+
+<!-- release-title: Cards that fill their rows -->
+
+Choose four rows in Sections and the card now fills all four, even when the controls need less room. A standalone graphic stays square and sits in the centre of the card. The same graphic can also fit in two rows, including the space around it.
+
+Cards with a title, buttons or Details keep their usual layout. **Fit height to content** and Masonry still follow the content. No configuration changes are required.
+
 ## 0.8.2-beta.1
 
 <!-- release-title: Even spacing on mobile dashboards -->

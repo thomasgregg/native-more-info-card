@@ -7,7 +7,7 @@ import { createAlternate, MEDIA_VIEWPORT, type NativeView } from "./native-view-
 import { CameraPreview } from "./camera-preview.ts";
 import { defaultEntity, entitySuggestion } from "./entity-suggestion.ts";
 import { minimumColumns } from "./native-exceptions.ts";
-import { cardSize, gridOptions, gridMetrics, contentRows, fitSurface, requestedRows, suppliesTitleSpacing, scaledMinimumColumns } from "./card-layout.ts";
+import { cardSize, gridOptions, gridMetrics, contentRows, fitGraphic, fitSurface, intrinsicHeight, requestedRows, suppliesTitleSpacing, scaledMinimumColumns } from "./card-layout.ts";
 import { readPreviewSize, publishPreviewSize, releasePreviewSize, previewGridOptions, previewCardSize } from "./layout-preview-bridge.ts";
 import { cardHost, publishVisibility, clearVisibility } from "./visibility-preview-bridge.ts";
 import { NativeDetails } from "./native-details.ts";
@@ -49,7 +49,18 @@ class NativeMoreInfoCard extends HTMLElement {
   private minRows?: number;
   private graphic?: HTMLElement;
   private minColumns?: number;
-  public layout?: string;
+  private sectionChildren?: MutationObserver;
+  private currentLayout?: string;
+  public get layout() { return this.currentLayout; }
+  public set layout(value: string | undefined) {
+    if (value === this.currentLayout) return;
+    this.currentLayout = value;
+    this.stopObservingSize();
+    if (this.isConnected && this.shell) this.observeSize();
+  }
+  private get fixedRows() {
+    return this.layout === "grid" && this.config ? requestedRows(this.config) : undefined;
+  }
 
   static getConfigElement() { return document.createElement("native-more-info-card-editor"); }
   static getStubConfig(hass?: Hass, entities?: string[], entitiesFallback?: string[]) {
@@ -87,8 +98,7 @@ class NativeMoreInfoCard extends HTMLElement {
     }
     if (this.inputConfig !== input) {
       releasePreviewSize(this,this.inputConfig);
-      this.resizeObserver?.disconnect();
-      this.resizeObserver = undefined;
+      this.stopObservingSize();
     }
     const previousScale = this.contentScale;
     this.inputConfig = input as object;
@@ -129,8 +139,7 @@ class NativeMoreInfoCard extends HTMLElement {
   }
   public disconnectedCallback(): void {
     this.inPicker = false;
-    this.resizeObserver?.disconnect();
-    this.resizeObserver = undefined;
+    this.stopObservingSize();
     if(this.measurementFrame!==undefined)cancelAnimationFrame(this.measurementFrame);
     this.measurementFrame=undefined;
     this.reset();
@@ -149,10 +158,36 @@ class NativeMoreInfoCard extends HTMLElement {
     return cardSize(this.contentScale === 1 ? shell.offsetHeight : shell.getBoundingClientRect().height);
   }
 
+  private stopObservingSize() {
+    this.sectionChildren?.disconnect();
+    this.sectionChildren = undefined;
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
+  }
+
   private observeSize() {
-    if (this.resizeObserver || !this.shell) return;
-    this.resizeObserver = new ResizeObserver(() => this.measureSize());
-    this.resizeObserver.observe(this.shell);
+    const shell = this.shell;
+    if (this.resizeObserver || !shell) return;
+    const fixed = this.fixedRows !== undefined;
+    // Fill only a definite Sections cell. Keep automatic height and Masonry
+    // in normal flow. A minimum lets HA grow the grid for non-shrinkable views.
+    this.style.height = fixed ? "100%" : "";
+    shell.style.minHeight = fixed ? "100%" : "";
+    shell.style.alignContent = fixed && this.graphic ? "center" : "";
+    const observer = this.resizeObserver = new ResizeObserver(() => this.measureSize());
+    observer.observe(shell);
+    if (!fixed) return;
+    // When the shell is already full, only the slots change size. Observe
+    // direct children, including Details as it is expanded or collapsed.
+    for (const child of Array.from(shell.children)) observer.observe(child, {box:"border-box"});
+    this.sectionChildren = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of Array.from(record.removedNodes)) if (node instanceof Element) observer.unobserve(node);
+        for (const node of Array.from(record.addedNodes)) if (node instanceof Element) observer.observe(node, {box:"border-box"});
+      }
+      this.measureSize();
+    });
+    this.sectionChildren.observe(shell, {childList:true});
   }
 
   private measureSize() {
@@ -163,18 +198,20 @@ class NativeMoreInfoCard extends HTMLElement {
       const padding = suppliesTitleSpacing(this.body!.firstElementChild) ? "0px" : "";
       if (this.heading.style.paddingBlockEnd !== padding) this.heading.style.paddingBlockEnd = padding;
     }
-    const height = this.shell.getBoundingClientRect().height;
+    const requested = this.fixedRows;
+    const height = requested === undefined ? this.shell.getBoundingClientRect().height
+      : intrinsicHeight(this.shell, this.contentScale);
     if (height <= 0) return;
     const metrics = gridMetrics(this);
     const rows = contentRows(height, metrics.row, metrics.gap);
-    const requested = this.layout === "grid" && this.config ? requestedRows(this.config) : undefined;
     const minColumns = this.layoutMinimumColumns;
     let minRows = rows;
     const surface = this.graphic ?? (this.config?.view === "media_browser" ? this.alternate : undefined);
     const surfaceHeight = surface?.getBoundingClientRect().height;
     if (surface && surfaceHeight) {
-      const fit = fitSurface(height,surfaceHeight,this.graphic ? 2 : views.media_browser.viewportRows,requested,metrics,
-        this.graphic ? 1 : this.contentScale);
+      const fit = this.graphic
+        ? fitGraphic(height, surfaceHeight, requested, metrics)
+        : fitSurface(height, surfaceHeight, views.media_browser.viewportRows, requested, metrics, this.contentScale);
       minRows = fit.minRows;
       // The grid budget is in rendered pixels. Width and height set inside
       // the zoomed shell use local CSS pixels.
@@ -243,6 +280,7 @@ class NativeMoreInfoCard extends HTMLElement {
     this.visibility?.disconnect();
     this.visibility = undefined;
     this.graphic = undefined;
+    if (this.shell) this.shell.style.alignContent = "";
     this.body?.replaceChildren();
     this.native = undefined;
     this.alternate = undefined;
@@ -379,7 +417,7 @@ class NativeMoreInfoCard extends HTMLElement {
     }
     const reconnected = this.wasOffline;
     this.wasOffline = false;
-    if (reconnected) { this.resizeObserver?.disconnect(); this.resizeObserver=undefined; this.observeSize(); }
+    if (reconnected) { this.stopObservingSize(); this.observeSize(); }
     this.body!.inert = view !== "info" && this.isPreview;
     if (!entity) {
       if (this.native || this.alternate || this.camera || this.loading || this.failed) this.reset();
@@ -491,8 +529,7 @@ class NativeMoreInfoCard extends HTMLElement {
       this.native = native;
       native.inert=this.isPreview;
       this.body!.append(native);
-      this.resizeObserver?.disconnect();
-      this.resizeObserver = undefined;
+      this.stopObservingSize();
       this.observeSize();
       this.visibility = new NativeVisibility(native, this.isPreview ? roles=>{
         if(this.isPreview && this.config?.entity===id)publishVisibility(this,id,roles);
@@ -506,6 +543,7 @@ class NativeMoreInfoCard extends HTMLElement {
         if (graphic) native.style.setProperty("--ha-space-6", "var(--ha-space-4)");
         else native.style.removeProperty("--ha-space-6");
         this.graphic = graphic;
+        this.shell!.style.alignContent = graphic && this.fixedRows !== undefined ? "center" : "";
         if (this.visibility && this.isConnected) this.measureSize();
       });
       this.visibility.update(this.config!, this.currentHass.states[id]);
