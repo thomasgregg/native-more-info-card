@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.8.2
+
+<!-- release-title: Everything in its place -->
+
+*Better mobile spacing, more flexible card layouts and a smoother experience when Home Assistant reconnects.*
+
+### Less jumping around
+
+You open Home Assistant on your phone. The dashboard appears, the connection catches up, and suddenly half your cards move around.
+
+Now, when Home Assistant reconnects, controls stay in place whenever their state is available. You’ll see Home Assistant’s own connection message once, without an extra warning pushing the controls down in every card.
+
+Controls stay inactive until the connection returns. If an entity is still loading after a restart, the card shows the same warning as Home Assistant’s native Tile card. The controls return automatically when the entity appears.
+
+### Better spacing on mobile
+
+Home Assistant already makes room for the gesture bar at the bottom of your screen. Some embedded More Info controls were reserving that space a second time.
+
+Cards now use your theme’s usual spacing, including when you expand **Details** or browse **Related**. Cards placed side by side line up more naturally.
+
+### Make every row count
+
+Choose four rows in Sections and your card will fill all four. Standalone cover graphics stay square and centred, even in taller cards.
+
+Prefer a smaller dashboard? A standalone cover graphic can now fit in just two rows, including the surrounding space.
+
+**Fit height to content** and Masonry continue to adapt to the content automatically.
+
+**No new settings. No YAML changes.** Your existing cards pick up these improvements automatically.
+
+---
+
+⭐ If Native More Info Card has found a permanent spot on your dashboard, [give it a star on GitHub](https://github.com/thomasgregg/native-more-info-card).
+
 ## 0.8.2-beta.5
 
 <!-- release-title: The same startup warnings as Home Assistant -->
