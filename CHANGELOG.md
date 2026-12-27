@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.2-beta.4
+
+<!-- release-title: Keep controls visible during a restart -->
+
+If you opened your dashboard while Home Assistant was restarting, a card could shrink to a thin line. A second visit to the same dashboard could do it too.
+
+More Info and Details can now use the entity state Home Assistant already has, even when the card loads during a disconnect. Controls stay inactive until Home Assistant reconnects. Camera streams and views that need fresh data from the server wait for the connection.
+
+No configuration changes are needed.
+
 ## 0.8.2-beta.3
 
 <!-- release-title: A steadier dashboard while reconnecting -->

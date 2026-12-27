@@ -1330,3 +1330,90 @@ test("spare height never raises the measured minimum or leaks into auto and Maso
   await expect(shell).toHaveCSS("height","110px");
   expect(await page.evaluate(()=> (window as any).fixture.mounts)).toBe(1);
 });
+
+test("offline remount uses HA state, blocks commands and defers the registry",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.defineNative();
+    w.card=document.createElement("native-more-info-card");
+    w.card.setConfig({entity:"cover.a",show_state:false,show_buttons:false,show_favorites:false});
+    w.card.hass={...w.hassFor("closed"),connected:false};
+    document.body.append(w.card);
+    document.addEventListener("hass-action",()=>w.fixture.commands.push("action"));
+  });
+  const shell=page.locator("ha-card");
+  const button=shell.locator("ha-more-info-info button");
+  await expect(button).toHaveText("closed");
+  await expect(shell).toHaveJSProperty("inert",true);
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.card.remove();
+    document.body.append(w.card);
+  });
+  await expect(button).toHaveText("closed");
+  await expect(shell.locator("ha-alert")).toHaveCount(0);
+  await button.evaluate((el:HTMLElement)=>{
+    el.click();
+    el.dispatchEvent(new CustomEvent("hass-action",{bubbles:true,composed:true}));
+  });
+  expect(await page.evaluate(()=> (window as any).fixture.registry)).toEqual([]);
+  const retained=await button.elementHandle();
+  await page.evaluate(()=>{const w=window as any;w.card.hass={...w.hassFor(),connected:false,states:{}};});
+  await expect(button).toHaveText("closed");
+  await page.evaluate(()=>{const w=window as any;w.card.hass=w.hassFor("open");});
+  await expect(button).toHaveText("open");
+  expect(await button.evaluate((el,old)=>el===old,retained)).toBe(true);
+  await expect(shell).toHaveJSProperty("inert",false);
+  expect(await page.evaluate(()=> (window as any).fixture.registry)).toEqual(["cover.a"]);
+  expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual([]);
+});
+
+test("losing the connection during native element loading preserves non-cover states",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.card=w.cardFor();
+    w.card.setConfig({entity:"light.kitchen"});
+    w.setLight=(state:string,online:boolean)=>w.card.hass={...w.hassFor(),connection:{connected:online},
+      states:{"light.kitchen":{entity_id:"light.kitchen",state,attributes:{}}}};
+    w.setLight("on",true);
+  });
+  await expect(page.getByText("Loading native controls…")).toBeVisible();
+  await page.evaluate(()=>{const w=window as any;w.setLight("on",false);w.defineNative();});
+  const control=page.locator("ha-more-info-info button");
+  await expect(control).toHaveText("on");
+  await expect(page.locator("ha-card")).toHaveJSProperty("inert",true);
+  for(const state of ["unknown","unavailable","off"]){
+    await page.evaluate(s=>(window as any).setLight(s,false),state);
+    await expect(control).toHaveText(state);
+  }
+  await expect(page.locator("ha-alert")).toHaveCount(0);
+  expect(await page.evaluate(()=> (window as any).fixture.registry)).toEqual([]);
+  await page.evaluate(()=>{(window as any).setLight("on",true);});
+  await expect(control).toHaveText("on");
+  await expect(page.locator("ha-card")).toHaveJSProperty("inert",false);
+  expect(await page.evaluate(()=> (window as any).fixture.mounts)).toBe(1);
+});
+
+test("offline Details uses local data while camera and server views defer startup",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.defineNative();
+    customElements.define("ha-more-info-details",class extends HTMLElement {
+      set params(value:any){this.textContent=value.entityId;}
+      set hass(_value:any){}
+    });
+    const hass=w.hassFor();
+    hass.connected=false;
+    hass.states["camera.test"]={entity_id:"camera.test",state:"idle",attributes:{}};
+    for(const [entity,view] of [["cover.a","details"],["camera.test","info"],["cover.b","history"]]){
+      const card=document.createElement("native-more-info-card") as any;
+      card.hass=hass;
+      card.setConfig({entity,view});
+      document.body.append(card);
+    }
+  });
+  await expect(page.locator("ha-more-info-details")).toHaveText("cover.a");
+  await expect(page.locator("ha-card[inert]")).toHaveCount(3);
+  await expect(page.locator("ha-alert, ha-more-info-info, ha-more-info-history-and-logbook")).toHaveCount(0);
+  expect(await page.evaluate(()=> (window as any).fixture.registry)).toEqual([]);
+});

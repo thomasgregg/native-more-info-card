@@ -2,7 +2,7 @@ import type { CardConfig,Hass } from "./types.ts";
 
 // HA owns the entity's display name, including registry and device naming.
 export function entityName(hass:Hass,id:string):string {
-  const entity=hass.states[id];
+  const entity=hass.states?.[id];
   return entity ? hass.formatEntityName?.(entity) ||
     (typeof entity.attributes.friendly_name==="string" && entity.attributes.friendly_name || id) : id;
 }

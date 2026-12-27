@@ -885,3 +885,34 @@ test("Sections centres only a standalone graphic and fills two and four rows",as
     }))).toEqual([true,true,true,true,true,true]);
   }
 });
+
+test("real HA: a graphic-only gate keeps its size when remounted during a disconnect",async({page})=>{
+  await openDashboard(page);
+  // Only the disposable card receives the offline flag. Leave the lab connection intact.
+  await page.locator("native-more-info-card").first().evaluate((host:any)=>{
+    const card=document.createElement("native-more-info-card") as any;
+    card.id="reconnect-lab";
+    card.setConfig({entity:"cover.lab_gate",show_state:false,show_buttons:false,show_favorites:false});
+    card.hass=host.hass;
+    host.append(card);
+  });
+  const card=page.locator("#reconnect-lab");
+  const control=card.locator("ha-state-control-cover .control");
+  await expect(control).toBeVisible();
+  const height=()=>control.evaluate(el=>Math.round(el.getBoundingClientRect().height));
+  const before=await height();
+  expect(before).toBeGreaterThan(0);
+  await card.evaluate((el:any)=>{
+    const host=el.parentElement;
+    el.remove();
+    el.hass=Object.create(host.hass,{connected:{value:false}});
+    host.append(el);
+  });
+  await expect(card.locator("ha-card").first()).toHaveJSProperty("inert",true);
+  await expect(control).toBeVisible();
+  await expect.poll(height).toBe(before);
+  await expect(card.locator("ha-alert")).toHaveCount(0);
+  await card.evaluate((el:any)=>{el.hass=el.parentElement.hass;});
+  await expect(card.locator("ha-card").first()).toHaveJSProperty("inert",false);
+  await expect.poll(height).toBe(before);
+});

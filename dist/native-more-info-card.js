@@ -557,7 +557,7 @@ function createAlternate(body, name, id, hass, pick, current, resumePath, restar
 
 // src/card-name.ts
 function entityName(hass, id) {
-  const entity = hass.states[id];
+  const entity = hass.states?.[id];
   return entity ? hass.formatEntityName?.(entity) || (typeof entity.attributes.friendly_name === "string" && entity.attributes.friendly_name || id) : id;
 }
 function cardName(config, hass) {
@@ -2194,9 +2194,9 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.status.hidden = true;
     this.body = this.ownerDocument.createElement("div");
     this.shell.append(this.status, this.body);
-    for (const event of ["cover-command", "cover-drag-changed", "toggle-edit-mode", "click", "pointerdown", "keydown", "change", "input", "show-dialog", "hass-more-info"]) {
+    for (const event of ["hass-action", "cover-command", "cover-drag-changed", "toggle-edit-mode", "click", "pointerdown", "keydown", "change", "input", "show-dialog", "hass-more-info"]) {
       this.body.addEventListener(event, (e) => {
-        if (this.isPreview || this.offline()) {
+        if (this.isPreview || this.wasOffline || this.offline()) {
           e.stopImmediatePropagation();
           e.preventDefault();
         }
@@ -2287,26 +2287,26 @@ var NativeMoreInfoCard = class extends HTMLElement {
       return;
     }
     const view = this.config.view ?? "info";
+    const fromState = view === "details" || view === "info" && !id.startsWith("camera.");
+    const reconnected = !offline && this.wasOffline;
     if (offline) {
-      if (this.loading) this.reset();
+      if (this.loading && (!fromState || !entity)) this.reset();
       this.clearCamera();
       if (!this.wasOffline) {
         this.childNavigation?.abort();
         this.registryGeneration++;
-        this.wasOffline = true;
         releasePreviewSize(this, this.inputConfig);
       }
-      this.body.inert = true;
       this.clearStatus();
-      return;
     }
-    const reconnected = this.wasOffline;
-    this.wasOffline = false;
+    this.wasOffline = offline;
+    this.body.inert = offline || view !== "info" && this.isPreview;
+    if (offline && (!fromState || !entity || this.failed)) return;
     if (reconnected) {
+      this.failed = false;
       this.stopObservingSize();
       this.observeSize();
     }
-    this.body.inert = view !== "info" && this.isPreview;
     if (!entity) {
       if (this.native || this.alternate || this.camera || this.loading || this.failed) this.reset();
       this.showStatus("missing");
@@ -2314,7 +2314,11 @@ var NativeMoreInfoCard = class extends HTMLElement {
     }
     if (view !== "info") {
       const viewer = JSON.stringify([hass.user?.id, hass.user?.is_admin, hass.auth?.external?.config?.hasEntityAddTo]);
-      if ((this.alternate || this.loading || this.failed) && (reconnected || this.viewer !== viewer || this.connection !== hass.connection)) this.reset();
+      if ((this.alternate || this.loading || this.failed) && (!fromState && reconnected || this.viewer !== viewer || this.connection !== hass.connection)) {
+        this.reset();
+        this.wasOffline = offline;
+        this.body.inert = offline || this.isPreview;
+      }
       if (!supportsView(view, hass, id)) {
         if (this.alternate || this.loading || this.failed) this.reset();
         this.showStatus("unavailable_view");
@@ -2350,25 +2354,26 @@ var NativeMoreInfoCard = class extends HTMLElement {
       updateNativeInfo(this.native, hass);
       this.syncDetails(hass);
       this.visibility?.update(this.config, entity);
-      if (reconnected || this.connection !== hass.connection) this.fetchEntry(this.native, id);
+      if (!offline && (reconnected || this.connection !== hass.connection)) this.fetchEntry(this.native, id);
       this.clearStatus();
-      return;
-    }
-    if (this.loading) {
-      this.showStatus("loading");
       return;
     }
     if (this.failed) {
       this.showStatus("incompatible");
       return;
     }
+    if (!offline) this.showStatus("loading");
+    if (this.loading) return;
     this.loading = true;
-    this.showStatus("loading");
     const generation = this.generation;
     void loader.load().then(async () => {
       if (generation !== this.generation || !this.isConnected) return;
+      if (this.offline() !== this.wasOffline) {
+        this.render();
+        if (generation !== this.generation) return;
+      }
       if (view !== "info") {
-        const current = () => generation === this.generation && this.isConnected && !this.offline();
+        const current = () => generation === this.generation && this.isConnected && (fromState || !this.offline());
         const pick = await loadView(this.ownerDocument, view, this.currentHass, id);
         if (!current()) return;
         const spec = views[view];
@@ -2397,7 +2402,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
         this.alternate = element;
         this.updateViewOptions = updateOptions;
         updateOptions?.(this.config);
-        body.inert = this.isPreview;
+        body.inert = this.offline() || this.isPreview;
         element.inert = this.isPreview;
         body.append(element);
         await element.updateComplete;
@@ -2419,7 +2424,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
         return;
       }
       this.loading = false;
-      if (this.offline() || !this.currentHass?.states?.[id]) {
+      if (!this.currentHass?.states?.[id] || this.offline() && !fromState) {
         this.render();
         return;
       }
@@ -2444,7 +2449,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
       });
       this.visibility.update(this.config, this.currentHass.states[id]);
       this.clearStatus();
-      this.fetchEntry(native, id);
+      if (!this.offline()) this.fetchEntry(native, id);
       this.syncDetails(this.currentHass);
     }).catch(() => {
       if (generation !== this.generation || !this.isConnected) return;

@@ -314,9 +314,9 @@ class NativeMoreInfoCard extends HTMLElement {
     // Inert prevents all pointer/keyboard interaction in the native preview.
     // Capture command events as a second boundary before native ancestors
     // receive them (including when synthetic events are dispatched).
-    for(const event of ["cover-command","cover-drag-changed","toggle-edit-mode","click","pointerdown","keydown","change","input","show-dialog","hass-more-info"]) {
+    for(const event of ["hass-action","cover-command","cover-drag-changed","toggle-edit-mode","click","pointerdown","keydown","change","input","show-dialog","hass-more-info"]) {
       this.body.addEventListener(event,e=>{
-        if(this.isPreview || this.offline()){e.stopImmediatePropagation();e.preventDefault();}
+        if(this.isPreview || this.wasOffline || this.offline()){e.stopImmediatePropagation();e.preventDefault();}
       },true);
     }
     // Native child views need the dialog's navigation and header context.
@@ -404,25 +404,29 @@ class NativeMoreInfoCard extends HTMLElement {
       return;
     }
     const view = this.config.view ?? "info";
+    // Like HA's native cards, render from HA's own state even if the
+    // connection drops before mounting. Camera players can connect on
+    // mount, and server-backed child views need a live connection.
+    const fromState = view === "details" || (view === "info" && !id.startsWith("camera."));
+    const reconnected = !offline && this.wasOffline;
     if (offline) {
-      // HA announces connection loss globally. Keep mounted controls and
-      // Details in place, but cancel pending work until HA reconnects.
-      if (this.loading) this.reset();
+      if (this.loading && (!fromState || !entity)) this.reset();
       this.clearCamera();
       if (!this.wasOffline) {
         this.childNavigation?.abort();
         this.registryGeneration++;
-        this.wasOffline = true;
         releasePreviewSize(this,this.inputConfig);
       }
-      this.body!.inert = true;
       this.clearStatus();
-      return;
     }
-    const reconnected = this.wasOffline;
-    this.wasOffline = false;
-    if (reconnected) { this.stopObservingSize(); this.observeSize(); }
-    this.body!.inert = view !== "info" && this.isPreview;
+    this.wasOffline = offline;
+    this.body!.inert = offline || (view !== "info" && this.isPreview);
+    if (offline && (!fromState || !entity || this.failed)) return;
+    if (reconnected) {
+      this.failed = false;
+      this.stopObservingSize();
+      this.observeSize();
+    }
     if (!entity) {
       if (this.native || this.alternate || this.camera || this.loading || this.failed) this.reset();
       this.showStatus("missing");
@@ -431,7 +435,11 @@ class NativeMoreInfoCard extends HTMLElement {
     if (view !== "info") {
       const viewer = JSON.stringify([hass.user?.id,hass.user?.is_admin,hass.auth?.external?.config?.hasEntityAddTo]);
       if ((this.alternate || this.loading || this.failed) &&
-          (reconnected || this.viewer !== viewer || this.connection !== hass.connection)) this.reset();
+          ((!fromState && reconnected) || this.viewer !== viewer || this.connection !== hass.connection)) {
+        this.reset();
+        this.wasOffline = offline;
+        this.body!.inert = offline || this.isPreview;
+      }
       if (!supportsView(view,hass,id)) {
         if (this.alternate || this.loading || this.failed) this.reset();
         this.showStatus("unavailable_view");
@@ -469,20 +477,25 @@ class NativeMoreInfoCard extends HTMLElement {
       updateNativeInfo(this.native, hass);
       this.syncDetails(hass);
       this.visibility?.update(this.config, entity);
-      if (reconnected || this.connection !== hass.connection) this.fetchEntry(this.native, id);
+      if (!offline && (reconnected || this.connection !== hass.connection)) this.fetchEntry(this.native, id);
       this.clearStatus();
       return;
     }
-    if (this.loading) { this.showStatus("loading"); return; }
     if (this.failed) { this.showStatus("incompatible"); return; }
-
+    if (!offline) this.showStatus("loading");
+    if (this.loading) return;
     this.loading = true;
-    this.showStatus("loading");
     const generation = this.generation;
     void loader.load().then(async () => {
       if (generation !== this.generation || !this.isConnected) return;
+      // The socket can change while waiting for HA to define the element.
+      if (this.offline() !== this.wasOffline) {
+        this.render();
+        if (generation !== this.generation) return;
+      }
       if (view !== "info") {
-        const current = () => generation === this.generation && this.isConnected && !this.offline();
+        const current = () => generation === this.generation && this.isConnected &&
+          (fromState || !this.offline());
         const pick = await loadView(this.ownerDocument,view,this.currentHass!,id);
         if (!current()) return;
         const spec = views[view];
@@ -503,7 +516,7 @@ class NativeMoreInfoCard extends HTMLElement {
         this.alternate = element;
         this.updateViewOptions = updateOptions;
         updateOptions?.(this.config!);
-        body.inert = this.isPreview;
+        body.inert = this.offline() || this.isPreview;
         element.inert = this.isPreview;
         body.append(element);
         await element.updateComplete;
@@ -526,7 +539,7 @@ class NativeMoreInfoCard extends HTMLElement {
         return;
       }
       this.loading = false;
-      if (this.offline() || !this.currentHass?.states?.[id]) { this.render(); return; }
+      if (!this.currentHass?.states?.[id] || (this.offline() && !fromState)) { this.render(); return; }
       const native = createNativeInfo(this.ownerDocument, id, this.currentHass);
       // Do not mount unknown/scoped-registry mismatches as empty elements.
       if (!("entityId" in Object.getPrototypeOf(native))) throw new Error("Native view not upgraded");
@@ -552,7 +565,7 @@ class NativeMoreInfoCard extends HTMLElement {
       });
       this.visibility.update(this.config!, this.currentHass.states[id]);
       this.clearStatus();
-      this.fetchEntry(native, id);
+      if (!this.offline()) this.fetchEntry(native, id);
       this.syncDetails(this.currentHass);
     }).catch(() => {
       if (generation !== this.generation || !this.isConnected) return;
