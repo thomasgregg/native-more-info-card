@@ -116,7 +116,7 @@ test('missing entity and disconnect recover and offline body is inert',async ({p
   expect(await page.evaluate(()=> (window as any).fixture.mounts)).toBe(1);
   expect(await page.locator('ha-more-info-info').evaluate(e=>(e.parentElement as HTMLElement).inert)).toBeFalsy();
   await page.evaluate(()=>{const w=window as any;w.card.hass={...w.hassFor(),states:{}};});
-  await expect(page.getByText('Entity not available.')).toBeVisible();
+  await expect(page.getByText('Entity not found')).toBeVisible();
   await expect(page.locator('ha-more-info-info')).toHaveCount(0);
   await page.evaluate(()=>{const w=window as any;w.card.hass=w.hassFor();});
   await expect(page.locator('ha-more-info-info')).toHaveCount(1);
@@ -1416,4 +1416,48 @@ test("offline Details uses local data while camera and server views defer startu
   await expect(page.locator("ha-card[inert]")).toHaveCount(3);
   await expect(page.locator("ha-alert, ha-more-info-info, ha-more-info-history-and-logbook")).toHaveCount(0);
   expect(await page.evaluate(()=> (window as any).fixture.registry)).toEqual([]);
+});
+
+test("missing entity follows Lovelace startup, language and recovery across a reconnect",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.defineNative();
+    customElements.define("hui-warning",class extends HTMLElement {});
+    w.card=w.cardFor();
+    w.card.setConfig({entity:"light.kitchen",show_name:true});
+    w.setCore=(state:string,connected=true,language="en")=>{
+      w.card.hass={...w.hassFor(),connected,config:{state},language,states:{},
+        localize:(key:string)=>language==="it"?({
+          "ui.panel.lovelace.warning.starting":"Avvio",
+          "ui.card.common.entity_not_found":"Non trovata",
+        } as Record<string,string>)[key]:key};
+    };
+    w.setCore("NOT_RUNNING",false);
+  });
+  const warning=page.locator("native-more-info-card > hui-warning");
+  await expect(warning).toHaveCount(0);
+  await page.evaluate(()=> (window as any).setCore("NOT_RUNNING"));
+  await expect(warning).toHaveText("Home Assistant is starting. Not everything may be available yet.");
+  await expect(page.locator("ha-card, ha-alert")).toHaveCount(0);
+  await page.evaluate(()=> (window as any).setCore("NOT_RUNNING",true,"it"));
+  await expect(warning).toHaveText("Avvio");
+  await page.evaluate(()=> (window as any).setCore("STARTING",true,"it"));
+  await expect(warning).toHaveText("Non trovata");
+  await page.evaluate(()=> (window as any).setCore("RUNNING",true,"de"));
+  await expect(warning).toHaveText("Entität nicht gefunden");
+  await page.evaluate(()=> (window as any).setCore("RUNNING",false));
+  await expect(warning).toHaveCount(0);
+  await expect(page.locator("ha-card")).toHaveJSProperty("inert",true);
+  await page.evaluate(()=> (window as any).setCore("RUNNING"));
+  await expect(warning).toHaveText("Entity not found");
+  for (const state of ["unavailable","unknown","on"]) {
+    await page.evaluate(s=>{
+      const w=window as any;
+      w.card.hass={...w.hassFor(),states:{"light.kitchen":{entity_id:"light.kitchen",state:s,attributes:{friendly_name:"Kitchen"}}}};
+    },state);
+    await expect(warning).toHaveCount(0);
+    await expect(page.locator("ha-card > h1")).toHaveText("Kitchen");
+    await expect(page.locator("ha-more-info-info button")).toHaveText(state);
+  }
+  expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual([]);
 });

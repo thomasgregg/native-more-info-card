@@ -32,6 +32,7 @@ class NativeMoreInfoCard extends HTMLElement {
   private shell?: HTMLElement;
   private heading?: HTMLElement;
   private status?: HTMLElement;
+  private entityWarning?: HTMLElement;
   private body?: HTMLElement;
   private native?: NativeInfo;
   private alternate?: NativeView;
@@ -334,7 +335,29 @@ class NativeMoreInfoCard extends HTMLElement {
     this.append(this.shell);
   }
 
+  // Mirror Lovelace createEntityNotFoundWarning. Only NOT_RUNNING
+  // selects the startup message, even when Core later reports STARTING.
+  private showEntityWarning(hass: Hass) {
+    const key = hass.config?.state === "NOT_RUNNING" ? "starting" : "missing";
+    if (!customElements.get("hui-warning")) {
+      this.showStatus(key);
+      return;
+    }
+    // hui-warning renders its own card. Never nest it inside ha-card.
+    if (!this.entityWarning) {
+      this.clearStatus();
+      this.entityWarning = this.ownerDocument.createElement("hui-warning");
+      this.shell!.replaceWith(this.entityWarning);
+    }
+    const message = localize(hass, key);
+    if (this.entityWarning.textContent !== message) this.entityWarning.textContent = message;
+  }
+
   private clearStatus() {
+    if (this.entityWarning) {
+      this.entityWarning.replaceWith(this.shell!);
+      this.entityWarning = undefined;
+    }
     this.statusKey = undefined;
     if (this.status) {
       this.status.hidden = true;
@@ -429,9 +452,10 @@ class NativeMoreInfoCard extends HTMLElement {
     }
     if (!entity) {
       if (this.native || this.alternate || this.camera || this.loading || this.failed) this.reset();
-      this.showStatus("missing");
+      this.showEntityWarning(hass);
       return;
     }
+    if (this.entityWarning) this.clearStatus();
     if (view !== "info") {
       const viewer = JSON.stringify([hass.user?.id,hass.user?.is_admin,hass.auth?.external?.config?.hasEntityAddTo]);
       if ((this.alternate || this.loading || this.failed) &&

@@ -5,7 +5,7 @@ export interface EntityState {
 }
 
 export interface Hass {
-  config?: { components?: string[] };
+  config?: { components?: string[]; state?: string };
   user?: { is_admin?: boolean; id?: string };
   auth?: { external?: { config?: { hasEntityAddTo?: boolean } } };
   states: Record<string, EntityState>;

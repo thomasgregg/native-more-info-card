@@ -97,7 +97,7 @@ Inspection stops at the known native wrappers. An unrecognized action row, a nes
 
 The [cover profile](../src/cover-visibility.ts) handles position, tilt, action buttons and favorites. A position/tilt selector can remain useful when the main graphic is hidden. Missing capability data leaves the buttons visible.
 
-Both the cover profile and the shared inspector apply `show_state` to the native state header regardless of the entity’s current value. The editor keeps the switch available when a recognized header reports `unknown` or `unavailable`. Home Assistant still controls how the graphical control responds. A missing entity triggers a card alert while connected. Home Assistant reports lost connections once for the whole dashboard.
+Both the cover profile and the shared inspector apply `show_state` to the native state header regardless of the entity’s current value. The editor keeps the switch available when a recognized header reports `unknown` or `unavailable`. Home Assistant still controls how the graphical control responds. While connected, a missing entity uses Lovelace’s `hui-warning` in place of the card. As in Tile, `NOT_RUNNING` selects the startup message. Other Core states, including `STARTING`, select “Entity not found”. If the frontend has not registered `hui-warning`, the existing alert shows the same localized message. Home Assistant reports lost connections once for the whole dashboard.
 
 ### Rebuilding during a restart
 

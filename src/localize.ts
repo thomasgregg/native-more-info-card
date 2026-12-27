@@ -11,6 +11,8 @@ export const translations = { en, de, fr } satisfies Record<string, Record<Messa
 // supported HA frontend. If a lazy translation bundle is absent or a key
 // changes, the card's own translations remain usable.
 const nativeKeys: Partial<Record<Message, string>> = {
+  starting: "ui.panel.lovelace.warning.starting",
+  missing: "ui.card.common.entity_not_found",
   entity: "ui.panel.lovelace.editor.card.generic.entity",
   name: "ui.panel.lovelace.editor.card.generic.name",
   show_name: "ui.panel.lovelace.editor.card.generic.show_name",

@@ -324,7 +324,8 @@ var en_default = {
   show_history: "Show history",
   show_logbook: "Show activity",
   loading: "Loading native controls\u2026",
-  missing: "Entity not available.",
+  starting: "Home Assistant is starting. Not everything may be available yet.",
+  missing: "Entity not found",
   incompatible: "Native controls could not be loaded. Open More Info or retry.",
   retry: "Retry",
   open: "Show more information",
@@ -370,7 +371,8 @@ var de_default = {
   show_history: "Verlauf anzeigen",
   show_logbook: "Aktivit\xE4t anzeigen",
   loading: "Native Steuerung wird geladen\u2026",
-  missing: "Entit\xE4t nicht verf\xFCgbar.",
+  starting: "Home Assistant startet. M\xF6glicherweise ist noch nicht alles verf\xFCgbar.",
+  missing: "Entit\xE4t nicht gefunden",
   incompatible: "Native Steuerung konnte nicht geladen werden. \xD6ffne Detailansicht oder versuche es erneut.",
   retry: "Erneut versuchen",
   open: "Weitere Informationen anzeigen",
@@ -416,7 +418,8 @@ var fr_default = {
   show_history: "Afficher l\u2019historique",
   show_logbook: "Afficher l\u2019activit\xE9",
   loading: "Chargement des commandes natives\u2026",
-  missing: "Entit\xE9 indisponible.",
+  starting: "Home Assistant d\xE9marre. Certains \xE9l\xE9ments peuvent ne pas encore \xEAtre disponibles.",
+  missing: "Entit\xE9 introuvable",
   incompatible: "Impossible de charger les commandes natives. Ouvrez la fen\xEAtre Plus d\u2019informations ou r\xE9essayez.",
   retry: "R\xE9essayer",
   open: "Afficher plus d\u2019informations",
@@ -427,6 +430,8 @@ var fr_default = {
 // src/localize.ts
 var translations = { en: en_default, de: de_default, fr: fr_default };
 var nativeKeys = {
+  starting: "ui.panel.lovelace.warning.starting",
+  missing: "ui.card.common.entity_not_found",
   entity: "ui.panel.lovelace.editor.card.generic.entity",
   name: "ui.panel.lovelace.editor.card.generic.name",
   show_name: "ui.panel.lovelace.editor.card.generic.show_name",
@@ -1949,6 +1954,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
   shell;
   heading;
   status;
+  entityWarning;
   body;
   native;
   alternate;
@@ -2219,7 +2225,27 @@ var NativeMoreInfoCard = class extends HTMLElement {
     });
     this.append(this.shell);
   }
+  // Mirror Lovelace createEntityNotFoundWarning. Only NOT_RUNNING
+  // selects the startup message, even when Core later reports STARTING.
+  showEntityWarning(hass) {
+    const key = hass.config?.state === "NOT_RUNNING" ? "starting" : "missing";
+    if (!customElements.get("hui-warning")) {
+      this.showStatus(key);
+      return;
+    }
+    if (!this.entityWarning) {
+      this.clearStatus();
+      this.entityWarning = this.ownerDocument.createElement("hui-warning");
+      this.shell.replaceWith(this.entityWarning);
+    }
+    const message = localize(hass, key);
+    if (this.entityWarning.textContent !== message) this.entityWarning.textContent = message;
+  }
   clearStatus() {
+    if (this.entityWarning) {
+      this.entityWarning.replaceWith(this.shell);
+      this.entityWarning = void 0;
+    }
     this.statusKey = void 0;
     if (this.status) {
       this.status.hidden = true;
@@ -2309,9 +2335,10 @@ var NativeMoreInfoCard = class extends HTMLElement {
     }
     if (!entity) {
       if (this.native || this.alternate || this.camera || this.loading || this.failed) this.reset();
-      this.showStatus("missing");
+      this.showEntityWarning(hass);
       return;
     }
+    if (this.entityWarning) this.clearStatus();
     if (view !== "info") {
       const viewer = JSON.stringify([hass.user?.id, hass.user?.is_admin, hass.auth?.external?.config?.hasEntityAddTo]);
       if ((this.alternate || this.loading || this.failed) && (!fromState && reconnected || this.viewer !== viewer || this.connection !== hass.connection)) {

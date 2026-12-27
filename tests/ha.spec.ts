@@ -916,3 +916,40 @@ test("real HA: a graphic-only gate keeps its size when remounted during a discon
   await expect(card.locator("ha-card").first()).toHaveJSProperty("inert",false);
   await expect.poll(height).toBe(before);
 });
+
+test("real HA: compare missing entity warnings with a native Tile throughout startup",async({page})=>{
+  await openDashboard(page);
+  const host=page.locator("native-more-info-card").first();
+  for(const state of ["NOT_RUNNING","STARTING","RUNNING"]) {
+    await host.evaluate((parent:any,phase)=>{
+      const hass=Object.create(parent.hass,{config:{value:{...parent.hass.config,state:phase}}});
+      const entity="sensor.lab_missing";
+      parent.querySelector("#startup-tile")?.remove();
+      const tile=document.createElement("hui-tile-card") as any;
+      tile.id="startup-tile";
+      tile.setConfig({type:"tile",entity});
+      tile.hass=hass;
+      parent.append(tile);
+      let card=parent.querySelector("#startup-card");
+      if(!card){
+        card=document.createElement("native-more-info-card");
+        card.id="startup-card";
+        card.setConfig({entity});
+        parent.append(card);
+      }
+      card.hass=hass;
+    },state);
+    const reference=page.locator("#startup-tile hui-warning");
+    const warning=page.locator("#startup-card > hui-warning");
+    await expect(reference).toHaveText(/\S/);
+    await expect(warning).toHaveText((await reference.textContent())!.trim());
+    await expect(warning.locator("hui-error-card ha-card")).toBeVisible();
+  }
+  await host.evaluate((parent:any)=>{
+    const card=parent.querySelector("#startup-card");
+    card.hass=parent.hass;
+    card.setConfig({entity:"cover.lab_gate"});
+  });
+  await expect(page.locator("#startup-card hui-warning")).toHaveCount(0);
+  await expect(page.locator("#startup-card ha-state-control-cover")).toBeVisible();
+});

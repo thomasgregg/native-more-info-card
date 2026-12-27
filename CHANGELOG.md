@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.2-beta.5
+
+<!-- release-title: The same startup warnings as Home Assistant -->
+
+When Home Assistant reconnects before an entity appears, the card now shows the same warning as a native Tile card. During early startup you may see “Home Assistant is starting”. Later, you may briefly see “Entity not found” while an integration loads.
+
+The controls return automatically when Home Assistant provides the entity. No dashboard changes are needed.
+
 ## 0.8.2-beta.4
 
 <!-- release-title: Keep controls visible during a restart -->
