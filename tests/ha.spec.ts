@@ -217,6 +217,15 @@ test('real HA: cold start, native controls, correct state and interaction',async
   const control=spacingCard.locator("ha-state-control-cover .control");
   await expect.poll(()=>inset(spacingCard)).toBe(await ownPadding());
   await expect(control).toHaveCSS("width","150px");
+  // HA reserves screen insets at the dashboard edge. Keep nested controls
+  // aware of them without adding a second inset inside the card.
+  for (const bottom of ["34px","48px","0px"]) {
+    await spacingCard.evaluate((el,v)=>el.style.setProperty("--safe-area-inset-bottom",v),bottom);
+    await expect(spacingCard.locator("ha-more-info-info .content").first()).toHaveCSS("padding-bottom",await ownPadding());
+    expect(await control.evaluate(el=>getComputedStyle(el).getPropertyValue("--safe-area-inset-bottom").trim())).toBe(bottom);
+    await expect(spacingCard.locator("ha-card").first()).toHaveCSS("height","184px");
+  }
+  await spacingCard.evaluate(el=>el.style.removeProperty("--safe-area-inset-bottom"));
   await spacingCard.evaluate(el=>el.style.setProperty("--ha-space-4","18px"));
   await expect.poll(()=>inset(spacingCard)).toBe("18px");
   await expect(control).toHaveCSS("width","146px");

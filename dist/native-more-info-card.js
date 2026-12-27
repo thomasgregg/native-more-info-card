@@ -1,3 +1,38 @@
+// src/embedded-spacing.ts
+var rules = /* @__PURE__ */ new WeakMap();
+function compensatesInset(routed) {
+  const footer = Array.from(routed?.shadowRoot?.children ?? []).find((child2) => child2.matches(".footer"));
+  if (!footer) return false;
+  const style = getComputedStyle(footer);
+  return style.position === "sticky" && parseFloat(style.marginBottom) < 0;
+}
+function embeddedSpacing(view, routed) {
+  const root = view.shadowRoot;
+  if (!root || !("adoptedStyleSheets" in root) || !view.matches("ha-more-info-info,ha-more-info-details,ha-more-info-related")) return;
+  const doc = view.ownerDocument;
+  let sheet = rules.get(doc);
+  if (!sheet) {
+    const Sheet = doc.defaultView?.CSSStyleSheet;
+    if (!Sheet?.prototype.replaceSync) return;
+    sheet = new Sheet();
+    sheet.replaceSync(`
+      :where(.container[data-domain]) > .content,
+      :host(ha-more-info-details) > .content,
+      :host(ha-more-info-related) > .content {
+        padding-bottom: var(--ha-space-6);
+      }
+    `);
+    rules.set(doc, sheet);
+  }
+  const styles = root.adoptedStyleSheets;
+  const applied = styles.includes(sheet);
+  if (compensatesInset(routed)) {
+    if (applied) root.adoptedStyleSheets = styles.filter((item) => item !== sheet);
+  } else if (!applied) {
+    root.adoptedStyleSheets = [...styles, sheet];
+  }
+}
+
 // src/media-location.ts
 function mediaId(value) {
   if (typeof value === "string") return value;
@@ -936,6 +971,7 @@ var NativeDetails = class {
     this.setYaml(false);
     this.header.append(this.yaml);
     this.card.append(view);
+    embeddedSpacing(view);
   }
   setYaml(enabled) {
     const view = this.view;
@@ -1395,6 +1431,7 @@ var NativeVisibility = class {
     const profile = visibilityProfile(entity);
     const routed = routedElement(this.view);
     this.scrollBoundary.update(routed);
+    embeddedSpacing(this.view, routed);
     if (routed && !routed.shadowRoot && !customElements.get(routed.localName) && !this.waiting.has(routed)) {
       this.waiting.add(routed);
       const ref = new WeakRef(this);
@@ -2319,6 +2356,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
         body.append(element);
         await element.updateComplete;
         if (!current()) return;
+        embeddedSpacing(element);
         if (view === "history" && element.shadowRoot && !element.shadowRoot.querySelector("ha-more-info-history,ha-more-info-logbook")) {
           throw new Error("No history or activity for this entity");
         }

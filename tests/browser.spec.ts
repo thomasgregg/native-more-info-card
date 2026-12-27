@@ -1226,3 +1226,59 @@ test("starting location is per card, never plays on selection and ignores stale 
   expect(await page.evaluate(()=>(window as any).cfg)).toEqual({entity:"media_player.b",view:"media_browser",zoom:85});
   await expect.poll(lengths).toEqual([1,1]);
 });
+
+test("embedded spacing follows the theme and a dynamically compensated footer",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;
+    const css='<style>.content{padding:var(--ha-space-6);padding-bottom:max(var(--safe-area-inset-bottom),var(--ha-space-6))}[data-domain="edge"] .content{padding:0}</style>';
+    customElements.define("more-info-test",class extends HTMLElement {});
+    customElements.define("ha-more-info-info",class extends HTMLElement {
+      hass:any; set entityId(_id:string){}
+      constructor(){
+        super();
+        const root=this.attachShadow({mode:"open"});
+        root.innerHTML=css+'<div class="container" data-domain="test"><div class="content"><more-info-content></more-info-content></div></div>';
+        const router=root.querySelector("more-info-content")!.attachShadow({mode:"open"});
+        router.innerHTML='<more-info-test></more-info-test>';
+        router.firstElementChild!.attachShadow({mode:"open"}).innerHTML='<div>Control</div>';
+      }
+    });
+    for(const tag of ["ha-more-info-details","ha-more-info-related"]){
+      customElements.define(tag,class extends HTMLElement {
+        hass:any=null; params:any=null; entry:any=null;
+        constructor(){super();this.attachShadow({mode:"open"}).innerHTML=css+'<div class="content">Panel</div>';}
+      });
+    }
+    document.body.style.cssText="--safe-area-inset-bottom:34px;--ha-space-6:24px";
+    document.body.append(document.createElement("ha-more-info-info"));
+    const h=w.hassFor();
+    h.states["switch.a"]={entity_id:"switch.a",state:"on",attributes:{}};
+    h.user={id:"test",is_admin:true};
+    h.callWS=async()=>({entity_id:"switch.a"});
+    for(const options of [{details:"expanded"},{view:"details"},{view:"related"}]){
+      const card:any=document.createElement("native-more-info-card");
+      card.setConfig({entity:"switch.a",...options});
+      card.hass=h;
+      document.body.append(card);
+    }
+  });
+  const panels=page.locator("native-more-info-card .content");
+  await expect(panels).toHaveCount(4);
+  const pads=()=>panels.evaluateAll(els=>els.map(el=>getComputedStyle(el).paddingBottom));
+  await expect.poll(pads).toEqual(["24px","24px","24px","24px"]);
+  await expect(page.locator("body > ha-more-info-info .content")).toHaveCSS("padding-bottom","34px");
+  const routed=page.locator("native-more-info-card more-info-test");
+  expect(await routed.evaluate(el=>getComputedStyle(el).getPropertyValue("--safe-area-inset-bottom").trim())).toBe("34px");
+  await routed.evaluate(el=>{
+    const f=document.createElement("div");
+    f.className="footer";
+    f.style.cssText="position:sticky;bottom:0;margin-bottom:calc(-1 * var(--safe-area-inset-bottom))";
+    el.shadowRoot!.append(f);
+  });
+  await expect.poll(pads).toEqual(["34px","24px","24px","24px"]);
+  await page.locator("native-more-info-card .footer").evaluate(f=>f.remove());
+  await page.evaluate(()=>document.body.style.setProperty("--ha-space-6","28px"));
+  await expect.poll(pads).toEqual(["28px","28px","28px","28px"]);
+  await page.locator("native-more-info-card .container").evaluate(el=>el.setAttribute("data-domain","edge"));
+  await expect(panels.first()).toHaveCSS("padding-bottom","0px");
+});

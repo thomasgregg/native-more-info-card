@@ -1,3 +1,4 @@
+import { embeddedSpacing } from "./embedded-spacing.ts";
 import { localize } from "./localize.ts";
 import type { DetailsMode, Hass } from "./types.ts";
 
@@ -102,6 +103,7 @@ export class NativeDetails {
     this.setYaml(false);
     this.header.append(this.yaml);
     this.card.append(view);
+    embeddedSpacing(view);
   }
 
   private setYaml(enabled: boolean) {

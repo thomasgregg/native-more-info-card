@@ -1,3 +1,4 @@
+import { embeddedSpacing } from "./embedded-spacing.ts";
 import { sameLocation } from "./media-location.ts";
 import { watchOptions } from "./registry-updates.ts";
 import { supportsView, views } from "./native-views.ts";
@@ -465,6 +466,7 @@ class NativeMoreInfoCard extends HTMLElement {
         body.append(element);
         await element.updateComplete;
         if (!current()) return;
+        embeddedSpacing(element);
         if (view === "history" && element.shadowRoot &&
             !element.shadowRoot.querySelector("ha-more-info-history,ha-more-info-logbook")) {
           throw new Error("No history or activity for this entity");

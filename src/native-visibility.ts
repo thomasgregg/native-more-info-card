@@ -1,3 +1,4 @@
+import { embeddedSpacing } from "./embedded-spacing.ts";
 import type { CardConfig, EntityState, NativeInfo } from "./types.ts";
 import { inspectNativeRoles, nativeRouter, routedElement, trailingSummaryRow } from "./native-roles.ts";
 import type { VisibilityOption } from "./visibility.ts";
@@ -82,6 +83,7 @@ export class NativeVisibility {
     const profile=visibilityProfile(entity);
     const routed = routedElement(this.view);
     this.scrollBoundary.update(routed);
+    embeddedSpacing(this.view, routed);
     // Native HA may insert the domain element before its lazy module is
     // defined. Shadow root creation is not a light-DOM mutation.
     if(routed && !routed.shadowRoot && !customElements.get(routed.localName) && !this.waiting.has(routed)) {

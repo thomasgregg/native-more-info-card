@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.2-beta.1
+
+<!-- release-title: Even spacing on mobile dashboards -->
+
+On phones with a gesture bar, a card could leave extra space below its controls. A gate could sit higher than the card next to it, and expanding Details could add the extra space twice.
+
+Home Assistant already leaves room for the gesture bar at the bottom of the dashboard. Embedded controls, Details and Related now use their usual theme spacing. Menus and full-screen controls still have access to the screen insets.
+
+Existing cards pick up the fix automatically. No YAML changes are needed.
+
 ## 0.8.1
 
 <!-- release-title: More room for your covers -->

@@ -134,6 +134,12 @@ In Sections at 100% zoom, the same check lowers the minimum width from six to fo
 
 Home Assistant also uses `--ha-space-6` for gaps between controls. The [card](../src/native-more-info-card.ts) therefore sets it to `var(--ha-space-4)` only on the standalone graphic’s More Info element before measuring it. The theme determines the padding. Other cards and the full More Info dialog keep their own spacing.
 
+### Screen insets on mobile
+
+Home Assistant reserves the bottom safe area at the dashboard edge. The native dialog also reserves it inside the Info, Details and Related views. The [spacing adapter](../src/embedded-spacing.ts) uses the current theme spacing for the outer content of each embedded view, including expanded Details. The standalone graphic keeps its smaller dashboard spacing. The inherited safe area remains available to menus and full-screen controls.
+
+The adapter attaches a stylesheet only to the embedded instance. Native edge-to-edge layouts retain their own padding. When a routed control has a sticky footer with a negative bottom margin, the existing visibility observer leaves the matching native padding in place and rechecks when the footer appears or disappears. The adapter leaves other views, actual dialogs and browsers without constructable stylesheets alone.
+
 ### Spacing between sections
 
 Home Assistant uses margins to separate controls. Hiding a later component can leave a margin on the last visible one. The adapter handles known cover controls, empty menus and specific fan control rows. It preserves the gaps between visible controls and restores margins when the controls return.
