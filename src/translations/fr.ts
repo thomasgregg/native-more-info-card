@@ -36,7 +36,6 @@ export default {
   show_logbook: "Afficher l’activité",
   loading: "Chargement des commandes natives…",
   missing: "Entité indisponible.",
-  offline: "Home Assistant est déconnecté.",
   incompatible: "Impossible de charger les commandes natives. Ouvrez la fenêtre Plus d’informations ou réessayez.",
   retry: "Réessayer",
   open: "Afficher plus d’informations",

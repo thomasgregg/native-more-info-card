@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.2-beta.3
+
+<!-- release-title: A steadier dashboard while reconnecting -->
+
+When you return to the dashboard on your phone, Home Assistant may need a moment to reconnect. Its connection message now appears just once, without an extra warning pushing the controls down in each card.
+
+Controls stay in place and pause until the connection returns. Home Assistant still shows the actual state of each device, including **Unknown** and **Unavailable**.
+
 ## 0.8.2-beta.2
 
 <!-- release-title: Cards that fill their rows -->

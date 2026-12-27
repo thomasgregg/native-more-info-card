@@ -36,7 +36,6 @@ export default {
   show_logbook: "Show activity",
   loading: "Loading native controls…",
   missing: "Entity not available.",
-  offline: "Home Assistant is disconnected.",
   incompatible: "Native controls could not be loaded. Open More Info or retry.",
   retry: "Retry",
   open: "Show more information",

@@ -36,7 +36,6 @@ export default {
   show_logbook: "Aktivität anzeigen",
   loading: "Native Steuerung wird geladen…",
   missing: "Entität nicht verfügbar.",
-  offline: "Verbindung zu Home Assistant unterbrochen.",
   incompatible: "Native Steuerung konnte nicht geladen werden. Öffne Detailansicht oder versuche es erneut.",
   retry: "Erneut versuchen",
   open: "Weitere Informationen anzeigen",

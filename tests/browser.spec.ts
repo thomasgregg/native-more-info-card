@@ -83,14 +83,37 @@ test('preview uses native content but blocks interaction, then returns to live m
   await native.locator('button').click();
   expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual(['cover.a']);
 });
+test("offline startup waits for HA and forwards actual entity states on recovery",async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any;
+    w.defineNative();
+    w.card=document.createElement("native-more-info-card");
+    w.card.setConfig({entity:"cover.a"});
+    w.card.hass={...w.hassFor(),connection:{connected:false},states:{}};
+    document.body.append(w.card);
+  });
+  await expect(page.locator("ha-card")).toHaveJSProperty("inert",true);
+  await expect(page.locator("ha-alert")).toHaveCount(0);
+  for(const state of ["unavailable","unknown","open"]){
+    await page.evaluate(s=>{const w=window as any;w.card.hass=w.hassFor(s);},state);
+    await expect(page.locator("ha-card")).toHaveJSProperty("inert",false);
+    await expect.poll(()=>page.locator("ha-more-info-info").evaluate((el:any)=>el.hass.states["cover.a"].state)).toBe(state);
+  }
+  expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual([]);
+});
+
 test('missing entity and disconnect recover and offline body is inert',async ({page})=>{
   await page.evaluate(()=>{const w=window as any;w.defineNative();w.card=w.cardFor();});
   await expect(page.locator('ha-more-info-info')).toHaveCount(1);
   await page.evaluate(()=>{const w=window as any;w.card.hass={...w.hassFor(),connected:false};});
-  await expect(page.getByText('Home Assistant is disconnected.')).toBeVisible();
+  await expect(page.locator("ha-alert")).toHaveCount(0);
+  await expect(page.locator("ha-card")).toHaveJSProperty("inert",true);
+  await page.locator("ha-more-info-info button").evaluate((el:HTMLElement)=>el.click());
+  expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual([]);
   expect(await page.locator('ha-more-info-info').evaluate(e=>(e.parentElement as HTMLElement).inert)).toBeTruthy();
   await page.evaluate(()=>{const w=window as any;w.card.hass=w.hassFor();});
-  await expect(page.getByText('Home Assistant is disconnected.')).toHaveCount(0);
+  await expect(page.locator("ha-card")).toHaveJSProperty("inert",false);
+  expect(await page.evaluate(()=> (window as any).fixture.mounts)).toBe(1);
   expect(await page.locator('ha-more-info-info').evaluate(e=>(e.parentElement as HTMLElement).inert)).toBeFalsy();
   await page.evaluate(()=>{const w=window as any;w.card.hass={...w.hassFor(),states:{}};});
   await expect(page.getByText('Entity not available.')).toBeVisible();
@@ -364,9 +387,9 @@ test("live locale changes update editor labels and status without replacing nati
   await expect.poll(labels).toContain("Show action buttons");
   expect(await control.evaluate((el,node)=>el===node,old)).toBeTruthy();
   await page.evaluate(()=>{const w=window as any;w.card.hass={...w.hassFor(),language:"fr",connected:false};});
-  await expect(page.locator("native-more-info-card ha-alert")).toHaveText("Home Assistant est déconnecté.");
+  await expect(page.locator("native-more-info-card ha-alert")).toHaveCount(0);
   await page.evaluate(()=>{const w=window as any;w.card.hass={...w.hassFor(),language:"de",connected:false};});
-  await expect(page.locator("native-more-info-card ha-alert")).toHaveText("Verbindung zu Home Assistant unterbrochen.");
+  await expect(page.locator("native-more-info-card ha-alert")).toHaveCount(0);
   expect(await control.evaluate((el,node)=>el===node,old)).toBeTruthy();
   expect(await page.evaluate(()=> (window as any).fixture.commands)).toEqual([]);
 });
@@ -727,7 +750,8 @@ test("cold dashboard Details stays local, follows live state, and clears on reco
   await page.evaluate(()=> (window as any).card.setConfig({entity:"cover.b",details:"expanded"}));
   await expect.poll(()=>view.evaluate((v:any)=>v.params.entityId)).toBe("cover.b");
   await page.evaluate(()=>{const w=window as any;w.card.hass={...w.hassFor(),connected:false};});
-  await expect(view).toHaveCount(0);
+  await expect(view).toHaveCount(1);
+  await expect(first.locator("ha-card")).toHaveJSProperty("inert",true);
   await page.evaluate(()=>{const w=window as any;w.card.hass=w.hassFor();});
   await expect(view).toHaveCount(1);
   await page.evaluate(()=>{const w=window as any;w.card.preview=true;});

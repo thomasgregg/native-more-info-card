@@ -75,7 +75,7 @@ Before mounting, the loader checks the expected dialog tag, target player, play 
 | Entity, primary view or preview mode changes | Release the previous view, cancel pending navigation and invalidate outstanding loads. Keep saved More Info options when switching views. |
 | The editor changes to an incompatible entity | Reset the selection to More Info. |
 | A saved view loses a required feature or permission | Remove the alternate view and show an unavailable message. Preserve the saved view in the YAML and the editor’s list so the user can correct it. |
-| The viewer or connection changes | Rebuild the alternate view using the new context. While offline, remove alternate views and disable interaction with retained More Info controls. |
+| The viewer or connection changes | Rebuild the alternate view using the new context. During a disconnect, keep mounted controls and Details inert. Rebuild alternate views on reconnect to refresh permissions and subscriptions. |
 | An internal component fails to load | Offer **Retry** and **Open More Info**. A response for a previous entity or view cannot replace the current one. |
 
 For example, if the user switches from a vacuum to a shutter while the room picker is loading, the late result must never replace the shutter. The card increments a generation counter when it resets. Each asynchronous load checks that counter before attaching a result. The [entity registry helper](../src/entity-registry.ts) shares only in-flight requests for the same connection and entity. Completed requests leave the cache, so later lookups can pick up changes.
@@ -97,7 +97,7 @@ Inspection stops at the known native wrappers. An unrecognized action row, a nes
 
 The [cover profile](../src/cover-visibility.ts) handles position, tilt, action buttons and favorites. A position/tilt selector can remain useful when the main graphic is hidden. Missing capability data leaves the buttons visible.
 
-Both the cover profile and the shared inspector apply `show_state` to the native state header regardless of the entity’s current value. The editor keeps the switch available when a recognized header reports `unknown` or `unavailable`. Home Assistant still controls how the graphical control responds. Missing entities and lost connections have separate alerts.
+Both the cover profile and the shared inspector apply `show_state` to the native state header regardless of the entity’s current value. The editor keeps the switch available when a recognized header reports `unknown` or `unavailable`. Home Assistant still controls how the graphical control responds. A missing entity triggers a card alert while connected. Home Assistant reports lost connections once for the whole dashboard.
 
 ### Editor preview
 

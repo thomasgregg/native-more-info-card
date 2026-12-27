@@ -325,7 +325,6 @@ var en_default = {
   show_logbook: "Show activity",
   loading: "Loading native controls\u2026",
   missing: "Entity not available.",
-  offline: "Home Assistant is disconnected.",
   incompatible: "Native controls could not be loaded. Open More Info or retry.",
   retry: "Retry",
   open: "Show more information",
@@ -372,7 +371,6 @@ var de_default = {
   show_logbook: "Aktivit\xE4t anzeigen",
   loading: "Native Steuerung wird geladen\u2026",
   missing: "Entit\xE4t nicht verf\xFCgbar.",
-  offline: "Verbindung zu Home Assistant unterbrochen.",
   incompatible: "Native Steuerung konnte nicht geladen werden. \xD6ffne Detailansicht oder versuche es erneut.",
   retry: "Erneut versuchen",
   open: "Weitere Informationen anzeigen",
@@ -419,7 +417,6 @@ var fr_default = {
   show_logbook: "Afficher l\u2019activit\xE9",
   loading: "Chargement des commandes natives\u2026",
   missing: "Entit\xE9 indisponible.",
-  offline: "Home Assistant est d\xE9connect\xE9.",
   incompatible: "Impossible de charger les commandes natives. Ouvrez la fen\xEAtre Plus d\u2019informations ou r\xE9essayez.",
   retry: "R\xE9essayer",
   open: "Afficher plus d\u2019informations",
@@ -2199,7 +2196,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     this.shell.append(this.status, this.body);
     for (const event of ["cover-command", "cover-drag-changed", "toggle-edit-mode", "click", "pointerdown", "keydown", "change", "input", "show-dialog", "hass-more-info"]) {
       this.body.addEventListener(event, (e) => {
-        if (this.isPreview) {
+        if (this.isPreview || this.offline()) {
           e.stopImmediatePropagation();
           e.preventDefault();
         }
@@ -2277,6 +2274,8 @@ var NativeMoreInfoCard = class extends HTMLElement {
     const hass = this.currentHass;
     const id = this.config.entity;
     const entity = hass.states?.[id];
+    const offline = this.offline();
+    this.shell.inert = offline;
     const title = cardName(this.config, hass);
     const heading = this.heading;
     if (title) {
@@ -2288,17 +2287,17 @@ var NativeMoreInfoCard = class extends HTMLElement {
       return;
     }
     const view = this.config.view ?? "info";
-    if (this.offline()) {
-      if (this.alternate || this.loading && view !== "info") this.reset();
+    if (offline) {
+      if (this.loading) this.reset();
       this.clearCamera();
       if (!this.wasOffline) {
+        this.childNavigation?.abort();
         this.registryGeneration++;
         this.wasOffline = true;
         releasePreviewSize(this, this.inputConfig);
       }
-      this.clearDetails();
       this.body.inert = true;
-      this.showStatus("offline");
+      this.clearStatus();
       return;
     }
     const reconnected = this.wasOffline;
@@ -2315,7 +2314,7 @@ var NativeMoreInfoCard = class extends HTMLElement {
     }
     if (view !== "info") {
       const viewer = JSON.stringify([hass.user?.id, hass.user?.is_admin, hass.auth?.external?.config?.hasEntityAddTo]);
-      if ((this.alternate || this.loading || this.failed) && (this.viewer !== viewer || this.connection !== hass.connection)) this.reset();
+      if ((this.alternate || this.loading || this.failed) && (reconnected || this.viewer !== viewer || this.connection !== hass.connection)) this.reset();
       if (!supportsView(view, hass, id)) {
         if (this.alternate || this.loading || this.failed) this.reset();
         this.showStatus("unavailable_view");

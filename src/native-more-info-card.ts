@@ -316,7 +316,7 @@ class NativeMoreInfoCard extends HTMLElement {
     // receive them (including when synthetic events are dispatched).
     for(const event of ["cover-command","cover-drag-changed","toggle-edit-mode","click","pointerdown","keydown","change","input","show-dialog","hass-more-info"]) {
       this.body.addEventListener(event,e=>{
-        if(this.isPreview){e.stopImmediatePropagation();e.preventDefault();}
+        if(this.isPreview || this.offline()){e.stopImmediatePropagation();e.preventDefault();}
       },true);
     }
     // Native child views need the dialog's navigation and header context.
@@ -390,6 +390,8 @@ class NativeMoreInfoCard extends HTMLElement {
     const hass = this.currentHass;
     const id = this.config.entity;
     const entity = hass.states?.[id];
+    const offline = this.offline();
+    this.shell!.inert = offline;
     const title = cardName(this.config,hass);
     const heading=this.heading!;
     if (title) {
@@ -402,17 +404,19 @@ class NativeMoreInfoCard extends HTMLElement {
       return;
     }
     const view = this.config.view ?? "info";
-    if (this.offline()) {
-      if (this.alternate || (this.loading && view !== "info")) this.reset();
+    if (offline) {
+      // HA announces connection loss globally. Keep mounted controls and
+      // Details in place, but cancel pending work until HA reconnects.
+      if (this.loading) this.reset();
       this.clearCamera();
       if (!this.wasOffline) {
+        this.childNavigation?.abort();
         this.registryGeneration++;
         this.wasOffline = true;
         releasePreviewSize(this,this.inputConfig);
       }
-      this.clearDetails();
       this.body!.inert = true;
-      this.showStatus("offline");
+      this.clearStatus();
       return;
     }
     const reconnected = this.wasOffline;
@@ -427,7 +431,7 @@ class NativeMoreInfoCard extends HTMLElement {
     if (view !== "info") {
       const viewer = JSON.stringify([hass.user?.id,hass.user?.is_admin,hass.auth?.external?.config?.hasEntityAddTo]);
       if ((this.alternate || this.loading || this.failed) &&
-          (this.viewer !== viewer || this.connection !== hass.connection)) this.reset();
+          (reconnected || this.viewer !== viewer || this.connection !== hass.connection)) this.reset();
       if (!supportsView(view,hass,id)) {
         if (this.alternate || this.loading || this.failed) this.reset();
         this.showStatus("unavailable_view");
