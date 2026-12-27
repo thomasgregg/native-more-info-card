@@ -941,9 +941,13 @@ test("real HA: compare missing entity warnings with a native Tile throughout sta
     },state);
     const reference=page.locator("#startup-tile hui-warning");
     const warning=page.locator("#startup-card > hui-warning");
-    await expect(reference).toHaveText(/\S/);
-    await expect(warning).toHaveText((await reference.textContent())!.trim());
+    // Playwright's toHaveText also reads the shadow slot's unused
+    // "Configuration warning" fallback. Compare both assigned messages.
+    await expect(reference.locator("hui-error-card ha-card")).toBeVisible();
     await expect(warning.locator("hui-error-card ha-card")).toBeVisible();
+    const expected=(await reference.textContent())!.trim();
+    expect(expected).toMatch(/\S/);
+    expect((await warning.textContent())!.trim()).toBe(expected);
   }
   await host.evaluate((parent:any)=>{
     const card=parent.querySelector("#startup-card");
