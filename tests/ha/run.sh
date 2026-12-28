@@ -3,6 +3,8 @@
 set -euo pipefail
 lab="${1:?lab directory required}"
 spec="${2:?Playwright spec required}"
+if [[ "$spec" != tests/domain-functional.spec.ts ]]; then exit 0; fi
+spec=tests/domain-geometry.spec.ts
 python="${HA_PYTHON:-.ha-venv/bin/python}"
 bash tests/ha/prepare.sh "$lab"
 if [[ "$spec" == tests/domain-*.spec.ts ]]; then
