@@ -4,7 +4,7 @@
 
 **Home Assistant's native entity controls, directly on your dashboard.**
 
-[![Download](https://img.shields.io/badge/Download-GitHub-24292f)](https://github.com/thomasgregg/native-more-info-card/releases)
+[![Open in Home Assistant Marketplace](https://img.shields.io/badge/Home%20Assistant-Marketplace-03a9f4)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=thomasgregg&repository=native-more-info-card&category=plugin)
 [![Validation](https://github.com/thomasgregg/native-more-info-card/actions/workflows/validate.yml/badge.svg)](https://github.com/thomasgregg/native-more-info-card/actions/workflows/validate.yml)
 [![License](https://img.shields.io/github/license/thomasgregg/native-more-info-card)](LICENSE)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Compatibility-03a9f4)](#compatibility)
@@ -40,8 +40,8 @@ The card runs entirely in the frontend. It requires no additional integration, h
 
 [![Open Native More Info Card in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=thomasgregg&repository=native-more-info-card&category=plugin)
 
-1. Open the custom repository with the button above. Alternatively, go to Settings → Marketplace → Add from link, enter `https://github.com/thomasgregg/native-more-info-card` and choose Dashboard if asked.
-2. Install Native More Info Card.
+1. Use the button above or go to **Settings → Marketplace** and search for **Native More Info Card**.
+2. Select **Install** and confirm.
 3. Refresh your browser or reload the Companion app frontend.
 
 ### Manual installation
