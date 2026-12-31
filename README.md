@@ -526,20 +526,26 @@ Download counts come from public GitHub release counters. The card collects no u
 
 The [UIX More-info spark](https://uix.lf.technology/forge/sparks/more-info/) inspired the collapsible Details section.
 
-## Improving native controls in narrow cards
+## Upstream contributions
 
-We submitted these fixes to Home Assistant and Lit after testing [narrow layouts and zoom](#layout-and-sizing). You’ll see each fix once your Home Assistant version includes it.
+These are the fixes we proposed for the Home Assistant and Lit components the card uses. Merged changes reach your dashboard once your Home Assistant version includes them.
 
-| Pull request | Status | What changes in the card |
+| Pull request | Status | What changes for you |
 | --- | --- | --- |
-| [Frontend #57234](https://github.com/home-assistant/frontend/pull/57234) | Merged | At 80% zoom, tapping halfway along a slider selects 50%. Dragging follows your finger, too. |
+| [Frontend #57234](https://github.com/home-assistant/frontend/pull/57234) | Merged | At 80% zoom, tapping halfway along a slider selects 50%. Drags follow your finger. |
 | [Frontend #57288](https://github.com/home-assistant/frontend/pull/57288) | Merged | Temperature and humidity dials fit narrow columns without clipping. |
-| [Frontend #57306](https://github.com/home-assistant/frontend/pull/57306) | Merged | Playback buttons wrap onto another row and the volume slider fits beside the mute button. |
-| [Frontend #57307](https://github.com/home-assistant/frontend/pull/57307) | Merged | The Assist message field shrinks so the send button stays visible. |
-| [Frontend #57272](https://github.com/home-assistant/frontend/pull/57272) | Merged | Rows in **Browse media** stay separated when artwork or labels change height. |
-| [Lit #5484](https://github.com/lit/lit/pull/5484) | Open | Would let **Browse media** fit more columns when zoomed out and keep the last column visible when zoomed in. |
+| [Frontend #57306](https://github.com/home-assistant/frontend/pull/57306) | Merged | Media player buttons wrap and the volume slider fits beside the mute button. |
+| [Frontend #57307](https://github.com/home-assistant/frontend/pull/57307) | Merged | The Assist message field shrinks to keep the send button visible. |
+| [Frontend #57272](https://github.com/home-assistant/frontend/pull/57272) | Merged | Artist tiles in **Browse media** no longer overlap in narrow grids. |
+| [Core #199908](https://github.com/home-assistant/core/pull/199908) | Merged | Music Assistant covers load in **Browse media** when you’re away from home. |
+| [Core #200210](https://github.com/home-assistant/core/pull/200210) | Merged | Artwork can finish loading even if Home Assistant clears its cache entry mid-download. |
+| [Frontend #57338](https://github.com/home-assistant/frontend/pull/57338) | Merged | History updates for the previous entity stop when you switch entities or close **More Info**. |
+| [Lit #5484](https://github.com/lit/lit/pull/5484) | Open | Would fit more media tiles when zoomed out and keep the last column visible when zoomed in. |
+| [Core #200848](https://github.com/home-assistant/core/pull/200848) | Open | Would prevent an error when leaving **History & activity** if Logbook filtered out every entity. |
+| [Core #200849](https://github.com/home-assistant/core/pull/200849) | Open | Would let Home Assistant stop history updates cleanly when no entities are readable or the time range is empty. |
+| [Frontend #57127](https://github.com/home-assistant/frontend/pull/57127) | Open | Would restore the **More Info** dialog on reload after closing a nested dialog. |
 
-Thank you to [@bramkragten](https://github.com/bramkragten) for reviewing the slider, media player and media browser fixes, and to [@maartenla](https://github.com/maartenla) for reviewing the dials and Assist chat.
+Special thanks to [@bramkragten](https://github.com/bramkragten) for the careful reviews, especially for catching a history issue after reconnecting. Thank you to [@maartenla](https://github.com/maartenla) for reviewing the dial and Assist fixes and [@frenck](https://github.com/frenck) for merging both artwork fixes.
 
 ## License
 
