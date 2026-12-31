@@ -526,6 +526,21 @@ Download counts come from public GitHub release counters. The card collects no u
 
 The [UIX More-info spark](https://uix.lf.technology/forge/sparks/more-info/) inspired the collapsible Details section.
 
+## Improving native controls in narrow cards
+
+We submitted these fixes to Home Assistant and Lit after testing [narrow layouts and zoom](#layout-and-sizing). You’ll see each fix once your Home Assistant version includes it.
+
+| Pull request | Status | What changes in the card |
+| --- | --- | --- |
+| [Frontend #57234](https://github.com/home-assistant/frontend/pull/57234) | Merged | At 80% zoom, tapping halfway along a slider selects 50%. Dragging follows your finger, too. |
+| [Frontend #57288](https://github.com/home-assistant/frontend/pull/57288) | Merged | Temperature and humidity dials fit narrow columns without clipping. |
+| [Frontend #57306](https://github.com/home-assistant/frontend/pull/57306) | Merged | Playback buttons wrap onto another row and the volume slider fits beside the mute button. |
+| [Frontend #57307](https://github.com/home-assistant/frontend/pull/57307) | Merged | The Assist message field shrinks so the send button stays visible. |
+| [Frontend #57272](https://github.com/home-assistant/frontend/pull/57272) | Merged | Rows in **Browse media** stay separated when artwork or labels change height. |
+| [Lit #5484](https://github.com/lit/lit/pull/5484) | Open | Would let **Browse media** fit more columns when zoomed out and keep the last column visible when zoomed in. |
+
+Thank you to [@bramkragten](https://github.com/bramkragten) for reviewing the slider, media player and media browser fixes, and to [@maartenla](https://github.com/maartenla) for reviewing the dials and Assist chat.
+
 ## License
 
 [MIT](LICENSE). Native More Info Card is an independent community project and is not affiliated with or endorsed by Home Assistant or the Open Home Foundation.
