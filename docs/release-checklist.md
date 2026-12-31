@@ -11,6 +11,12 @@ This is a release gate, not evidence that every check has already passed.
 - [ ] Verify checks are green on the exact commit to be tagged. Check the scheduled compatibility results for current Core and frontend; investigate unexpected differences.
 - [ ] Verify the release title has no duplicated tag; changelog, version, bundle and checksum correspond to the same commit.
 
+## Upstream contributions (every stable release and prerelease)
+
+- [ ] Before tagging, check every pull request in the [README table](../README.md#upstream-contributions) on GitHub. Update its status to Open, Merged or Closed without merging. Check for new card-related PRs by [@thomasgregg](https://github.com/pulls?q=is%3Apr+author%3Athomasgregg+sort%3Acreated-desc) across Home Assistant, Lit and other dependencies since the previous release.
+- [ ] Add missing PRs with a direct link and a short description of the effect on the card. Describe open changes as proposals. Verify which fixes have shipped in Home Assistant before claiming availability. Keep reviewer acknowledgements accurate.
+- [ ] Include any updates in the release commit and verify the table and links in the rendered README for the tag.
+
 ## Documentation screenshots
 
 - [ ] Compare new screenshots with the matching README examples at full resolution and at README width. Capture the native UI at 2× with simulated data. Match the grey background, scale and spacing. Check all four corners for clipping or dashboard content.
